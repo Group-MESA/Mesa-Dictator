@@ -1,0 +1,26 @@
+  stateDiagram-v2
+        [*] --> Setup
+	Setup --> PlayerTurn : INIT_DONE
+
+	PlayerTurn --> PlayerTurn : SWAP_CARD [deck > 0]
+	PlayerTurn --> ResolveCombat : ATTACK
+	PlayerTurn --> AssignReward : ABANDON [avversario vince]
+
+	state CheckWin <<choice>>
+	ResolveCombat --> CheckWin
+
+	CheckWin --> AssignReward : [P1 totale == 0 o P2 totale == 0]
+	CheckWin --> CheckReplacements : [Entrambi hanno >= 1 carta]
+
+	state CheckReplacements <<choice>>
+	CheckReplacements --> WaitReplacement : [Coda non vuota e deck > 0]
+	CheckReplacements --> CheckReplacements : [Coda non vuota e deck == 0]
+	CheckReplacements --> SwitchTurn : [Coda vuota]
+
+	WaitReplacement --> CheckReplacements : CHOOSE_CARD [carta in deck]
+	WaitReplacement --> AssignReward : ABANDON [avversario vince]
+
+	SwitchTurn --> PlayerTurn : NEXT_TURN
+
+	AssignReward --> GameOver : REWARD_GRANTED [solo al vincitore]
+	GameOver --> [*]
