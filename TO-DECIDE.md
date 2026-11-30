@@ -1,6 +1,14 @@
 # TO-DECIDE
 
-# Decisioni architetturali aperte
+> [!IMPORTANT]
+> **Decisioni Finali Approvate dal Gruppo (Stato Chiuso):**
+> 1. **Framework & Server:** **FastAPI + Gunicorn (`UvicornWorker` TLS)** su Python 3.12 (`main.py`), con validazione Pydantic v2 (`extra="forbid"`, `allow_inf_nan=False`), OpenAPI generato dal codice e exception handler uniforme `{"error", "message"}`.
+> 2. **DB Manager & Cache:** **Eliminati `db-manager` e `redis`**; applicato il pattern **Database-per-Service** con cifratura applicativa `Fernet` at-rest nei rispettivi servizi.
+> 3. **Taglio Microservizi (5 backend, escluso `frontend/`):** **`api-gtw`** (stateless), **`auth`** (`register + login + session/profile`), **`game-core`** (`gamelogic/game_fsm + collection + teams`), **`battle`** (`encounter session/crash recovery + history`), **`log-service`** (audit/event logging asincrono non bloccante via `BackgroundTasks`).
+> 4. **Isolamento Dati:** **1 database dedicato per ogni servizio stateful** (zero DB condivisi, soli ID logici tra domini).
+> 5. **Motore Database:** **Persistenza poliglotta mirata** — **SQLite (`WAL` mode)** per `auth`, `game-core` e `battle`; **PostgreSQL 16 TLS** in container dedicato per `log-service`.
+
+# Decisioni architetturali aperte (Analisi Storica & Trade-off)
 
 ## 1. Flask o FastAPI, quale usare?
 
@@ -244,10 +252,10 @@ SQL per utenti, catalogo, collezioni e storico, e un key-value o document store 
 
 ## Riepilogo
 
-| Decisione | Scelta consigliata | Alternative | Impatto su test e consegna | Decisione del gruppo |
+| Decisione | Scelta consigliata (analisi iniziale) | Alternative | Impatto su test e consegna | Decisione del gruppo |
 | --- | --- | --- | --- | --- |
-| 1. Framework | Flask (+ Gunicorn TLS su Gateway/DB Manager) | FastAPI, Go | Riuso diretto di `secure.py`, stub, CI e stabilità sotto Locust |  |
-| 2. DB Manager | Tenerlo (con `requests.Session()` e auth interna) | Eliminarlo, libreria condivisa | Risolve *Shared persistence*; escluso dai ≥ 3 servizi per Bruno |  |
-| 3. Microservizi | Unire Auth e Registration (7 servizi) | 8 servizi, 5 per dominio | 5 servizi interni testabili con Bruno; aggiornare diagrammi e `bozza-rotte-api.md` |  |
-| 4. Database | Uno per microservizio, gestiti da DB Manager | Uno condiviso, poliglotta | Isolamento schemi; da documentare nella sezione *Design choices* del report |  |
-| 5. Motore DB | SQLite (5 file `.db` in `WAL` mode) | PostgreSQL | Nessun container/TLS DB extra; più veloce da configurare in CI |  |
+| 1. Framework | Flask (+ Gunicorn TLS su Gateway/DB Manager) | FastAPI, Go | Pydantic `extra="forbid"`, `openapi.yaml` dal codice, `BackgroundTasks` e worker ASGI sotto Locust | **FastAPI + Gunicorn (`UvicornWorker` TLS)** |
+| 2. DB Manager | Tenerlo (con `requests.Session()` e auth interna) | Eliminarlo, libreria condivisa | *Shared persistence* risolto via **Database-per-Service**; zero hop extra su persistenza; cifratura `Fernet` via `common/encryption.py` | **Eliminato** (ogni servizio ha il proprio DB dedicato) |
+| 3. Microservizi | Unire Auth e Registration (7 servizi) | 8 servizi, 5 per dominio | **4 servizi interni** eleggibili per Bruno (`auth`, `game-core`, `battle`, `log-service`, $\ge 3$ richiesti); documentazione aggiornata | **5 microservizi**: `api-gtw`, `auth`, `game-core`, `battle`, `log-service` (escluso frontend) |
+| 4. Database | Uno per microservizio, gestiti da DB Manager | Uno condiviso, poliglotta | Isolamento reale degli schemi; zero volumi condivisi; revoca JWT su tabella SQLite in `auth` (**no Redis**) | **Database-per-Service dedicato** (nessun DB condiviso, eliminato Redis) |
+| 5. Motore DB | SQLite (5 file `.db` in `WAL` mode) | PostgreSQL | 3 SQLite `WAL` (`auth.db`, `game_core.db`, `battle.db`) + 1 container `postgres-logs` (PostgreSQL 16 TLS) per `log-service` | **SQLite (`WAL`)** per `auth`, `game-core`, `battle`; **PostgreSQL TLS** per `log-service` |

@@ -1,105 +1,90 @@
 <mxfile host="app.diagrams.net">
-  <diagram name="Macro Architettura" id="macro-arch-mesa-dictator">
+  <diagram name="Macro Architettura Finale (5 Microservizi)" id="macro-arch-mesa-dictator">
     <mxGraphModel dx="1600" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1160" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
 
         <!-- Title Banner -->
-        <mxCell id="title" value="&lt;b&gt;&lt;font style=&quot;font-size: 20px;&quot;&gt;Mesa-Dictator (Monster Tamers) — Macro Architettura del Progetto&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #475569;&quot;&gt;8 Microservizi Flask (HTTPS TLS, non-root USER app) + Redis 7 TLS + Standalone SvelteKit Frontend | Allineata a Lab 1–10 &amp;amp; Slide 1–14&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
-          <mxGeometry x="450" y="15" width="1100" height="50" as="geometry" />
+        <mxCell id="title" value="&lt;b&gt;&lt;font style=&quot;font-size: 20px;&quot;&gt;Mesa-Dictator (Monster Tamers) — Macro Architettura Finale (5 Microservizi)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #475569;&quot;&gt;FastAPI + Gunicorn TLS (non-root USER app) • Database-per-Service (3 SQLite WAL + PostgreSQL 16 TLS) • Standalone SvelteKit Frontend&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="360" y="15" width="1280" height="50" as="geometry" />
         </mxCell>
 
         <!-- 1. Host / External Boundary Container -->
         <mxCell id="cluster_external" value="&lt;b&gt;Host / External Boundary (Fuori da compose.yaml)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#64748b;dashed=1;dashPattern=8 8;strokeWidth=2;verticalAlign=top;fontSize=12;fontColor=#1e3a8a;" vertex="1" parent="1">
-          <mxGeometry x="30" y="250" width="330" height="680" as="geometry" />
+          <mxGeometry x="30" y="210" width="340" height="740" as="geometry" />
         </mxCell>
 
-        <mxCell id="fe" value="&lt;b&gt;&lt;font style=&quot;font-size: 13px;&quot;&gt;Frontend Web UI&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Container Standalone (SvelteKit 3 + Svelte 5 Runes)&lt;br&gt;Zero Business Logic • Dynamic SVG+JPEG Card UI&lt;br&gt;(US-28 • Parla solo con API Gateway su localhost)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;fontColor=#0c4a6e;" vertex="1" parent="1">
-          <mxGeometry x="50" y="300" width="290" height="90" as="geometry" />
+        <mxCell id="fe" value="&lt;b&gt;&lt;font style=&quot;font-size: 13px;&quot;&gt;Frontend Web UI&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Container Standalone (SvelteKit 3 + Svelte 5 Runes)&lt;br&gt;Zero Business Logic • Dynamic SVG+JPEG Card UI&lt;br&gt;(US-28 • Parla solo con api-gtw su localhost:5005)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;fontColor=#0c4a6e;" vertex="1" parent="1">
+          <mxGeometry x="50" y="260" width="300" height="90" as="geometry" />
         </mxCell>
 
-        <mxCell id="secrets" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;Docker Secrets Provisioning&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;scripts/make-secrets.sh → secrets/ (chmod 644)&lt;br&gt;Montati in /run/secrets/* (mai in env vars):&lt;br&gt;• X.509 .crt/.key (SAN) + ca-bundle.pem&lt;br&gt;• RSA jwt_private.pem / jwt_public.pem (RS256)&lt;br&gt;• data_key (Fernet AES) + redis_password&lt;/font&gt;" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=16;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;fontColor=#78350f;align=center;" vertex="1" parent="1">
-          <mxGeometry x="50" y="430" width="290" height="120" as="geometry" />
+        <mxCell id="secrets" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;Docker Secrets Provisioning&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;scripts/make-secrets.sh → secrets/ (chmod 644)&lt;br&gt;Montati in /run/secrets/* (mai in env vars):&lt;br&gt;• X.509 .crt/.key (SAN) + ca-bundle.pem&lt;br&gt;• RSA jwt_private.pem / jwt_public.pem (RS256)&lt;br&gt;• data_key (Fernet AES) + postgres_password&lt;/font&gt;" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=16;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;fontColor=#78350f;align=center;" vertex="1" parent="1">
+          <mxGeometry x="50" y="390" width="300" height="125" as="geometry" />
         </mxCell>
 
-        <mxCell id="legend" value="&lt;b&gt;Legenda &amp;amp; Pattern Architetturali (Slide 8 &amp;amp; 14)&lt;/b&gt;&lt;hr&gt;&lt;div align=&quot;left&quot; style=&quot;font-size: 10px; line-height: 1.45;&quot;&gt;&lt;font color=&quot;#0284c7&quot;&gt;&lt;b&gt;━━▶&lt;/b&gt;&lt;/font&gt; HTTPS REST esterno (OAuth2 JWT RS256)&lt;br&gt;&lt;font color=&quot;#5b21b6&quot;&gt;&lt;b&gt;━━▶&lt;/b&gt;&lt;/font&gt; Routing Gateway (HTTPS + jwt_public + (t,c))&lt;br&gt;&lt;font color=&quot;#7e22ce&quot;&gt;&lt;b&gt;┈┈▶&lt;/b&gt;&lt;/font&gt; Orchestrazione Saga / Dominio B2B (t,c)&lt;br&gt;&lt;font color=&quot;#5d4037&quot;&gt;&lt;b&gt;╍╍▶&lt;/b&gt;&lt;/font&gt; Persistenza /db/* (Data Manager) &amp;amp; Redis TLS&lt;br&gt;&lt;font color=&quot;#d97706&quot;&gt;&lt;b&gt;┈┈▶&lt;/b&gt;&lt;/font&gt; Mount /run/secrets/* &amp;amp; Seed statico cards/&lt;hr&gt;&lt;b&gt;(t, c)&lt;/b&gt; = Explicit Timeouts + Circuit Breaker&lt;br&gt;&lt;b&gt;Add Data Manager&lt;/b&gt; + &lt;b&gt;Redis Owner&lt;/b&gt; = No Shared DB&lt;br&gt;&lt;b&gt;@requires&lt;/b&gt; = Decentralized Authz • &lt;b&gt;USER app&lt;/b&gt; (10001)&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;spacing=8;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="50" y="590" width="290" height="310" as="geometry" />
+        <mxCell id="legend" value="&lt;b&gt;Legenda &amp;amp; Pattern Architetturali (Slide 8 &amp;amp; 14)&lt;/b&gt;&lt;hr&gt;&lt;div align=&quot;left&quot; style=&quot;font-size: 10px; line-height: 1.45;&quot;&gt;&lt;font color=&quot;#0284c7&quot;&gt;&lt;b&gt;━━▶&lt;/b&gt;&lt;/font&gt; HTTPS REST esterno (OAuth2 JWT RS256)&lt;br&gt;&lt;font color=&quot;#5b21b6&quot;&gt;&lt;b&gt;━━▶&lt;/b&gt;&lt;/font&gt; Routing Gateway (HTTPS + jwt_public + (t,c))&lt;br&gt;&lt;font color=&quot;#7e22ce&quot;&gt;&lt;b&gt;┈┈▶&lt;/b&gt;&lt;/font&gt; Dominio B2B (Starter / FSM / Reward (t,c))&lt;br&gt;&lt;font color=&quot;#0f766e&quot;&gt;&lt;b&gt;┈┈▶&lt;/b&gt;&lt;/font&gt; Audit Log asincrono (BackgroundTasks /internal/logs)&lt;br&gt;&lt;font color=&quot;#5d4037&quot;&gt;&lt;b&gt;╍╍▶&lt;/b&gt;&lt;/font&gt; Persistenza dedicata Database-per-Service (+ Fernet)&lt;br&gt;&lt;font color=&quot;#d97706&quot;&gt;&lt;b&gt;┈┈▶&lt;/b&gt;&lt;/font&gt; Mount /run/secrets/* &amp;amp; Seed statico cards/&lt;hr&gt;&lt;b&gt;(t, c)&lt;/b&gt; = Explicit Timeouts + Circuit Breaker&lt;br&gt;&lt;b&gt;Database-per-Service&lt;/b&gt; = 3 SQLite WAL + 1 Postgres (No Shared DB)&lt;br&gt;&lt;b&gt;Depends(require_auth)&lt;/b&gt; = Decentralized Authz • &lt;b&gt;USER app&lt;/b&gt; (10001)&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;spacing=8;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="50" y="555" width="300" height="360" as="geometry" />
         </mxCell>
 
         <!-- 2. Docker Compose Backend Network Container -->
-        <mxCell id="cluster_docker" value="&lt;b&gt;Docker Compose Network (compose.yaml) — python:3.12-slim • Flask :5005 • USER app (uid 10001) • HTTPS TLS • secure.py&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#1d4ed8;strokeWidth=2.5;verticalAlign=top;fontSize=12;fontColor=#1e40af;" vertex="1" parent="1">
+        <mxCell id="cluster_docker" value="&lt;b&gt;Docker Compose Network (compose.yaml) — python:3.12-slim • FastAPI + Gunicorn TLS :5005 • USER app (uid 10001) • common/secure.py&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#1d4ed8;strokeWidth=2.5;verticalAlign=top;fontSize=12;fontColor=#1e40af;" vertex="1" parent="1">
           <mxGeometry x="430" y="80" width="1530" height="1040" as="geometry" />
         </mxCell>
 
         <!-- Entry-Point Tier -->
-        <mxCell id="cluster_gateway" value="&lt;b&gt;Entry-Point Tier&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#4c1d95;" vertex="1" parent="1">
-          <mxGeometry x="460" y="480" width="270" height="175" as="geometry" />
+        <mxCell id="cluster_gateway" value="&lt;b&gt;Entry-Point Tier (Stateless)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#4c1d95;" vertex="1" parent="1">
+          <mxGeometry x="460" y="480" width="280" height="180" as="geometry" />
         </mxCell>
 
-        <mxCell id="gw" value="&lt;b&gt;&lt;font style=&quot;font-size: 13px;&quot;&gt;1. API Gateway (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Unica porta esposta su localhost:5005&lt;br&gt;TLS Termination • Rate Limit • StrictJSON (413/400)&lt;br&gt;Pre-verifica JWT RS256 (jwt_public) • Inoltra Bearer&lt;br&gt;https_client.py (Timeouts + Circuit Breaker)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#5b21b6;strokeWidth=2.5;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="480" y="515" width="230" height="120" as="geometry" />
+        <mxCell id="gw" value="&lt;b&gt;&lt;font style=&quot;font-size: 13px;&quot;&gt;1. api-gtw (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Unica porta esposta su localhost:5005&lt;br&gt;TLS Termination • Rate Limit • Payload Cap (413)&lt;br&gt;Pre-verifica JWT RS256 (jwt_public) • Inoltra Bearer&lt;br&gt;httpx AsyncClient (Timeouts + Circuit Breaker)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#5b21b6;strokeWidth=2.5;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="480" y="515" width="240" height="125" as="geometry" />
         </mxCell>
 
-        <!-- Microservices Tier -->
-        <mxCell id="cluster_services" value="&lt;b&gt;Microservices Tier (Zero porte host • Autorizzazione decentralizzata @requires JWT RS256)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#0f172a;" vertex="1" parent="1">
-          <mxGeometry x="860" y="130" width="460" height="960" as="geometry" />
+        <!-- Internal Microservices Tier -->
+        <mxCell id="cluster_services" value="&lt;b&gt;Internal Microservices Tier (Zero porte host • Autorizzazione decentralizzata Depends(require_auth) JWT RS256)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="860" y="130" width="510" height="960" as="geometry" />
         </mxCell>
 
-        <!-- Core Loop & Game Engine Sub-tier -->
-        <mxCell id="cluster_game_core" value="&lt;b&gt;Core Loop &amp;amp; Game Engine Domain&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#a855f7;dashed=1;dashPattern=6 6;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#6b21a8;" vertex="1" parent="1">
-          <mxGeometry x="885" y="170" width="410" height="585" as="geometry" />
+        <mxCell id="bat" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;4. battle (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;b&gt;Encounter Session + History&lt;/b&gt; (US-17..25)&lt;br&gt;Orchestrazione PvE 3+2 • Crash Recovery per turno (US-25)&lt;br&gt;Delega validazione team, FSM step &amp;amp; reward a game-core&lt;br&gt;Registro immutabile match &amp;amp; statistiche (US-23, US-24)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ccfbf1;strokeColor=#0f766e;strokeWidth=2.2;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="905" y="190" width="420" height="120" as="geometry" />
         </mxCell>
 
-        <mxCell id="hist" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;7. History Service (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Registro Immutabile Scontri Conclusi (US-23)&lt;br&gt;Statistiche Match: Turni, Danni, KO, Team &amp;amp; Carta Premio (US-24)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ccfbf1;strokeColor=#0f766e;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="910" y="210" width="360" height="75" as="geometry" />
+        <mxCell id="gc" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;3. game-core (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;b&gt;GameLogic (game_fsm) + Collection + Teams&lt;/b&gt;&lt;br&gt;Catalogo 19 Dittatori &amp;amp; img (US-10..11) • Starter DX/SX (US-06, US-08)&lt;br&gt;Collezione (US-09) • Team 5 carte (US-14..16) • Reward RNG (US-12)&lt;br&gt;Motore puro FSM combattimento, Carisma, Passive Lv3 &amp;amp; IA PvE&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7e22ce;strokeWidth=2.8;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="905" y="420" width="420" height="130" as="geometry" />
         </mxCell>
 
-        <mxCell id="enc" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;6. Encounter Service — GAME CORE (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Motore Battaglia PvE a Turni (combat_engine.py + ai_opponent.py)&lt;br&gt;Deploy 3 Campo + 2 Riserva (US-18) • Attack / Swap / Escape (US-21..22)&lt;br&gt;Vittoria a 0 HP (US-19..20) • Crash Recovery per turno (US-25)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7e22ce;strokeWidth=3;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="910" y="340" width="360" height="100" as="geometry" />
+        <mxCell id="auth" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;2. auth (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;b&gt;Register + Login + Session/Profile&lt;/b&gt; (US-01..05)&lt;br&gt;Registrazione &amp;amp; Hashing scrypt + salt + DUMMY_HASH&lt;br&gt;OAuth2 Password Flow • Firma JWT RS256 (jwt_private)&lt;br&gt;Revoca JWT su SQLite (no Redis) • Profilo/Avatar&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=2.2;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="905" y="660" width="420" height="120" as="geometry" />
         </mxCell>
 
-        <mxCell id="team" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;5. Team Service (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Gestione Mazzo Utente (US-14, US-15)&lt;br&gt;Validazione rigorosa len(cards) == 5 (US-16) • Ownership Check&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fce7f3;strokeColor=#db2777;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="910" y="495" width="360" height="75" as="geometry" />
+        <mxCell id="log" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;5. log-service (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;b&gt;Centralized Audit &amp;amp; Event Logging&lt;/b&gt;&lt;br&gt;Ingestione asincrona POST /internal/logs&lt;br&gt;Sanitizzazione anti log-injection (CWE-117)&lt;br&gt;Consultazione filtrata GET /api/logs (JWT admin)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;strokeWidth=2.2;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="905" y="890" width="420" height="120" as="geometry" />
         </mxCell>
 
-        <mxCell id="coll" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;4. Collection &amp;amp; Catalogue (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Catalogo 19 Dittatori &amp;amp; Immagini (US-10, US-11)&lt;br&gt;Starter Pack DX/SX (US-06, US-08) • Collezione (US-09) • Reward RNG (US-12)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffedd5;strokeColor=#ea580c;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="910" y="630" width="360" height="90" as="geometry" />
+        <!-- Dedicated Datastores & Assets Tier -->
+        <mxCell id="cluster_persistence" value="&lt;b&gt;Dedicated Datastores &amp;amp; Assets Tier (Database-per-Service • Zero Shared Persistence)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#92400e;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#451a03;" vertex="1" parent="1">
+          <mxGeometry x="1510" y="130" width="400" height="960" as="geometry" />
         </mxCell>
 
-        <!-- Identity & Session Sub-tier -->
-        <mxCell id="cluster_auth" value="&lt;b&gt;Identity &amp;amp; Session&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#22c55e;dashed=1;dashPattern=6 6;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#166534;" vertex="1" parent="1">
-          <mxGeometry x="885" y="785" width="410" height="280" as="geometry" />
-        </mxCell>
-
-        <mxCell id="reg" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;2. Registration Service (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Account Creation (US-01, US-06, US-08)&lt;br&gt;Hash password hashlib.scrypt + salt • Saga Orchestrator&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="910" y="825" width="360" height="80" as="geometry" />
-        </mxCell>
-
-        <mxCell id="auth" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;3. Auth Service (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;OAuth2 Login / Refresh / Logout / Introspect&lt;br&gt;Firma JWT RS256 (jwt_private) • DUMMY_HASH • Profile/Avatar (US-02..05)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="910" y="960" width="360" height="85" as="geometry" />
-        </mxCell>
-
-        <!-- Data & Cache Tier -->
-        <mxCell id="cluster_persistence" value="&lt;b&gt;Data &amp;amp; Cache Tier (No Shared Persistence)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#92400e;strokeWidth=1.5;verticalAlign=top;fontSize=11;fontColor=#451a03;" vertex="1" parent="1">
-          <mxGeometry x="1450" y="450" width="280" height="620" as="geometry" />
-        </mxCell>
-
-        <mxCell id="dbm" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;8. DB Manager Service (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Refactoring &quot;Add Data Manager&quot; (Slide 8)&lt;br&gt;Unico accesso SQL (SQLAlchemy parametrizzato)&lt;br&gt;Cifratura At-Rest: cryptography.fernet.Fernet&lt;br&gt;Rotte interne /db/* • Startup Seeder&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#efebe9;strokeColor=#5d4037;strokeWidth=2.5;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="1475" y="495" width="230" height="125" as="geometry" />
+        <mxCell id="batdb" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;battle.db (SQLite WAL)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Volume: battle_data (/app/data)&lt;br&gt;Templates, Active State (US-25), History&lt;br&gt;Cifratura Fernet At-Rest&lt;br&gt;(Owner esclusivo: 4. battle)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#e2e8f0;strokeColor=#0f766e;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="1575" y="175" width="270" height="135" as="geometry" />
         </mxCell>
 
         <mxCell id="cards" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;Static Card Assets (cards/)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;catalog_seed.json (19 Dittatori)&lt;br&gt;encounters_seed.json (Easy/Med/Hard)&lt;br&gt;img/*.jpeg + frames/ + symbols/&lt;/font&gt;" style="shape=folder;fontStyle=1;tabWidth=80;tabHeight=20;tabPosition=left;html=1;boundedLbl=1;fillColor=#f4f4f5;strokeColor=#71717a;strokeWidth=2;fontColor=#3f3f46;" vertex="1" parent="1">
-          <mxGeometry x="1475" y="695" width="230" height="110" as="geometry" />
+          <mxGeometry x="1575" y="340" width="270" height="100" as="geometry" />
         </mxCell>
 
-        <mxCell id="redis" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;Redis 7 TLS (:6379)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;--port 0 • --tls-port 6379 • --requirepass&lt;br&gt;• Session Cache &amp;amp; JWT Blacklist&lt;br&gt;• Bloom Filter (rebuild ogni 5 min)&lt;br&gt;(Owner esclusivo: 3. Auth Service)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#fee2e2;strokeColor=#dc2626;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="1475" y="895" width="230" height="145" as="geometry" />
+        <mxCell id="gcdb" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;game_core.db (SQLite WAL)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Volume: game_core_data (/app/data)&lt;br&gt;Catalogue, Collections, Teams&lt;br&gt;Cifratura Fernet At-Rest&lt;br&gt;(Owner esclusivo: 3. game-core)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#e2e8f0;strokeColor=#7e22ce;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="1575" y="470" width="270" height="135" as="geometry" />
         </mxCell>
 
-        <!-- Encrypted SQL DB -->
-        <mxCell id="sqldb" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;Encrypted SQL DB&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Volume (/app/data)&lt;br&gt;Users, Catalogue,&lt;br&gt;Collections, Teams,&lt;br&gt;Active &amp;amp; History&lt;br&gt;(Fernet At-Rest)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#e2e8f0;strokeColor=#475569;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
-          <mxGeometry x="1795" y="485" width="145" height="145" as="geometry" />
+        <mxCell id="authdb" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;auth.db (SQLite WAL)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Volume: auth_data (/app/data)&lt;br&gt;Users, Profiles/Avatars, revoked_tokens&lt;br&gt;Cifratura Fernet At-Rest&lt;br&gt;(Owner esclusivo: 2. auth)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#e2e8f0;strokeColor=#ca8a04;strokeWidth=2;fontColor=#1e293b;" vertex="1" parent="1">
+          <mxGeometry x="1575" y="655" width="270" height="135" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pg" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;postgres-logs (:5432)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;PostgreSQL 16 TLS (ssl=on)&lt;br&gt;USER postgres • Volume: postgres_logs_data&lt;br&gt;Tabella audit_logs + Fernet At-Rest&lt;br&gt;(Owner esclusivo: 5. log-service)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#dbeafe;strokeColor=#1d4ed8;strokeWidth=2.2;fontColor=#1e3a8a;" vertex="1" parent="1">
+          <mxGeometry x="1575" y="880" width="270" height="145" as="geometry" />
         </mxCell>
 
         <!-- Edges -->
@@ -108,90 +93,78 @@
         </mxCell>
 
         <mxCell id="e_sec_doc" value="/run/secrets/*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=2 4;strokeColor=#d97706;strokeWidth=1.8;fontColor=#92400e;fontSize=10;" edge="1" parent="1" source="secrets" target="cluster_docker">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="390" y="490" />
-              <mxPoint x="390" y="490" />
-            </Array>
-          </mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
         <!-- Gateway Routing -->
-        <mxCell id="e_gw_hist" value="/api/history/* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=1.6;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="hist">
+        <mxCell id="e_gw_bat" value="/api/encounters|history/* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=1.8;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="bat">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_gw_enc" value="/api/encounters/* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=2.2;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="enc">
+        <mxCell id="e_gw_gc" value="/api/catalogue|collection|team* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=2.2;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="gc">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_gw_team" value="/api/team* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=1.6;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="team">
+        <mxCell id="e_gw_auth" value="/api/auth/* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=1.8;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="auth">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_gw_coll" value="/api/catalogue|collection/* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=1.6;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="coll">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_gw_reg" value="/api/auth/register* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=1.6;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="reg">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_gw_auth" value="/api/auth/login|profile* (t,c)" style="rounded=1;html=1;strokeColor=#5b21b6;strokeWidth=1.6;fontColor=#4c1d95;fontSize=10;" edge="1" parent="1" source="gw" target="auth">
+        <mxCell id="e_gw_log" value="/api/logs (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;strokeColor=#2563eb;strokeWidth=1.6;fontColor=#1e40af;fontSize=10;" edge="1" parent="1" source="gw" target="log">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
         <!-- Backend-to-Backend Domain Orchestration -->
-        <mxCell id="e_enc_hist" value="/internal/history US-23 (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#7e22ce;strokeWidth=1.8;fontColor=#581c87;fontSize=10;" edge="1" parent="1" source="enc" target="hist">
+        <mxCell id="e_bat_gc" value="validate-team • /internal/fsm/init|step • reward (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#7e22ce;strokeWidth=2;fontColor=#581c87;fontSize=10;" edge="1" parent="1" source="bat" target="gc">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_enc_team" value="/internal/validate-for-battle (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#7e22ce;strokeWidth=1.8;fontColor=#581c87;fontSize=10;" edge="1" parent="1" source="enc" target="team">
+        <mxCell id="e_auth_gc" value="/internal/collections/{uid}/starter (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#ca8a04;strokeWidth=1.8;fontColor=#713f12;fontSize=10;" edge="1" parent="1" source="auth" target="gc">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_enc_coll" value="/internal/reward US-12 (t,c)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#7e22ce;strokeWidth=1.8;fontColor=#581c87;fontSize=10;exitX=0;exitY=0.75;entryX=0;entryY=0.25;" edge="1" parent="1" source="enc" target="coll">
-          <mxGeometry x="-0.1" y="-12" relative="1" as="geometry">
+
+        <!-- Non-blocking Async Audit Logging -> log-service -->
+        <mxCell id="e_gw_log_async" value="BackgroundTasks /internal/logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#0f766e;strokeWidth=1.4;fontColor=#0f766e;fontSize=9.5;exitX=0.5;exitY=1;entryX=0;entryY=0.75;" edge="1" parent="1" source="gw" target="log">
+          <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="865" y="415" />
-              <mxPoint x="865" y="652" />
+              <mxPoint x="600" y="980" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_team_coll" value="/internal/verify-ownership (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#db2777;strokeWidth=1.6;fontColor=#9d174d;fontSize=10;" edge="1" parent="1" source="team" target="coll">
+        <mxCell id="e_auth_log_async" value="async logs" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#0f766e;strokeWidth=1.4;fontColor=#0f766e;fontSize=9.5;" edge="1" parent="1" source="auth" target="log">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_reg_coll" value="Init 5 starter US-06 (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#15803d;strokeWidth=1.6;fontColor=#166534;fontSize=10;" edge="1" parent="1" source="reg" target="coll">
+        <mxCell id="e_gc_log_async" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#0f766e;strokeWidth=1.3;exitX=0;exitY=0.75;entryX=0;entryY=0.25;" edge="1" parent="1" source="gc" target="log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="875" y="518" />
+              <mxPoint x="875" y="920" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_bat_log_async" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#0f766e;strokeWidth=1.3;exitX=1;exitY=0.75;entryX=1;entryY=0.25;" edge="1" parent="1" source="bat" target="log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="280" />
+              <mxPoint x="1350" y="920" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Dedicated Datastores -->
+        <mxCell id="e_bat_db" value="SQLAlchemy + Fernet" style="rounded=1;html=1;dashed=1;dashPattern=6 4;startArrow=classic;endArrow=classic;strokeColor=#0f766e;strokeWidth=1.8;fontColor=#115e59;fontSize=10;" edge="1" parent="1" source="bat" target="batdb">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_reg_auth" value="Add Bloom (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#15803d;strokeWidth=1.6;fontColor=#166534;fontSize=10;" edge="1" parent="1" source="reg" target="auth">
+        <mxCell id="e_gc_db" value="SQLAlchemy + Fernet" style="rounded=1;html=1;dashed=1;dashPattern=6 4;startArrow=classic;endArrow=classic;strokeColor=#7e22ce;strokeWidth=1.8;fontColor=#581c87;fontSize=10;" edge="1" parent="1" source="gc" target="gcdb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_auth_db" value="SQLAlchemy + Fernet" style="rounded=1;html=1;dashed=1;dashPattern=6 4;startArrow=classic;endArrow=classic;strokeColor=#ca8a04;strokeWidth=1.8;fontColor=#713f12;fontSize=10;" edge="1" parent="1" source="auth" target="authdb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_log_pg" value="TLS sslmode=verify-full + Fernet" style="rounded=1;html=1;dashed=1;dashPattern=6 4;startArrow=classic;endArrow=classic;strokeColor=#1d4ed8;strokeWidth=2;fontColor=#1e3a8a;fontSize=10;" edge="1" parent="1" source="log" target="pg">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <!-- Persistence Links -->
-        <mxCell id="e_auth_redis" value="Session / Blacklist / Bloom (TLS :6379)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;startArrow=classic;endArrow=classic;strokeColor=#dc2626;strokeWidth=2;fontColor=#991b1b;fontSize=10;" edge="1" parent="1" source="auth" target="redis">
+        <!-- Static Card Assets -->
+        <mxCell id="e_cards_bat" value="encounters_seed.json" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#d97706;strokeWidth=1.5;fontColor=#92400e;fontSize=10;" edge="1" parent="1" source="cards" target="bat">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-
-        <mxCell id="e_hist_dbm" value="/db/history (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;strokeColor=#5d4037;strokeWidth=1.5;fontColor=#5d4037;fontSize=10;" edge="1" parent="1" source="hist" target="dbm">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_enc_dbm" value="/db/encounters|active US-25 (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;strokeColor=#5d4037;strokeWidth=1.5;fontColor=#5d4037;fontSize=10;" edge="1" parent="1" source="enc" target="dbm">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_team_dbm" value="/db/teams (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;strokeColor=#5d4037;strokeWidth=1.5;fontColor=#5d4037;fontSize=10;" edge="1" parent="1" source="team" target="dbm">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_coll_dbm" value="/db/catalogue|collections (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;strokeColor=#5d4037;strokeWidth=1.5;fontColor=#5d4037;fontSize=10;" edge="1" parent="1" source="coll" target="dbm">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_reg_dbm" value="/db/users (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;strokeColor=#5d4037;strokeWidth=1.5;fontColor=#5d4037;fontSize=10;" edge="1" parent="1" source="reg" target="dbm">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_auth_dbm" value="/db/users (t,c)" style="rounded=1;html=1;dashed=1;dashPattern=6 4;strokeColor=#5d4037;strokeWidth=1.5;fontColor=#5d4037;fontSize=10;" edge="1" parent="1" source="auth" target="dbm">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-
-        <mxCell id="e_dbm_sql" value="SQLAlchemy + Fernet" style="rounded=1;html=1;dashed=1;dashPattern=6 4;startArrow=classic;endArrow=classic;strokeColor=#334155;strokeWidth=2;fontColor=#334155;fontSize=10;" edge="1" parent="1" source="dbm" target="sqldb">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_cards_dbm" value="Startup Seeder" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#d97706;strokeWidth=1.5;fontColor=#92400e;fontSize=10;" edge="1" parent="1" source="cards" target="dbm">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_cards_coll" value="Serve img/*.jpeg" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#d97706;strokeWidth=1.5;fontColor=#92400e;fontSize=10;" edge="1" parent="1" source="cards" target="coll">
+        <mxCell id="e_cards_gc" value="catalog_seed.json + img/*.jpeg" style="rounded=1;html=1;dashed=1;dashPattern=2 3;strokeColor=#d97706;strokeWidth=1.5;fontColor=#92400e;fontSize=10;" edge="1" parent="1" source="cards" target="gc">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

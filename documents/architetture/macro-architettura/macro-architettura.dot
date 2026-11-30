@@ -3,13 +3,13 @@ digraph MacroArchitecture {
         rankdir=LR,
         splines=true,
         nodesep=0.62,
-        ranksep=1.60,
+        ranksep=1.65,
         pad="0.35",
         fontname="Liberation Sans",
         fontsize=12,
         bgcolor="#ffffff",
         compound=true,
-        label=<<B><FONT POINT-SIZE="16" COLOR="#0f172a">Mesa-Dictator (Monster Tamers) — Macro Architettura del Progetto</FONT></B><BR/><FONT POINT-SIZE="10" COLOR="#475569">8 Microservizi Flask (HTTPS TLS, non-root USER app) + Redis 7 TLS + Standalone SvelteKit Frontend | Allineata a Lab 1–10 &amp; Slide 1–14</FONT>>,
+        label=<<B><FONT POINT-SIZE="16" COLOR="#0f172a">Mesa-Dictator (Monster Tamers) — Macro Architettura Finale (5 Microservizi)</FONT></B><BR/><FONT POINT-SIZE="10" COLOR="#475569">FastAPI + Gunicorn TLS (non-root USER app) • Database-per-Service (3 SQLite WAL + PostgreSQL 16 TLS) • Standalone SvelteKit Frontend</FONT>>,
         labelloc="t",
         labeljust="c"
     ];
@@ -43,7 +43,7 @@ digraph MacroArchitecture {
         margin=14;
 
         FE [
-            label=<<B><FONT POINT-SIZE="10.5" COLOR="#0c4a6e">Frontend Web UI</FONT></B><BR/><FONT POINT-SIZE="8.3" COLOR="#1e293b">Container Standalone (SvelteKit 3 + Svelte 5 Runes)<BR/>Zero Business Logic • Dynamic SVG+JPEG Card UI<BR/>(US-28 • Parla solo con API Gateway su localhost)</FONT>>,
+            label=<<B><FONT POINT-SIZE="10.5" COLOR="#0c4a6e">Frontend Web UI</FONT></B><BR/><FONT POINT-SIZE="8.3" COLOR="#1e293b">Container Standalone (SvelteKit 3 + Svelte 5 Runes)<BR/>Zero Business Logic • Dynamic SVG+JPEG Card UI<BR/>(US-28 • Parla solo con api-gtw su localhost:5005)</FONT>>,
             fillcolor="#e0f2fe",
             color="#0284c7",
             penwidth=1.8
@@ -52,7 +52,7 @@ digraph MacroArchitecture {
         SECRETS [
             shape=note,
             style="filled",
-            label=<<B><FONT POINT-SIZE="9.8" COLOR="#78350f">Docker Secrets Provisioning</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#451a03">scripts/make-secrets.sh → secrets/ (chmod 644)<BR/>Montati in /run/secrets/* (mai in env vars):<BR/>• X.509 .crt/.key (SAN) + ca-bundle.pem<BR/>• RSA jwt_private.pem / jwt_public.pem (RS256)<BR/>• data_key (Fernet AES) + redis_password</FONT>>,
+            label=<<B><FONT POINT-SIZE="9.8" COLOR="#78350f">Docker Secrets Provisioning</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#451a03">scripts/make-secrets.sh → secrets/ (chmod 644)<BR/>Montati in /run/secrets/* (mai in env vars):<BR/>• X.509 .crt/.key (SAN) + ca-bundle.pem<BR/>• RSA jwt_private.pem / jwt_public.pem (RS256)<BR/>• data_key (Fernet AES) + postgres_password</FONT>>,
             fillcolor="#fef3c7",
             color="#d97706",
             penwidth=1.5
@@ -66,10 +66,11 @@ digraph MacroArchitecture {
                     <TR><TD COLSPAN="2" ALIGN="LEFT" BGCOLOR="#e2e8f0"><B><FONT POINT-SIZE="9.2" COLOR="#0f172a">Legenda &amp; Pattern Architetturali (Slide 8 &amp; 14)</FONT></B></TD></TR>
                     <TR><TD ALIGN="LEFT"><FONT COLOR="#0284c7"><B>━━▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">HTTPS REST esterno (OAuth2 JWT RS256 Bearer)</FONT></TD></TR>
                     <TR><TD ALIGN="LEFT"><FONT COLOR="#5b21b6"><B>━━▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">Routing Gateway (HTTPS + jwt_public + (t, c))</FONT></TD></TR>
-                    <TR><TD ALIGN="LEFT"><FONT COLOR="#7e22ce"><B>┈┈▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">Orchestrazione Saga / Dominio Backend-to-Backend (t, c)</FONT></TD></TR>
-                    <TR><TD ALIGN="LEFT"><FONT COLOR="#5d4037"><B>╍╍▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">Persistenza /db/* (Data Manager) &amp; Redis TLS :6379</FONT></TD></TR>
+                    <TR><TD ALIGN="LEFT"><FONT COLOR="#7e22ce"><B>┈┈▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">Dominio Backend-to-Backend (Starter / FSM / Reward (t, c))</FONT></TD></TR>
+                    <TR><TD ALIGN="LEFT"><FONT COLOR="#0f766e"><B>┈┈▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">Audit Log asincrono (BackgroundTasks POST /internal/logs)</FONT></TD></TR>
+                    <TR><TD ALIGN="LEFT"><FONT COLOR="#5d4037"><B>╍╍▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">Persistenza dedicata Database-per-Service (+ Fernet)</FONT></TD></TR>
                     <TR><TD ALIGN="LEFT"><FONT COLOR="#d97706"><B>┈┈▶</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="8.0">Mount /run/secrets/* &amp; Seed statico cards/</FONT></TD></TR>
-                    <TR><TD COLSPAN="2" ALIGN="LEFT" BGCOLOR="#f1f5f9"><FONT POINT-SIZE="7.7" COLOR="#334155"><B>(t, c)</B> = Explicit Timeouts + Circuit Breaker (anti-Wobbly)<BR/><B>Add Data Manager</B> + <B>Redis Owner</B> = anti-Shared Persistence<BR/><B>@requires</B> = Decentralized Authz • <B>USER app</B> = Least Privilege</FONT></TD></TR>
+                    <TR><TD COLSPAN="2" ALIGN="LEFT" BGCOLOR="#f1f5f9"><FONT POINT-SIZE="7.7" COLOR="#334155"><B>(t, c)</B> = Explicit Timeouts + Circuit Breaker (anti-Wobbly)<BR/><B>Database-per-Service</B> = 3 SQLite WAL + 1 Postgres (No Shared DB)<BR/><B>Depends(require_auth)</B> = Decentralized Authz • <B>USER app</B> (10001)</FONT></TD></TR>
                 </TABLE>
             >
         ];
@@ -79,7 +80,7 @@ digraph MacroArchitecture {
     // 2. DOCKER COMPOSE BACKEND NETWORK
     // =========================================================================
     subgraph cluster_docker {
-        label=<<B><FONT POINT-SIZE="12" COLOR="#1e40af">Docker Compose Network (compose.yaml) — python:3.12-slim • Flask :5005 • USER app (uid 10001) • HTTPS TLS • secure.py</FONT></B>>;
+        label=<<B><FONT POINT-SIZE="12" COLOR="#1e40af">Docker Compose Network (compose.yaml) — python:3.12-slim • FastAPI + Gunicorn TLS :5005 • USER app (uid 10001) • common/secure.py</FONT></B>>;
         style="rounded,filled";
         color="#1d4ed8";
         fillcolor="#f1f5f9";
@@ -88,7 +89,7 @@ digraph MacroArchitecture {
 
         // Tier 1: Entry Point
         subgraph cluster_gateway {
-            label=<<B><FONT POINT-SIZE="9.5" COLOR="#4c1d95">Entry-Point Tier</FONT></B>>;
+            label=<<B><FONT POINT-SIZE="9.5" COLOR="#4c1d95">Entry-Point Tier (Stateless)</FONT></B>>;
             style="rounded,filled";
             color="#7c3aed";
             fillcolor="#f5f3ff";
@@ -96,101 +97,94 @@ digraph MacroArchitecture {
             margin=12;
 
             GW [
-                label=<<B><FONT POINT-SIZE="10.5" COLOR="#4c1d95">1. API Gateway (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.3" COLOR="#1e293b">Unica porta esposta su localhost:5005<BR/>TLS Termination • Rate Limit • StrictJSON (413/400)<BR/>Pre-verifica JWT RS256 (jwt_public) • Inoltra Bearer<BR/>https_client.py (Timeouts + Circuit Breaker)</FONT>>,
+                label=<<B><FONT POINT-SIZE="10.5" COLOR="#4c1d95">1. api-gtw (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.3" COLOR="#1e293b">Unica porta esposta su localhost:5005<BR/>TLS Termination • Rate Limit • Payload Cap (413)<BR/>Pre-verifica JWT RS256 (jwt_public) • Inoltra Bearer<BR/>httpx AsyncClient (Timeouts + Circuit Breaker)</FONT>>,
                 fillcolor="#ede9fe",
                 color="#5b21b6",
                 penwidth=2.0
             ];
         }
 
-        // Tier 2: Domain Microservices
+        // Tier 2: 4 Internal Domain & Platform Microservices
         subgraph cluster_services {
-            label=<<B><FONT POINT-SIZE="9.5" COLOR="#0f172a">Microservices Tier (Zero porte host • Autorizzazione decentralizzata @requires JWT RS256)</FONT></B>>;
+            label=<<B><FONT POINT-SIZE="9.5" COLOR="#0f172a">Internal Microservices Tier (Zero porte host • Autorizzazione decentralizzata Depends(require_auth) JWT RS256)</FONT></B>>;
             style="rounded,filled";
             color="#94a3b8";
             fillcolor="#ffffff";
             penwidth=1.2;
             margin=16;
 
-            subgraph cluster_auth {
-                label=<<B><FONT POINT-SIZE="9" COLOR="#166534">Identity &amp; Session</FONT></B>>;
-                style="dashed,rounded,filled";
-                color="#22c55e";
-                fillcolor="#f0fdf4";
-                penwidth=1.1;
-                margin=12;
+            LOG [
+                label=<<B><FONT POINT-SIZE="10.2" COLOR="#1e3a8a">5. log-service (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b"><B>Centralized Audit &amp; Event Logging</B><BR/>Ingestione asincrona POST /internal/logs<BR/>Sanitizzazione anti log-injection (CWE-117)<BR/>Consultazione filtrata GET /api/logs (JWT admin)</FONT>>,
+                fillcolor="#dbeafe",
+                color="#2563eb",
+                penwidth=2.0
+            ];
 
-                REG [
-                    label=<<B><FONT POINT-SIZE="10" COLOR="#14532d">2. Registration Service (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b">Account Creation (US-01, US-06, US-08)<BR/>Hash password hashlib.scrypt + salt • Saga Orchestrator</FONT>>,
-                    fillcolor="#dcfce7",
-                    color="#15803d"
-                ];
+            AUTH [
+                label=<<B><FONT POINT-SIZE="10.2" COLOR="#713f12">2. auth (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b"><B>Register + Login + Session/Profile</B> (US-01..05)<BR/>Registrazione &amp; Hashing scrypt + salt + DUMMY_HASH<BR/>OAuth2 Password Flow • Firma JWT RS256 (jwt_private)<BR/>Revoca JWT su SQLite (no Redis) • Profilo/Avatar</FONT>>,
+                fillcolor="#fef9c3",
+                color="#ca8a04",
+                penwidth=2.0
+            ];
 
-                AUTH [
-                    label=<<B><FONT POINT-SIZE="10" COLOR="#713f12">3. Auth Service (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b">OAuth2 Login / Refresh / Logout / Introspect<BR/>Firma JWT RS256 (jwt_private) • DUMMY_HASH • Profile/Avatar (US-02..05)</FONT>>,
-                    fillcolor="#fef9c3",
-                    color="#ca8a04"
-                ];
-            }
+            GC [
+                label=<<B><FONT POINT-SIZE="10.2" COLOR="#581c87">3. game-core (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b"><B>GameLogic (game_fsm) + Collection + Teams</B><BR/>Catalogo 19 Dittatori &amp; img (US-10..11) • Starter DX/SX (US-06, US-08)<BR/>Collezione (US-09) • Team 5 carte (US-14..16) • Reward RNG (US-12)<BR/>Motore puro FSM combattimento, Carisma, Passive Lv3 &amp; IA PvE</FONT>>,
+                fillcolor="#f3e8ff",
+                color="#7e22ce",
+                penwidth=2.3
+            ];
 
-            subgraph cluster_game_core {
-                label=<<B><FONT POINT-SIZE="9" COLOR="#6b21a8">Core Loop &amp; Game Engine Domain</FONT></B>>;
-                style="dashed,rounded,filled";
-                color="#a855f7";
-                fillcolor="#faf5ff";
-                penwidth=1.1;
-                margin=12;
-
-                COLL [
-                    label=<<B><FONT POINT-SIZE="10" COLOR="#9a3412">4. Collection &amp; Catalogue (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b">Catalogo 19 Dittatori &amp; Immagini (US-10, US-11)<BR/>Starter Pack DX/SX (US-06, US-08) • Collezione (US-09) • Reward RNG (US-12)</FONT>>,
-                    fillcolor="#ffedd5",
-                    color="#ea580c"
-                ];
-
-                TEAM [
-                    label=<<B><FONT POINT-SIZE="10" COLOR="#9d174d">5. Team Service (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b">Gestione Mazzo Utente (US-14, US-15)<BR/>Validazione rigorosa len(cards) == 5 (US-16) • Ownership Check</FONT>>,
-                    fillcolor="#fce7f3",
-                    color="#db2777"
-                ];
-
-                ENC [
-                    label=<<B><FONT POINT-SIZE="10.2" COLOR="#581c87">6. Encounter Service — GAME CORE (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b">Motore Battaglia PvE a Turni (combat_engine.py + ai_opponent.py)<BR/>Deploy 3 Campo + 2 Riserva (US-18) • Attack / Swap / Escape (US-21..22)<BR/>Vittoria a 0 HP (US-19..20) • Crash Recovery per turno (US-25)</FONT>>,
-                    fillcolor="#f3e8ff",
-                    color="#7e22ce",
-                    penwidth=2.3
-                ];
-
-                HIST [
-                    label=<<B><FONT POINT-SIZE="10" COLOR="#115e59">7. History Service (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b">Registro Immutabile Scontri Conclusi (US-23)<BR/>Statistiche Match: Turni, Danni, KO, Team &amp; Carta Premio (US-24)</FONT>>,
-                    fillcolor="#ccfbf1",
-                    color="#0f766e"
-                ];
-            }
+            BAT [
+                label=<<B><FONT POINT-SIZE="10.2" COLOR="#115e59">4. battle (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b"><B>Encounter Session + History</B> (US-17..25)<BR/>Orchestrazione PvE 3+2 • Crash Recovery per turno (US-25)<BR/>Delega validazione team, FSM step &amp; reward a game-core<BR/>Registro immutabile match &amp; statistiche (US-23, US-24)</FONT>>,
+                fillcolor="#ccfbf1",
+                color="#0f766e",
+                penwidth=2.0
+            ];
         }
 
-        // Tier 3: Cache & Data Manager
+        // Tier 3: Dedicated Datastores & Static Assets (Database-per-Service)
         subgraph cluster_persistence {
-            label=<<B><FONT POINT-SIZE="9.5" COLOR="#451a03">Data &amp; Cache Tier (No Shared Persistence)</FONT></B>>;
+            label=<<B><FONT POINT-SIZE="9.5" COLOR="#451a03">Dedicated Datastores &amp; Assets Tier (Database-per-Service • Zero Shared Persistence)</FONT></B>>;
             style="rounded,filled";
             color="#92400e";
             fillcolor="#fffbeb";
             penwidth=1.3;
             margin=14;
 
-            REDIS [
+            PG [
                 shape=cylinder,
                 style="filled",
-                label=<<B><FONT POINT-SIZE="10" COLOR="#991b1b">Redis 7 TLS (:6379)</FONT></B><BR/><FONT POINT-SIZE="8.0" COLOR="#1e293b">--port 0 • --tls-port 6379 • --requirepass<BR/>• Session Cache &amp; JWT Blacklist<BR/>• Bloom Filter (rebuild ogni 5 min)<BR/>(Owner esclusivo: 3. Auth Service)</FONT>>,
-                fillcolor="#fee2e2",
-                color="#dc2626",
+                label=<<B><FONT POINT-SIZE="10" COLOR="#1e3a8a">postgres-logs (:5432)</FONT></B><BR/><FONT POINT-SIZE="8.0" COLOR="#1e293b">PostgreSQL 16 TLS (ssl=on)<BR/>USER postgres • Volume: postgres_logs_data<BR/>Tabella audit_logs + Fernet At-Rest<BR/>(Owner esclusivo: 5. log-service)</FONT>>,
+                fillcolor="#dbeafe",
+                color="#1d4ed8",
+                penwidth=1.8
+            ];
+
+            AUTHDB [
+                shape=cylinder,
+                style="filled",
+                label=<<B><FONT POINT-SIZE="10" COLOR="#713f12">auth.db (SQLite WAL)</FONT></B><BR/><FONT POINT-SIZE="8.0" COLOR="#1e293b">Volume: auth_data (/app/data)<BR/>Users, Profiles/Avatars, revoked_tokens<BR/>Cifratura Fernet At-Rest<BR/>(Owner esclusivo: 2. auth)</FONT>>,
+                fillcolor="#e2e8f0",
+                color="#ca8a04",
                 penwidth=1.6
             ];
 
-            DBM [
-                label=<<B><FONT POINT-SIZE="10.2" COLOR="#451a03">8. DB Manager Service (:5005)</FONT></B><BR/><FONT POINT-SIZE="8.1" COLOR="#1e293b">Refactoring "Add Data Manager" (Slide 8)<BR/>Unico accesso SQL (SQLAlchemy parametrizzato)<BR/>Cifratura At-Rest: cryptography.fernet.Fernet<BR/>Rotte interne /db/* • Startup Seeder</FONT>>,
-                fillcolor="#efebe9",
-                color="#5d4037",
-                penwidth=2.0
+            GCDB [
+                shape=cylinder,
+                style="filled",
+                label=<<B><FONT POINT-SIZE="10" COLOR="#581c87">game_core.db (SQLite WAL)</FONT></B><BR/><FONT POINT-SIZE="8.0" COLOR="#1e293b">Volume: game_core_data (/app/data)<BR/>Catalogue, Collections, Teams<BR/>Cifratura Fernet At-Rest<BR/>(Owner esclusivo: 3. game-core)</FONT>>,
+                fillcolor="#e2e8f0",
+                color="#7e22ce",
+                penwidth=1.6
+            ];
+
+            BATDB [
+                shape=cylinder,
+                style="filled",
+                label=<<B><FONT POINT-SIZE="10" COLOR="#115e59">battle.db (SQLite WAL)</FONT></B><BR/><FONT POINT-SIZE="8.0" COLOR="#1e293b">Volume: battle_data (/app/data)<BR/>Templates, Active State (US-25), History<BR/>Cifratura Fernet At-Rest<BR/>(Owner esclusivo: 4. battle)</FONT>>,
+                fillcolor="#e2e8f0",
+                color="#0f766e",
+                penwidth=1.6
             ];
 
             CARDS [
@@ -201,16 +195,6 @@ digraph MacroArchitecture {
                 color="#71717a"
             ];
         }
-
-        // Tier 4: Storage Volume
-        SQLDB [
-            shape=cylinder,
-            style="filled",
-            label=<<B><FONT POINT-SIZE="10" COLOR="#1e293b">Encrypted SQL DB</FONT></B><BR/><FONT POINT-SIZE="8.0" COLOR="#334155">Volume (/app/data)<BR/>Users, Catalogue,<BR/>Collections, Teams,<BR/>Active &amp; History<BR/>(Fernet At-Rest)</FONT>>,
-            fillcolor="#e2e8f0",
-            color="#475569",
-            penwidth=1.6
-        ];
     }
 
     // =========================================================================
@@ -229,35 +213,29 @@ digraph MacroArchitecture {
     SECRETS -> GW [style=dotted, color="#d97706", fontcolor="#92400e", lhead=cluster_docker, label=" /run/secrets/*"];
     LEGEND  -> GW [style=invis];
 
-    // Gateway -> Domain Microservices
-    GW -> HIST [label=" /api/history/* (t,c)", color="#5b21b6", fontcolor="#4c1d95"];
-    GW -> ENC  [label=" /api/encounters/* (t,c)", color="#5b21b6", fontcolor="#4c1d95", penwidth=1.8];
-    GW -> TEAM [label=" /api/team* (t,c)", color="#5b21b6", fontcolor="#4c1d95"];
-    GW -> COLL [label=" /api/catalogue|collection/* (t,c)", color="#5b21b6", fontcolor="#4c1d95"];
-    GW -> REG  [label=" /api/auth/register* (t,c)", color="#5b21b6", fontcolor="#4c1d95"];
-    GW -> AUTH [label=" /api/auth/login|profile* (t,c)", color="#5b21b6", fontcolor="#4c1d95"];
+    // Gateway -> Microservices (ordered top-to-bottom: LOG, AUTH, GC, BAT)
+    GW -> LOG  [label=" /api/logs (t,c)", color="#2563eb", fontcolor="#1e40af", style=dashed];
+    GW -> AUTH [label=" /api/auth/* (t,c)", color="#5b21b6", fontcolor="#4c1d95"];
+    GW -> GC   [label=" /api/catalogue|collection|team* (t,c)", color="#5b21b6", fontcolor="#4c1d95", penwidth=1.8];
+    GW -> BAT  [label=" /api/encounters|history/* (t,c)", color="#5b21b6", fontcolor="#4c1d95"];
 
-    // Backend-to-Backend Domain Orchestration (clean vertical flows, constraint=false)
-    ENC  -> HIST [constraint=false, style=dotted, penwidth=1.5, color="#7e22ce", fontcolor="#581c87", label=" /internal/history US-23 (t,c)"];
-    ENC  -> TEAM [constraint=false, style=dotted, penwidth=1.5, color="#7e22ce", fontcolor="#581c87", label=" /internal/validate-for-battle (t,c)"];
-    ENC  -> COLL [constraint=false, style=dotted, penwidth=1.5, color="#7e22ce", fontcolor="#581c87", label=" /internal/reward US-12 (t,c)"];
-    TEAM -> COLL [constraint=false, style=dotted, penwidth=1.4, color="#db2777", fontcolor="#9d174d", label=" /internal/verify-ownership (t,c)"];
-    REG  -> COLL [constraint=false, style=dotted, penwidth=1.4, color="#15803d", fontcolor="#166534", label=" Init 5 starter US-06 (t,c)"];
-    REG  -> AUTH [constraint=false, style=dotted, penwidth=1.4, color="#15803d", fontcolor="#166534", label=" Add Bloom (t,c)"];
+    // Backend-to-Backend Domain Orchestration (vertical, zero crossings)
+    AUTH -> GC [constraint=false, style=dotted, penwidth=1.6, color="#ca8a04", fontcolor="#713f12", label="  /internal/collections/{uid}/starter (t,c)"];
+    BAT  -> GC [constraint=false, style=dotted, penwidth=1.8, color="#7e22ce", fontcolor="#581c87", label="  validate-team\n  /internal/fsm/init|step\n  reward (t,c)"];
 
-    // Auth Service <-> Redis TLS (Exclusive Owner)
-    AUTH -> REDIS [style=dashed, dir=both, penwidth=1.5, color="#dc2626", fontcolor="#991b1b", label=" Session / Blacklist / Bloom (TLS :6379)"];
+    // Non-blocking Async Audit Logging -> log-service (cleanly routed without loops)
+    GW:s   -> LOG:w  [constraint=false, style=dotted, penwidth=1.3, color="#0f766e", fontcolor="#0f766e", label=" BackgroundTasks /internal/logs"];
+    AUTH:s -> LOG:n  [constraint=false, style=dotted, penwidth=1.2, color="#0f766e", fontcolor="#0f766e", label=" async logs"];
+    GC:w   -> LOG:nw [constraint=false, style=dotted, penwidth=1.2, color="#0f766e"];
+    BAT:e  -> LOG:ne [constraint=false, style=dotted, penwidth=1.2, color="#0f766e"];
 
-    // All 6 business services -> DB Manager (Add Data Manager refactoring)
-    HIST -> DBM [style=dashed, color="#5d4037", fontcolor="#5d4037", label=" /db/history (t,c)"];
-    ENC  -> DBM [style=dashed, color="#5d4037", fontcolor="#5d4037", label=" /db/encounters|active US-25 (t,c)"];
-    TEAM -> DBM [style=dashed, color="#5d4037", fontcolor="#5d4037", label=" /db/teams (t,c)"];
-    COLL -> DBM [style=dashed, color="#5d4037", fontcolor="#5d4037", label=" /db/catalogue|collections (t,c)"];
-    REG  -> DBM [style=dashed, color="#5d4037", fontcolor="#5d4037", label=" /db/users (t,c)"];
-    AUTH -> DBM [style=dashed, color="#5d4037", fontcolor="#5d4037", label=" /db/users (t,c)"];
+    // Dedicated Datastores (Database-per-Service, horizontal alignment)
+    LOG  -> PG     [style=dashed, dir=both, penwidth=1.8, color="#1d4ed8", fontcolor="#1e3a8a", label=" TLS sslmode=verify-full + Fernet"];
+    AUTH -> AUTHDB [style=dashed, dir=both, penwidth=1.6, color="#ca8a04", fontcolor="#713f12", label=" SQLAlchemy + Fernet"];
+    GC   -> GCDB   [style=dashed, dir=both, penwidth=1.6, color="#7e22ce", fontcolor="#581c87", label=" SQLAlchemy + Fernet"];
+    BAT  -> BATDB  [style=dashed, dir=both, penwidth=1.6, color="#0f766e", fontcolor="#115e59", label=" SQLAlchemy + Fernet"];
 
-    // DB Manager <-> SQL DB & Card Assets
-    DBM   -> SQLDB [style=dashed, dir=both, weight=5, penwidth=1.8, color="#334155", fontcolor="#334155", label=" SQLAlchemy + Fernet"];
-    CARDS -> DBM   [constraint=false, style=dotted, color="#d97706", fontcolor="#92400e", label=" Startup Seeder"];
-    COLL  -> CARDS [style=dotted, dir=back, color="#d97706", fontcolor="#92400e", label=" Serve img/*.jpeg"];
+    // Static Card Assets (positioned beside GC and BAT)
+    GC  -> CARDS [style=dotted, dir=back, color="#d97706", fontcolor="#92400e", label=" catalog_seed.json + img/*.jpeg"];
+    BAT -> CARDS [constraint=false, style=dotted, dir=back, color="#d97706", fontcolor="#92400e", label=" encounters_seed.json"];
 }
