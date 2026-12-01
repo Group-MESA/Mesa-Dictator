@@ -2,32 +2,33 @@
 
 ## 1. Sintesi dell'Esplorazione (Cosa fa il progetto)
 
-Dall'analisi incrociata delle cartelle esistenti (`cards/`, `documents/`, `frontend/`), dei file decisionali (`TO-DECIDE.md`, `dettagli-definiti.md`, `dettagli-aperti.md`), del [README.md](file:///home/mario/Github/Mesa-Dictator/README.md) e di tutto il materiale didattico del corso di **Advanced Software Engineering (ASE)** (Lab 1–10 e Slide 1–14) emerge la struttura definitiva del progetto:
+Dall'analisi incrociata delle cartelle esistenti (`cards/`, `common/`, `documents/`, `frontend/`, `scripts/`, `secrets/`), dei file decisionali (`dettagli-definiti.md`, `dettagli-aperti.md`), del [README.md](file:///home/mario/Github/Mesa-Dictator/README.md) e di tutto il materiale didattico del corso di **Advanced Software Engineering (ASE)** (Lab 1–10, Slide 1–14 e [Towards_the_Deadline_2026-27.pdf](file:///home/mario/Github/Mesa-Dictator/documents/Towards_the_Deadline_2026-27.pdf)) emerge la struttura definitiva del progetto:
 
 1. **Dominio del Progetto (`documents/` + `cards/`)**:
    - **Mesa-Dictator** è l'implementazione del progetto finale per il corso di *Advanced Software Engineering (ASE)* ([functional_requirements_updated.pdf](file:///home/mario/Github/Mesa-Dictator/documents/functional_requirements_updated.pdf) e [project-kickoff-updated.pdf](file:///home/mario/Github/Mesa-Dictator/documents/project-kickoff-updated.pdf)), basato sulle specifiche **"Monster Tamers"**.
-   - I "mostri" collezionabili sono **19 dittatori storici** (le cui bozze `.json`/`.png` e i ritratti `388x515` sono già presenti in `cards/level-1..3/` e `cards/img/`), così ripartiti ([Progetto-ase-gruppo-MESA.pdf](file:///home/mario/Github/Mesa-Dictator/documents/Progetto-ase-gruppo-MESA.pdf)):
-     - **Livello / Rarità**: `Level 1` (8 carte, cornice verde: Pinochet, Duvalier, Marcos, Milošević, Mobutu, Salazar, Ceaușescu, Gheddafi), `Level 2` (7 carte, cornice blu: Franco, Idi Amin, Saddam Hussein, Fidel Castro, Kim Il-sung, Menghistu, Pol Pot), `Level 3` (4 carte, cornice oro: Hitler, Mussolini, Stalin, Mao Zedong).
-     - **Fazione politica**: Destra (`DX` / `Right`, 11 carte) o Sinistra (`SX` / `Left`, 8 carte) — al primo login (o in registrazione) il giocatore sceglie la fazione (**US-08**) e riceve uno **starter pack di 5 carte** (**US-06**).
-     - **Statistiche di combattimento (`US-11`)**: `Vita` (HP), `Attacco`, `Difesa` (range `10–25` per `Level 1`, `25–75` per `Level 2`, `75–100` per `Level 3`) e `Carisma` (potenziamento alle carte in gioco: `0–5%` `Level 1`, `5–10%` `Level 2`, `10–20%` `Level 3`), più `Paese` e **4 Abilità passive esclusive `Level 3`** (*Propaganda Radiofonica*, *Fascio Littorio*, *Nessun Passo Indietro - Ordine 227*, *Guerra di Popolo*).
+   - Le carte collezionabili sono **21 carte totali** (**20 dittatori regolari** bilanciati `10 DX` / `10 SX`, le cui bozze `.json`/`.png` sono presenti in `cards/level-1..3/`, + **1 carta speciale finale neutrale: Gabibbo**, dedicata al finale del gioco), con **21 ritratti `388x515`** già presenti in `cards/img/`, così ripartiti ([Progetto-ase-gruppo-MESA.pdf](file:///home/mario/Github/Mesa-Dictator/documents/Progetto-ase-gruppo-MESA.pdf) e [dettagli-definiti.md](file:///home/mario/Github/Mesa-Dictator/dettagli-definiti.md)):
+     - **Livello / Rarità**: `Level 1` (**10 carte**, cornice verde: 5 `DX` Pinochet, Duvalier, Marcos, Mobutu, Salazar; 5 `SX` Ceaușescu, Gheddafi, Milošević, Menghistu, Tito), `Level 2` (**6 carte**, cornice blu: 3 `DX` Franco, Idi Amin, Saddam Hussein; 3 `SX` Fidel Castro, Kim Il-sung, Pol Pot), `Level 3` (**4 carte**, cornice oro: 2 `DX` Hitler, Mussolini; 2 `SX` Stalin, Mao Zedong) e **1 carta speciale finale** neutrale (**Gabibbo**).
+     - **Fazione politica (`US-08`, `US-06`)**: Destra (`DX` / `Right`, 10 carte regolari) o Sinistra (`SX` / `Left`, 10 carte regolari) — al primo login (o in registrazione) il giocatore sceglie la fazione (**US-08**) e riceve uno **starter pack di 5 carte di solo `Level 1`** della fazione scelta (**US-06**); la fazione applica inoltre un **bonus di fazione** alle carte della stessa fazione (`+5% Attacco` per `DX`, `+5% Difesa` per `SX`, sommato al `Carisma`).
+     - **Statistiche di combattimento (`US-11`)**: `Vita` (HP), `Attacco`, `Difesa` (range `10–25` per `Level 1`, `25–75` per `Level 2`, `75–100` per `Level 3`) e `Carisma` (potenziamento alle carte in gioco: `0–5%` `Level 1`, `5–10%` `Level 2`, `10–20%` `Level 3`), più `Paese` e **4 Abilità passive esclusive `Level 3`** (*Propaganda Radiofonica*, *Fascio Littorio*, *Nessun Passo Indietro - Ordine 227*, *Guerra di Popolo*). I valori delle statistiche vengono generati/renderizzati dinamicamente nel frontend nei rispettivi range senza rigenerare i PNG bozza.
    - **Core Loop di Gioco & Macchina a Stati Finiti** ([acceptance-criteria.pdf](file:///home/mario/Github/Mesa-Dictator/documents/acceptance-criteria.pdf), [project-backlog.pdf](file:///home/mario/Github/Mesa-Dictator/documents/project-backlog.pdf) e [game_fsm.txt](file:///home/mario/Github/Mesa-Dictator/documents/game_core_state_machine/game_fsm.txt)):
      - Registrazione/Login con sessione protetta da **OAuth2 + JWT** (**US-01..05**).
      - Consultazione del **Catalogo globale** e della **Collezione personale** (**US-09..11**).
      - **Team Building** con validazione rigorosa di **esattamente 5 carte possedute senza duplicati** (**US-14..16**).
-     - **Scontri PvE a turni (Encounters)**: scelta dello scontro (`Easy`/`Medium`/`Hard`, **US-17**), schieramento di **3 carte in campo + 2 in riserva** (**US-18**), transizioni governate dalla FSM (`Setup -> PlayerTurn -> ResolveCombat -> CheckWin -> CheckReplacements -> WaitReplacement -> SwitchTurn -> AssignReward -> GameOver`) con azioni `attack`, `swap`, `choose-card` (subentro dopo KO) ed `escape`/`abandon` (**US-21, US-22**), salvataggio dello stato a ogni turno per **crash recovery** (**US-25**), vittoria immediata quando tutte e 5 le carte avversarie scendono a `0 HP` (**US-19**), riscatto carta premio pesata sulla difficoltà (**US-12, US-20**) e **Storico match con statistiche** (**US-23, US-24**).
+     - **Scontri PvE a turni (Encounters)**: scelta dello scontro (`Easy`/`Medium`/`Hard`, **US-17**), schieramento di **3 carte in campo + 2 in riserva (`3 + 2` valido sia per il giocatore sia per l'IA)** (**US-18**), transizioni governate dalla FSM (`Setup -> PlayerTurn -> ResolveCombat -> CheckWin -> CheckReplacements -> WaitReplacement -> SwitchTurn -> AssignReward -> GameOver`) con azioni `attack`, `swap`, `choose-card` (subentro dopo KO) ed `escape`/`abandon` (**US-21, US-22**), salvataggio dello stato a ogni turno per **crash recovery** (**US-25**), vittoria immediata quando tutte e 5 le carte avversarie scendono a `0 HP` (**US-19**), riscatto carta premio pesata sulla difficoltà (**US-12, US-20**) e **Storico match con statistiche** (**US-23, US-24**).
      - Le storie **US-07**, **US-13**, **US-26** e **US-27** sono marcate come `NOT SUPPORTED` in [acceptance-criteria.pdf](file:///home/mario/Github/Mesa-Dictator/documents/acceptance-criteria.pdf).
 
 2. **Architettura Backend Finale a 5 Microservizi (`FastAPI + Gunicorn TLS`, Database-per-Service)**:
-   - Definita in dettaglio in [bozza-rotte-api.md](file:///home/mario/Github/Mesa-Dictator/documents/rotte-API/bozza-rotte-api.md) e illustrata in [macro-architettura.png](file:///home/mario/Github/Mesa-Dictator/documents/architetture/macro-architettura/macro-architettura.png) *(le bozze precedenti a 8 microservizi / monolite in `documents/architetture/` e `architettura_8_microservizi.png` restano come iterazioni storiche)*:
+   - Definita in dettaglio in [rotte-api.md](file:///home/mario/Github/Mesa-Dictator/documents/rotte-API/rotte-api.md) e illustrata in [macro-architettura.png](file:///home/mario/Github/Mesa-Dictator/documents/architetture/macro-architettura/macro-architettura.png) *(le bozze storiche precedenti su monolite e autenticazione sono conservate in `documents/altro/`)*:
      1. **`api-gtw`** (*Stateless*): unico punto di ingresso HTTPS esposto per il frontend (`localhost:5005`), verifica/propaga JWT `RS256`, rate limiting, payload cap (`413`) e routing asincrono con timeout + Circuit Breaker.
      2. **`auth`** (`register + login + session/profile` — **SQLite dedicato `auth.db`**): unifica registrazione utente (`hashlib.scrypt`), OAuth2/JWT `RS256` (login, logout, refresh, introspection), tabella SQLite `revoked_tokens` (nessun Redis), profilo e avatar.
-     3. **`game-core`** (`gamelogic + collection + teams` — **SQLite dedicato `game_core.db`**): catalogo dei 19 dittatori e immagini, collezione personale, starter pack `Right`/`Left`, estrazione pesata reward, gestione/validazione team di 5 carte possedute **e motore delle regole / macchina a stati finiti di combattimento (`game_fsm`)** (calcolo danni, `Carisma`, abilità passive `Level 3` e mosse IA).
+     3. **`game-core`** (`gamelogic + collection + teams` — **SQLite dedicato `game_core.db`**): catalogo delle 21 carte (20 dittatori regolari + Gabibbo finale) e immagini, collezione personale, starter pack `Right`/`Left` di 5 carte `Level 1`, estrazione pesata reward, gestione/validazione team di 5 carte possedute **e motore delle regole / macchina a stati finiti di combattimento (`game_fsm`)** (calcolo danni, `Carisma`, bonus di fazione, abilità passive `Level 3` e mosse IA).
      4. **`battle`** (`encounter + history` — **SQLite dedicato `battle.db`**): orchestrazione della sessione d'incontro PvE, persistenza stato turno-per-turno per crash recovery (**US-25**) delegando a `game-core` la validazione del team, i passi `game_fsm` e l'assegnazione del reward, più archivio immutabile degli scontri conclusi e statistiche match/giocatore (**US-23, US-24**).
      5. **`log-service`** (*Centralized Audit & Event Logging* — **PostgreSQL dedicato `postgres-logs`**): raccoglie in modo asincrono non bloccante (`BackgroundTasks` HTTPS `POST /internal/logs`) gli eventi di sicurezza, dominio ed errori emessi dagli altri 4 microservizi, persistendoli su container PostgreSQL 16 isolato in TLS.
    - **Nessun `db-manager` e nessun `redis`**: ogni microservizio stateful possiede e gestisce esclusivamente il proprio database dedicato (*Database-per-Service*, con cifratura applicativa `Fernet` at-rest).
 
-3. **Stato Attuale di `cards/` e `frontend/`**:
-   - In `cards/` sono presenti le 19 carte divise per livello in `cards/level-1/` (8 coppie `.json`/`.png`), `cards/level-2/` (7 coppie `.json`/`.png`) e `cards/level-3/` (4 coppie `.json`/`.png`), i ritratti in `cards/img/`, le cornici SVG/PNG in `cards/assets/frames/` (inclusa la variante rossa), i simboli in `cards/assets/symbols/` (`DX`/`SX` + `symbol-BS.svg`) e il template [card-template.cct](file:///home/mario/Github/Mesa-Dictator/cards/assets/card-template.cct).
+3. **Stato Attuale di `cards/`, `common/`, `scripts/`, `secrets/` e `frontend/`**:
+   - In `cards/` sono presenti le **20 carte regolari** divise per livello in `cards/level-1/` (**10 coppie** `.json`/`.png`, inclusi `menghistu` e `tito`), `cards/level-2/` (**6 coppie** `.json`/`.png`) e `cards/level-3/` (**4 coppie** `.json`/`.png`), i **21 ritratti** in `cards/img/` (inclusi `tito.jpeg` e `gabibbo-militare-resized.jpeg`), le cornici SVG/PNG in `cards/assets/frames/` (inclusa la variante rossa), i simboli in `cards/assets/symbols/` (`DX`/`SX` + `symbol-BS.svg`) e il template [card-template.cct](file:///home/mario/Github/Mesa-Dictator/cards/assets/card-template.cct).
+   - I moduli condivisi in **`common/`** ([secure.py](file:///home/mario/Github/Mesa-Dictator/common/secure.py), [https_client.py](file:///home/mario/Github/Mesa-Dictator/common/https_client.py), [encryption.py](file:///home/mario/Github/Mesa-Dictator/common/encryption.py), [log_client.py](file:///home/mario/Github/Mesa-Dictator/common/log_client.py), [__init__.py](file:///home/mario/Github/Mesa-Dictator/common/__init__.py) + [README.md](file:///home/mario/Github/Mesa-Dictator/common/README.md)) e lo script **`scripts/make-secrets.sh`** ([make-secrets.sh](file:///home/mario/Github/Mesa-Dictator/scripts/make-secrets.sh) + [scripts/README.md](file:///home/mario/Github/Mesa-Dictator/scripts/README.md), con certificati e chiavi già generati localmente in `secrets/`) sono **già implementati e presenti** nel repository.
    - In `frontend/` è presente lo scaffolding base **SvelteKit 3 (`@sveltejs/kit ^3.0.0`) + Svelte 5 (`^5.57.1` Runes) + TypeScript 6 + Vite 8** ([package.json](file:///home/mario/Github/Mesa-Dictator/frontend/package.json), [vite.config.ts](file:///home/mario/Github/Mesa-Dictator/frontend/vite.config.ts), [+layout.svelte](file:///home/mario/Github/Mesa-Dictator/frontend/src/routes/+layout.svelte), [+page.svelte](file:///home/mario/Github/Mesa-Dictator/frontend/src/routes/+page.svelte)). Come richiesto da [functional_requirements_updated.pdf](file:///home/mario/Github/Mesa-Dictator/documents/functional_requirements_updated.pdf), il frontend girerà in un container Docker standalone **esterno** alla rete Docker Compose del backend, comunicando esclusivamente con `api-gtw` su HTTPS (`https://localhost:5005`).
 
 ---
@@ -38,7 +39,6 @@ Dall'analisi incrociata delle cartelle esistenti (`cards/`, `documents/`, `front
 Mesa-Dictator/
 ├── .gitignore
 ├── README.md
-├── TO-DECIDE.md
 ├── dettagli-aperti.md
 ├── dettagli-definiti.md
 ├── cards/
@@ -61,7 +61,7 @@ Mesa-Dictator/
 │   │       ├── symbol-level-2-SX.svg
 │   │       ├── symbol-level-3-DX.svg
 │   │       └── symbol-level-3-SX.svg
-│   ├── img/
+│   ├── img/                                 # 21 ritratti JPEG (20 dittatori + Gabibbo)
 │   │   ├── castro.jpeg
 │   │   ├── ceausescu.jpeg
 │   │   ├── duvalier.jpeg
@@ -81,22 +81,24 @@ Mesa-Dictator/
 │   │   ├── pol_pot.jpeg
 │   │   ├── saddam_hussein.jpeg
 │   │   ├── salazar.jpeg
-│   │   └── stalin.jpeg
-│   ├── level-1/                             # 8 carte Level 1 (JSON + PNG)
+│   │   ├── stalin.jpeg
+│   │   └── tito.jpeg
+│   ├── level-1/                             # 10 carte Level 1 (JSON + PNG)
 │   │   ├── card-augusto-pinochet-bozza.{json,png}
 │   │   ├── card-ceausescu-bozza.{json,png}
 │   │   ├── card-duvalier-bozza.{json,png}
 │   │   ├── card-ferdinand-marcos-bozza.{json,png}
 │   │   ├── card-gheddafi-bozza.{json,png}
+│   │   ├── card-menghistu-bozza.{json,png}
 │   │   ├── card-milosevic-bozza.{json,png}
 │   │   ├── card-mobutu-bozza.{json,png}
-│   │   └── card-salazar-bozza.{json,png}
-│   ├── level-2/                             # 7 carte Level 2 (JSON + PNG)
+│   │   ├── card-salazar-bozza.{json,png}
+│   │   └── card-tito-bozza.{json,png}
+│   ├── level-2/                             # 6 carte Level 2 (JSON + PNG)
 │   │   ├── card-fidel-castro-bozza.{json,png}
 │   │   ├── card-francisco-franco-bozza.{json,png}
 │   │   ├── card-idi-amin-bozza.{json,png}
 │   │   ├── card-kim-il-sung-bozza.{json,png}
-│   │   ├── card-menghistu-bozza.{json,png}
 │   │   ├── card-pol-pot-bozza.{json,png}
 │   │   └── card-saddam-hussein-bozza.{json,png}
 │   └── level-3/                             # 4 carte Level 3 (JSON + PNG)
@@ -104,8 +106,16 @@ Mesa-Dictator/
 │       ├── card-benito-mussolini-bozza.{json,png}
 │       ├── card-iosif-stalin-bozza.{json,png}
 │       └── card-mao-zedong-bozza.{json,png}
+├── common/
+│   ├── README.md
+│   ├── __init__.py
+│   ├── encryption.py
+│   ├── https_client.py
+│   ├── log_client.py
+│   └── secure.py
 ├── documents/
 │   ├── Progetto-ase-gruppo-MESA.pdf
+│   ├── Towards_the_Deadline_2026-27.pdf
 │   ├── acceptance-criteria.pdf
 │   ├── functional_requirements_updated.pdf
 │   ├── project-backlog.pdf
@@ -113,12 +123,12 @@ Mesa-Dictator/
 │   ├── struttura-progetto.md
 │   ├── struttura-progetto.pdf
 │   ├── altro/
-│   │   ├── Monster_Tamers_Backlog.ods
-│   │   └── Monster_Tamers_Backlog_1.xlsx
-│   ├── architetture/
 │   │   ├── Bozza-architettura-monolite.{drawio,png}
+│   │   ├── Monster_Tamers_Backlog.ods
+│   │   ├── Monster_Tamers_Backlog_1.xlsx
 │   │   ├── bozza-1-Architettura-auth.{drawio,png}
-│   │   ├── bozza-2-Architettura-auth.{drawio,png}
+│   │   └── bozza-2-Architettura-auth.{drawio,png}
+│   ├── architetture/
 │   │   └── macro-architettura/
 │   │       ├── macro-architettura.dot
 │   │       ├── macro-architettura.drawio
@@ -129,30 +139,47 @@ Mesa-Dictator/
 │   │   ├── game_fsm.png
 │   │   └── game_fsm.txt
 │   └── rotte-API/
-│       ├── architettura_8_microservizi.png  # Bozza storica a 8 servizi
-│       ├── bozza-rotte-api.md
-│       └── bozza-rotte-api.pdf
-└── frontend/
-    ├── .npmrc
-    ├── .vscode/
-    │   └── extensions.json
-    ├── README.md
-    ├── package-lock.json
-    ├── package.json
-    ├── tsconfig.json
-    ├── vite.config.ts
-    ├── src/
-    │   ├── app.d.ts
-    │   ├── app.html
-    │   ├── lib/
-    │   │   ├── index.ts
-    │   │   └── assets/
-    │   │       └── favicon.svg
-    │   └── routes/
-    │       ├── +layout.svelte
-    │       └── +page.svelte
-    └── static/
-        └── robots.txt
+│       ├── rotte-api.md
+│       └── rotte-api.pdf
+├── frontend/
+│   ├── .gitignore
+│   ├── .npmrc
+│   ├── .vscode/
+│   │   └── extensions.json
+│   ├── README.md
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   ├── src/
+│   │   ├── app.d.ts
+│   │   ├── app.html
+│   │   ├── lib/
+│   │   │   ├── index.ts
+│   │   │   └── assets/
+│   │   │       └── favicon.svg
+│   │   └── routes/
+│   │       ├── +layout.svelte
+│   │       └── +page.svelte
+│   └── static/
+│       └── robots.txt
+├── scripts/
+│   ├── README.md
+│   └── make-secrets.sh
+└── secrets/                                 # Generata localmente da scripts/make-secrets.sh (esclusa da git eccetto .gitkeep)
+    ├── .gitkeep
+    ├── api-gtw.{crt,key}
+    ├── auth.{crt,key}
+    ├── battle.{crt,key}
+    ├── ca-bundle.pem
+    ├── data_key
+    ├── game-core.{crt,key}
+    ├── jwt_private.pem
+    ├── jwt_public.pem
+    ├── log-service.{crt,key}
+    ├── postgres-logs.{crt,key}
+    ├── postgres_password
+    └── service-stub.{crt,key}
 ```
 
 ---
@@ -185,7 +212,7 @@ L'allineamento con i laboratori (1–10), le slide teoriche (1–14) e le decisi
 - **Segreti e Certificati (`scripts/make-secrets.sh` + `secrets/` + Docker Secrets)**:
   - **Nessun segreto committato nel repository** (`secrets/` in `.gitignore`, generato da `scripts/make-secrets.sh` localmente e nei runner CI).
   - Lo script genera:
-    1. Certificati X.509 self-signed per ciascuno dei 5 microservizi (`api-gtw`, `auth`, `game-core`, `battle`, `log-service`) + `postgres-logs` con estensione obbligatoria `subjectAltName=DNS:<service>,DNS:localhost,IP:127.0.0.1`, più il trust store condiviso `ca-bundle.pem`.
+    1. Certificati X.509 self-signed per ciascuno dei **7 componenti** (i 5 microservizi `api-gtw`, `auth`, `game-core`, `battle`, `log-service` + `postgres-logs` + `service-stub` per i component test in HTTPS) con estensione obbligatoria `subjectAltName=DNS:<service>,DNS:localhost,IP:127.0.0.1`, più il trust store condiviso `ca-bundle.pem`.
     2. Coppia RSA 2048-bit `jwt_private.pem` / `jwt_public.pem` per firma asimmetrica JWT **`RS256`**.
     3. `postgres_password` (credenziali PostgreSQL per `log-service`) e `data_key` (chiave simmetrica URL-safe base64 per **`Fernet`**).
     4. `chmod 644 secrets/*` (con ownership/permessi compatibili per `uid 10001` e `postgres`) affinché i container non-root possano leggere `/run/secrets/*` montati come **Docker Secrets** nel `compose.yaml` (mai tramite variabili d'ambiente).
@@ -229,7 +256,7 @@ L'allineamento con i laboratori (1–10), le slide teoriche (1–14) e le decisi
 
 ## 4. Struttura Visuale Proposta del Progetto Completo (Target Architecture)
 
-La struttura seguente allinea l'architettura finale a **5 microservizi FastAPI + Gunicorn TLS** ([bozza-rotte-api.md](file:///home/mario/Github/Mesa-Dictator/documents/rotte-API/bozza-rotte-api.md)) con le specifiche ufficiali ([functional_requirements_updated.pdf](file:///home/mario/Github/Mesa-Dictator/documents/functional_requirements_updated.pdf)) e con le convenzioni dei Lab 1–10 e delle Slide 1–14:
+La struttura seguente allinea l'architettura finale a **5 microservizi FastAPI + Gunicorn TLS** ([rotte-api.md](file:///home/mario/Github/Mesa-Dictator/documents/rotte-API/rotte-api.md)) con le specifiche ufficiali ([functional_requirements_updated.pdf](file:///home/mario/Github/Mesa-Dictator/documents/functional_requirements_updated.pdf), [Towards_the_Deadline_2026-27.pdf](file:///home/mario/Github/Mesa-Dictator/documents/Towards_the_Deadline_2026-27.pdf)) e con le convenzioni dei Lab 1–10 e delle Slide 1–14:
 
 ```text
 Mesa-Dictator/
@@ -252,21 +279,24 @@ Mesa-Dictator/
 ├── trivy-secret.yaml                        # Eccezioni controllate per Trivy secret scan su eventuali token fittizi nei test Bruno (Lab 10)
 │
 ├── scripts/
-│   ├── make-secrets.sh                      # Genera cert/key X.509 (SAN DNS:<svc>,localhost,127.0.0.1), ca-bundle.pem, RSA JWT, data_key, postgres_password
+│   ├── README.md                            # Documentazione uso scripts e generazione segreti
+│   ├── make-secrets.sh                      # Genera cert/key X.509 per 7 componenti (SAN DNS:<svc>,localhost,127.0.0.1), ca-bundle.pem, RSA JWT, data_key, postgres_password
 │   ├── seed-dev-data.sh                     # Script opzionale per seed utenti/carte in ambiente dev e CI prima dei test Bruno
-│   └── seed_cards.py                        # Valida i dati delle 19 carte e genera/verifica catalog_seed.json ed encounters_seed.json
+│   └── seed_cards.py                        # Valida i dati delle 21 carte e genera/verifica catalog_seed.json ed encounters_seed.json
 │
 ├── secrets/                                 # (Generata da make-secrets.sh, esclusa da git, montata via Docker Secrets in /run/secrets/*)
 │   └── .gitkeep
 │
-├── cards/                                   # Asset grafici, bozze level-1..3 e dati seed delle 19 carte
-│   ├── catalog_seed.json                    # Dati strutturati dei 19 dittatori (id, name, faction DX/SX, level 1..3, hp, attack, defense, charisma, passive)
+├── cards/                                   # Asset grafici, bozze level-1..3 e dati seed delle 21 carte (20 dittatori + Gabibbo)
+│   ├── catalog_seed.json                    # Dati strutturati delle 21 carte (20 dittatori + Gabibbo: id, name, faction DX/SX/Neutral, level 1..3, hp, attack, defense, charisma, passive)
 │   ├── encounters_seed.json                 # Template scontri PvE (Easy/Medium/Hard, 5 carte avversarie, prob. fuga, pesi rarità reward)
 │   ├── assets/                              # card-template.cct, frames/, symbols/
-│   ├── img/                                 # I 19 ritratti JPEG (388x515) serviti da game-core
-│   └── level-1..3/                          # Bozze JSON e PNG delle 19 carte divise per livello
+│   ├── img/                                 # I 21 ritratti JPEG (388x515) serviti da game-core
+│   └── level-1..3/                          # Bozze JSON e PNG dei 20 dittatori regolari divisi per livello
 │
 ├── common/                                  # Modulo condiviso copiato nei build context Docker dei servizi
+│   ├── README.md                            # Documentazione moduli condivisi common/
+│   ├── __init__.py
 │   ├── secure.py                            # harden(app): middleware 413, Pydantic extra="forbid" + allow_inf_nan=False, exception_handler 400, Depends(require_auth)
 │   ├── https_client.py                      # Client httpx.AsyncClient con verify=/run/secrets/ca, pooling, timeout espliciti e Circuit Breaker
 │   ├── encryption.py                        # Helper cryptography.fernet.Fernet (/run/secrets/data_key) + gestione InvalidToken per DB at-rest
@@ -411,7 +441,7 @@ Mesa-Dictator/
 │           ├── login/+page.svelte           # Form di Login (US-02)
 │           ├── register/+page.svelte        # Registrazione + scelta fazione iniziale Right (DX) / Left (SX) (US-01, US-06, US-08)
 │           ├── profile/+page.svelte         # Modifica nome e upload Avatar (US-04)
-│           ├── catalogue/+page.svelte       # Esplorazione catalogo completo dei 19 dittatori (US-10, US-11)
+│           ├── catalogue/+page.svelte       # Esplorazione catalogo completo delle 21 carte (US-10, US-11)
 │           ├── collection/+page.svelte      # Carte possedute dal giocatore (US-09)
 │           ├── team/+page.svelte            # Creazione, modifica e validazione del Team da 5 carte (US-14, US-15, US-16)
 │           ├── encounters/
@@ -423,6 +453,7 @@ Mesa-Dictator/
 │
 ├── documents/                               # Documentazione interna di progettazione, analisi e bozze storiche (già presente)
 │   ├── Progetto-ase-gruppo-MESA.pdf
+│   ├── Towards_the_Deadline_2026-27.pdf
 │   ├── acceptance-criteria.pdf
 │   ├── functional_requirements_updated.pdf
 │   ├── project-backlog.pdf
@@ -436,15 +467,15 @@ Mesa-Dictator/
 │
 └── docs/                                    # Deliverable ufficiali richiesti per la consegna finale dal regolamento ASE
     ├── openapi/                             # Copie delle specifiche openapi.yaml di api-gtw e dei 4 microservizi interni
-    ├── api-tests/                           # Export JSON/YAML collezioni Bruno (component + integration per i 4 servizi interni)
+    ├── api-tests/                           # Export JSON (Bruno/Postman compatible) delle collezioni Bruno (component + integration per i 4 servizi interni)
     ├── performance/
     │   └── locustfile.py                    # Copia test di carico Locust indirizzato esclusivamente ad api-gtw
     ├── ci/
     │   ├── ci.yml                           # Copia dei workflow GitHub Actions (richiesta esplicitamente nelle specifiche)
     │   └── ci-frontend.yml
     └── report/
-        ├── Monster_Tamers_Backlog_Final.xlsx
-        └── Final_Report.pdf                 # Include sezione dedicata a Architectural Smells (Slide 8), Security Smells (Slide 14) e Locust results
+        ├── Monster_Tamers_Backlog_Final.xlsx # Backlog completato con AC e Depends on ("none" per US-01, rimosso ref. US-13 da US-28)
+        └── Final_Report.pdf                 # Report finale in inglese: Architettura/Smells, User Stories, Game Rules & Flow, Testing/Locust, Security Data/Auth/Analyses con Docker Scout, STRIDE Threat Model, Use of Generative AI, Additional Features
 ```
 
 ---
@@ -454,4 +485,4 @@ Mesa-Dictator/
 2. **Separazione `game-core` (`game_fsm`) vs `battle` (`encounter` + `history`)**: `game-core` custodisce il dominio puro delle carte, della collezione, della validazione team e dell'intero motore delle regole di combattimento (`game_fsm.py` + `combat_rules.py`), facilmente verificabile con Level 1 unit test. `battle` orchestra la sessione attiva persistendone lo stato su `battle.db` a ogni turno per il crash recovery (**US-25**) e scrive atomicamente nello stesso database il registro immutabile dello storico e delle statistiche (**US-23, US-24**).
 3. **Logging Centralizzato Non Bloccante (`log-service` + PostgreSQL)**: tutti gli eventi di audit, sicurezza ed errori vengono spediti dai 4 microservizi via FastAPI `BackgroundTasks` verso `POST /internal/logs`. Un eventuale rallentamento di `log-service` o `postgres-logs` non propaga errori né latenza sul core loop di gioco.
 4. **Conformità ASE (`docs/` e Component Testing)**: escludendo `api-gtw`, restano **4 microservizi interni** (`auth`, `game-core`, `battle`, `log-service`), superando la soglia minima di 3 microservizi interni richiesta da [functional_requirements_updated.pdf](file:///home/mario/Github/Mesa-Dictator/documents/functional_requirements_updated.pdf) per i test Bruno e le specifiche OpenAPI in `docs/`.
-5. **Rendering Carte e Isolamento del Frontend**: i dati strutturati delle 19 carte alimentano `game-core` via `cards/catalog_seed.json`, mentre `DictatorCard.svelte` compone dinamicamente i ritratti `cards/img/*.jpeg` con le cornici SVG e i simboli `DX`/`SX`. Il `Dockerfile` in `frontend/` resta indipendente dal `compose.yaml` di root e dialoga esclusivamente con `api-gtw` su `https://localhost:5005`.
+5. **Rendering Carte e Isolamento del Frontend**: i dati strutturati delle 21 carte (20 dittatori regolari + Gabibbo finale) alimentano `game-core` via `cards/catalog_seed.json`, mentre `DictatorCard.svelte` compone dinamicamente i ritratti `cards/img/*.jpeg` con le cornici SVG, i simboli `DX`/`SX` e i valori delle statistiche. Il `Dockerfile` in `frontend/` resta indipendente dal `compose.yaml` di root e dialoga esclusivamente con `api-gtw` su `https://localhost:5005`.

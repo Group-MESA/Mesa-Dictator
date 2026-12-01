@@ -158,18 +158,18 @@
 <!-- GC -->
 <g id="node7" class="node">
 <title>GC</title>
-<path fill="#f3e8ff" stroke="#7e22ce" stroke-width="2.3" d="M1360.97,-416.2C1360.97,-416.2 1103.93,-416.2 1103.93,-416.2 1097.93,-416.2 1091.93,-410.2 1091.93,-404.2 1091.93,-404.2 1091.93,-371.8 1091.93,-371.8 1091.93,-365.8 1097.93,-359.8 1103.93,-359.8 1103.93,-359.8 1360.97,-359.8 1360.97,-359.8 1366.97,-359.8 1372.97,-365.8 1372.97,-371.8 1372.97,-371.8 1372.97,-404.2 1372.97,-404.2 1372.97,-410.2 1366.97,-416.2 1360.97,-416.2"/>
+<path fill="#f3e8ff" stroke="#7e22ce" stroke-width="2.3" d="M1383.1,-416.2C1383.1,-416.2 1081.81,-416.2 1081.81,-416.2 1075.81,-416.2 1069.81,-410.2 1069.81,-404.2 1069.81,-404.2 1069.81,-371.8 1069.81,-371.8 1069.81,-365.8 1075.81,-359.8 1081.81,-359.8 1081.81,-359.8 1383.1,-359.8 1383.1,-359.8 1389.1,-359.8 1395.1,-365.8 1395.1,-371.8 1395.1,-371.8 1395.1,-404.2 1395.1,-404.2 1395.1,-410.2 1389.1,-416.2 1383.1,-416.2"/>
 <text xml:space="preserve" text-anchor="start" x="1185.95" y="-400.5" font-family="Liberation Sans" font-weight="bold" font-size="10.00" fill="#581c87">3. game&#45;core (:5005)</text>
 <text xml:space="preserve" text-anchor="start" x="1144.7" y="-392.4" font-family="Liberation Sans" font-weight="bold" font-size="8.00" fill="#1e293b">GameLogic (game_fsm) + Collection + Teams</text>
-<text xml:space="preserve" text-anchor="start" x="1103.45" y="-384.4" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">Catalogo 19 Dittatori &amp; img (US&#45;10..11) • Starter DX/SX (US&#45;06, US&#45;08)</text>
+<text xml:space="preserve" text-anchor="start" x="1081.33" y="-384.4" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">Catalogo 21 Carte (20+Gabibbo) &amp; img (US&#45;10..11) • Starter DX/SX (US&#45;06, US&#45;08)</text>
 <text xml:space="preserve" text-anchor="start" x="1104.95" y="-376.4" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">Collezione (US&#45;09) • Team 5 carte (US&#45;14..16) • Reward RNG (US&#45;12)</text>
 <text xml:space="preserve" text-anchor="start" x="1115.83" y="-368.4" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">Motore puro FSM combattimento, Carisma, Passive Lv3 &amp; IA PvE</text>
 </g>
 <!-- GW&#45;&gt;GC -->
 <g id="edge6" class="edge">
 <title>GW&#45;&gt;GC</title>
-<path fill="none" stroke="#5b21b6" stroke-width="1.8" d="M740.21,-312.08C833.74,-326.53 972.33,-347.95 1078.48,-364.36"/>
-<polygon fill="#5b21b6" stroke="#5b21b6" stroke-width="1.8" points="1077.82,-367.8 1088.24,-365.87 1078.89,-360.88 1077.82,-367.8"/>
+<path fill="none" stroke="#5b21b6" stroke-width="1.8" d="M740.21,-312.08C827.4,-325.55 953.75,-345.08 1056.47,-360.96"/>
+<polygon fill="#5b21b6" stroke="#5b21b6" stroke-width="1.8" points="1055.76,-364.39 1066.18,-362.46 1056.83,-357.47 1055.76,-364.39"/>
 <text xml:space="preserve" text-anchor="middle" x="862.33" y="-341.2" font-family="Liberation Sans" font-size="8.20" fill="#4c1d95"> /api/catalogue|collection|team* (t,c)</text>
 </g>
 <!-- BAT -->
@@ -245,7 +245,7 @@
 <!-- GC&#45;&gt;LOG -->
 <g id="edge12" class="edge">
 <title>GC:w&#45;&gt;LOG:nw</title>
-<path fill="none" stroke="#0f766e" stroke-width="1.2" stroke-dasharray="1,5" d="M1090.93,-388C934.84,-388 760.7,-363.22 868.33,-213.5 938.71,-115.6 1039.23,-206.07 1125.49,-132.14"/>
+<path fill="none" stroke="#0f766e" stroke-width="1.2" stroke-dasharray="1,5" d="M1068.81,-388C954.38,-388 769.33,-351.21 868.33,-213.5 938.71,-115.6 1039.23,-206.07 1125.49,-132.14"/>
 <polygon fill="#0f766e" stroke="#0f766e" stroke-width="1.2" points="1127.77,-134.8 1132.73,-125.43 1123.02,-129.67 1127.77,-134.8"/>
 </g>
 <!-- GCDB -->
@@ -262,32 +262,32 @@
 <!-- GC&#45;&gt;GCDB -->
 <g id="edge16" class="edge">
 <title>GC&#45;&gt;GCDB</title>
-<path fill="none" stroke="#7e22ce" stroke-width="1.6" stroke-dasharray="5,2" d="M1386.09,-372.96C1435.36,-368.44 1490.25,-363.76 1540.58,-360.25 1636.48,-353.57 1746.46,-348.49 1821.8,-345.41"/>
-<polygon fill="#7e22ce" stroke="#7e22ce" stroke-width="1.6" points="1386.07,-369.45 1376.43,-373.85 1386.71,-376.42 1386.07,-369.45"/>
+<path fill="none" stroke="#7e22ce" stroke-width="1.6" stroke-dasharray="5,2" d="M1408.06,-370.97C1451.34,-367.1 1497.62,-363.24 1540.58,-360.25 1636.48,-353.57 1746.46,-348.49 1821.8,-345.41"/>
+<polygon fill="#7e22ce" stroke="#7e22ce" stroke-width="1.6" points="1407.99,-367.46 1398.35,-371.85 1408.62,-374.43 1407.99,-367.46"/>
 <polygon fill="#7e22ce" stroke="#7e22ce" stroke-width="1.6" points="1821.78,-348.91 1831.63,-345.01 1821.49,-341.92 1821.78,-348.91"/>
 <text xml:space="preserve" text-anchor="middle" x="1599.45" y="-362.21" font-family="Liberation Sans" font-size="8.20" fill="#581c87"> SQLAlchemy + Fernet</text>
 </g>
 <!-- CARDS -->
 <g id="node13" class="node">
 <title>CARDS</title>
-<polygon fill="#f4f4f5" stroke="#71717a" stroke-width="1.4" points="1995.85,-472.7 1992.85,-476.7 1971.85,-476.7 1968.85,-472.7 1831.06,-472.7 1831.06,-425.3 1995.85,-425.3 1995.85,-472.7"/>
+<polygon fill="#f4f4f5" stroke="#71717a" stroke-width="1.4" points="2000.72,-472.7 1997.72,-476.7 1976.72,-476.7 1973.72,-472.7 1826.18,-472.7 1826.18,-425.3 2000.72,-425.3 2000.72,-472.7"/>
 <text xml:space="preserve" text-anchor="start" x="1855.33" y="-457.95" font-family="Liberation Sans" font-weight="bold" font-size="9.00" fill="#3f3f46">Static Card Assets (cards/)</text>
-<text xml:space="preserve" text-anchor="start" x="1857.95" y="-449.9" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">catalog_seed.json (19 Dittatori)</text>
+<text xml:space="preserve" text-anchor="start" x="1837.7" y="-449.9" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">catalog_seed.json (21 Carte: 20+Gabibbo)</text>
 <text xml:space="preserve" text-anchor="start" x="1842.58" y="-441.9" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">encounters_seed.json (Easy/Med/Hard)</text>
 <text xml:space="preserve" text-anchor="start" x="1857.95" y="-433.9" font-family="Liberation Sans" font-size="8.00" fill="#1e293b">img/*.jpeg + frames/ + symbols/</text>
 </g>
 <!-- GC&#45;&gt;CARDS -->
 <g id="edge18" class="edge">
 <title>GC&#45;&gt;CARDS</title>
-<path fill="none" stroke="#d97706" stroke-width="1.25" stroke-dasharray="1,5" d="M1385.19,-401.63C1522.77,-413.99 1720.36,-431.74 1830.44,-441.63"/>
-<polygon fill="#d97706" stroke="#d97706" stroke-width="1.25" points="1385.89,-398.18 1375.62,-400.77 1385.26,-405.15 1385.89,-398.18"/>
+<path fill="none" stroke="#d97706" stroke-width="1.25" stroke-dasharray="1,5" d="M1407.68,-403.65C1541.57,-415.68 1720.82,-431.78 1825.75,-441.21"/>
+<polygon fill="#d97706" stroke="#d97706" stroke-width="1.25" points="1408.25,-400.19 1397.98,-402.78 1407.62,-407.16 1408.25,-400.19"/>
 <text xml:space="preserve" text-anchor="middle" x="1599.45" y="-427.72" font-family="Liberation Sans" font-size="8.20" fill="#92400e"> catalog_seed.json + img/*.jpeg</text>
 </g>
 <!-- BAT&#45;&gt;LOG -->
 <g id="edge13" class="edge">
 <title>BAT:e&#45;&gt;LOG:ne</title>
-<path fill="none" stroke="#0f766e" stroke-width="1.2" stroke-dasharray="1,5" d="M1354.1,-534C1524.47,-534 1661.17,-353.7 1564.38,-213.5 1503.02,-124.61 1414.5,-197.81 1337.25,-131.97"/>
-<polygon fill="#0f766e" stroke="#0f766e" stroke-width="1.2" points="1339.9,-129.65 1330.18,-125.43 1335.15,-134.79 1339.9,-129.65"/>
+<path fill="none" stroke="#0f766e" stroke-width="1.2" stroke-dasharray="1,5" d="M1354.1,-534C1521.82,-534 1647.48,-352.3 1553.32,-213.5 1495.28,-127.94 1411.28,-194.75 1337.35,-132.04"/>
+<polygon fill="#0f766e" stroke="#0f766e" stroke-width="1.2" points="1339.91,-129.64 1330.18,-125.43 1335.16,-134.78 1339.91,-129.64"/>
 </g>
 <!-- BAT&#45;&gt;GC -->
 <g id="edge9" class="edge">
@@ -320,7 +320,7 @@
 <!-- BAT&#45;&gt;CARDS -->
 <g id="edge19" class="edge">
 <title>BAT&#45;&gt;CARDS</title>
-<path fill="none" stroke="#d97706" stroke-width="1.25" stroke-dasharray="1,5" d="M1334.88,-566.14C1423.93,-588.56 1554.99,-607.17 1658.33,-562 1695.51,-545.75 1685.32,-515.5 1720.33,-495 1753.63,-475.51 1794.77,-464.26 1830.42,-457.78"/>
+<path fill="none" stroke="#d97706" stroke-width="1.25" stroke-dasharray="1,5" d="M1334.88,-566.14C1423.93,-588.56 1554.99,-607.17 1658.33,-562 1695.51,-545.75 1685.32,-515.5 1720.33,-495 1752.15,-476.37 1791.12,-465.28 1825.63,-458.68"/>
 <polygon fill="#d97706" stroke="#d97706" stroke-width="1.25" points="1335.81,-562.77 1325.25,-563.65 1334.06,-569.54 1335.81,-562.77"/>
 <text xml:space="preserve" text-anchor="middle" x="1599.45" y="-590.15" font-family="Liberation Sans" font-size="8.20" fill="#92400e"> encounters_seed.json</text>
 </g>

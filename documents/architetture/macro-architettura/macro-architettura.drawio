@@ -50,7 +50,7 @@
           <mxGeometry x="905" y="190" width="420" height="120" as="geometry" />
         </mxCell>
 
-        <mxCell id="gc" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;3. game-core (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;b&gt;GameLogic (game_fsm) + Collection + Teams&lt;/b&gt;&lt;br&gt;Catalogo 19 Dittatori &amp;amp; img (US-10..11) • Starter DX/SX (US-06, US-08)&lt;br&gt;Collezione (US-09) • Team 5 carte (US-14..16) • Reward RNG (US-12)&lt;br&gt;Motore puro FSM combattimento, Carisma, Passive Lv3 &amp;amp; IA PvE&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7e22ce;strokeWidth=2.8;fontColor=#1e293b;" vertex="1" parent="1">
+        <mxCell id="gc" value="&lt;b&gt;&lt;font style=&quot;font-size: 12.5px;&quot;&gt;3. game-core (:5005)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;b&gt;GameLogic (game_fsm) + Collection + Teams&lt;/b&gt;&lt;br&gt;Catalogo 21 Carte (20+Gabibbo) &amp;amp; img (US-10..11) • Starter DX/SX (US-06, US-08)&lt;br&gt;Collezione (US-09) • Team 5 carte (US-14..16) • Reward RNG (US-12)&lt;br&gt;Motore puro FSM combattimento, Carisma, Passive Lv3 &amp;amp; IA PvE&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7e22ce;strokeWidth=2.8;fontColor=#1e293b;" vertex="1" parent="1">
           <mxGeometry x="905" y="420" width="420" height="130" as="geometry" />
         </mxCell>
 
@@ -71,7 +71,7 @@
           <mxGeometry x="1575" y="175" width="270" height="135" as="geometry" />
         </mxCell>
 
-        <mxCell id="cards" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;Static Card Assets (cards/)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;catalog_seed.json (19 Dittatori)&lt;br&gt;encounters_seed.json (Easy/Med/Hard)&lt;br&gt;img/*.jpeg + frames/ + symbols/&lt;/font&gt;" style="shape=folder;fontStyle=1;tabWidth=80;tabHeight=20;tabPosition=left;html=1;boundedLbl=1;fillColor=#f4f4f5;strokeColor=#71717a;strokeWidth=2;fontColor=#3f3f46;" vertex="1" parent="1">
+        <mxCell id="cards" value="&lt;b&gt;&lt;font style=&quot;font-size: 12px;&quot;&gt;Static Card Assets (cards/)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;catalog_seed.json (21 Carte: 20+Gabibbo)&lt;br&gt;encounters_seed.json (Easy/Med/Hard)&lt;br&gt;img/*.jpeg + frames/ + symbols/&lt;/font&gt;" style="shape=folder;fontStyle=1;tabWidth=80;tabHeight=20;tabPosition=left;html=1;boundedLbl=1;fillColor=#f4f4f5;strokeColor=#71717a;strokeWidth=2;fontColor=#3f3f46;" vertex="1" parent="1">
           <mxGeometry x="1575" y="340" width="270" height="100" as="geometry" />
         </mxCell>
 
