@@ -1,0 +1,247 @@
+name: mesa-dictator
+
+x-health: &health
+  test:
+    - CMD
+    - python
+    - -c
+    - "import ssl, urllib.request; ctx = ssl.create_default_context(cafile='/run/secrets/ca'); urllib.request.urlopen('https://localhost:5005/health', context=ctx, timeout=3)"
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 10s
+
+services:
+  postgres-logs:
+    image: postgres:16-alpine
+    user: postgres
+    environment:
+      POSTGRES_DB: logs
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "cp /run/secrets/key /tmp/server.key && chmod 600 /tmp/server.key && exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/secrets/cert -c ssl_key_file=/tmp/server.key -c ssl_ca_file=/run/secrets/ca"
+    secrets:
+      - source: postgres_logs_cert
+        target: cert
+      - source: postgres_logs_key
+        target: key
+      - source: ca_bundle
+        target: ca
+      - source: postgres_password
+        target: postgres_password
+    volumes:
+      - postgres_logs_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - backend
+    restart: unless-stopped
+
+  log-service:
+    build:
+      context: ./log-service
+      additional_contexts:
+        common: ./common
+    environment:
+      PYTHONUNBUFFERED: "1"
+      POSTGRES_HOST: postgres-logs
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: logs
+      POSTGRES_USER: postgres
+    secrets:
+      - source: log_service_cert
+        target: cert
+      - source: log_service_key
+        target: key
+      - source: ca_bundle
+        target: ca
+      - source: postgres_password
+        target: postgres_password
+      - source: data_key
+        target: data_key
+      - source: jwt_public
+        target: jwt_public
+    depends_on:
+      postgres-logs:
+        condition: service_healthy
+    healthcheck: *health
+    networks:
+      - backend
+    restart: unless-stopped
+
+  game-core:
+    build:
+      context: ./game-core
+      additional_contexts:
+        common: ./common
+        cards: ./cards
+    environment:
+      PYTHONUNBUFFERED: "1"
+    secrets:
+      - source: game_core_cert
+        target: cert
+      - source: game_core_key
+        target: key
+      - source: ca_bundle
+        target: ca
+      - source: data_key
+        target: data_key
+      - source: jwt_public
+        target: jwt_public
+    volumes:
+      - game_core_data:/app/data
+    depends_on:
+      log-service:
+        condition: service_healthy
+    healthcheck: *health
+    networks:
+      - backend
+    restart: unless-stopped
+
+  auth:
+    build:
+      context: ./auth
+      additional_contexts:
+        common: ./common
+    environment:
+      PYTHONUNBUFFERED: "1"
+    secrets:
+      - source: auth_cert
+        target: cert
+      - source: auth_key
+        target: key
+      - source: ca_bundle
+        target: ca
+      - source: data_key
+        target: data_key
+      - source: jwt_private
+        target: jwt_private
+      - source: jwt_public
+        target: jwt_public
+    volumes:
+      - auth_data:/app/data
+    depends_on:
+      game-core:
+        condition: service_healthy
+      log-service:
+        condition: service_healthy
+    healthcheck: *health
+    networks:
+      - backend
+    restart: unless-stopped
+
+  battle:
+    build:
+      context: ./battle
+      additional_contexts:
+        common: ./common
+        cards: ./cards
+    environment:
+      PYTHONUNBUFFERED: "1"
+    secrets:
+      - source: battle_cert
+        target: cert
+      - source: battle_key
+        target: key
+      - source: ca_bundle
+        target: ca
+      - source: data_key
+        target: data_key
+      - source: jwt_public
+        target: jwt_public
+    volumes:
+      - battle_data:/app/data
+    depends_on:
+      game-core:
+        condition: service_healthy
+      log-service:
+        condition: service_healthy
+    healthcheck: *health
+    networks:
+      - backend
+    restart: unless-stopped
+
+  api-gtw:
+    build:
+      context: ./api-gtw
+      additional_contexts:
+        common: ./common
+    ports:
+      - "5005:5005"
+    environment:
+      PYTHONUNBUFFERED: "1"
+    secrets:
+      - source: api_gtw_cert
+        target: cert
+      - source: api_gtw_key
+        target: key
+      - source: ca_bundle
+        target: ca
+      - source: jwt_public
+        target: jwt_public
+    depends_on:
+      auth:
+        condition: service_healthy
+      game-core:
+        condition: service_healthy
+      battle:
+        condition: service_healthy
+      log-service:
+        condition: service_healthy
+    healthcheck: *health
+    networks:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  auth_data:
+  game_core_data:
+  battle_data:
+  postgres_logs_data:
+
+networks:
+  backend:
+    driver: bridge
+
+secrets:
+  ca_bundle:
+    file: ./secrets/ca-bundle.pem
+  data_key:
+    file: ./secrets/data_key
+  jwt_private:
+    file: ./secrets/jwt_private.pem
+  jwt_public:
+    file: ./secrets/jwt_public.pem
+  postgres_password:
+    file: ./secrets/postgres_password
+  api_gtw_cert:
+    file: ./secrets/api-gtw.crt
+  api_gtw_key:
+    file: ./secrets/api-gtw.key
+  auth_cert:
+    file: ./secrets/auth.crt
+  auth_key:
+    file: ./secrets/auth.key
+  game_core_cert:
+    file: ./secrets/game-core.crt
+  game_core_key:
+    file: ./secrets/game-core.key
+  battle_cert:
+    file: ./secrets/battle.crt
+  battle_key:
+    file: ./secrets/battle.key
+  log_service_cert:
+    file: ./secrets/log-service.crt
+  log_service_key:
+    file: ./secrets/log-service.key
+  postgres_logs_cert:
+    file: ./secrets/postgres-logs.crt
+  postgres_logs_key:
+    file: ./secrets/postgres-logs.key

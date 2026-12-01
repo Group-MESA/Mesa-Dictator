@@ -17,9 +17,10 @@ build/
 !.env.example
 
 # -- Python --
-__pychache__/
+__pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
 .venv/
 venv/
 env/
@@ -35,3 +36,14 @@ Thumbs.db
 *.ntvs*
 *.njsproj
 *.sln
+agy-conv.txt
+
+# -- Secrets & Certificates --
+secrets/*
+!secrets/.gitkeep
+
+# -- Databases & Persistent Data --
+data/
+*.db
+*.db-wal
+*.db-shm
