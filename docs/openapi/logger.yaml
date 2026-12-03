@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Monster Tamers - Logger Service
   version: 1.0.0
-  description: Raccolta centralizzata audit log e telemetry events su MongoDB.
+  description: Servizio centralizzato pull-based di audit log su MongoDB (interroga GET /internal/logs dei microservizi ogni 5s).
 servers:
   - url: https://logger:8005
     description: Internal Docker Compose HTTPS
@@ -18,43 +18,18 @@ components:
       type: apiKey
       in: header
       name: X-Internal-Service-Token
-  schemas:
-    CreateLogRequest:
-      type: object
-      additionalProperties: false
-      required: [service, event_type, level, message]
-      properties:
-        service:
-          type: string
-          enum: [gateway, registration, login, cards_team, duels]
-        event_type: { type: string, minLength: 2, maxLength: 64 }
-        level: { type: string, enum: [INFO, WARNING, ERROR, SECURITY] }
-        user_id: { type: string, nullable: true }
-        request_id: { type: string, nullable: true }
-        message: { type: string, minLength: 1, maxLength: 512 }
-        metadata: { type: object, nullable: true }
 paths:
   /health:
     get:
-      summary: Healthcheck
+      summary: Healthcheck including last pull timestamps
       responses:
         '200': { description: OK }
   /logs:
-    post:
-      summary: Persist structured audit log event into MongoDB
-      security: [{ InternalToken: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateLogRequest' }
-      responses:
-        '201': { description: Log stored }
-        '403': { description: Invalid internal token }
-        '422': { description: Invalid log payload }
     get:
-      summary: Query audit logs for authenticated player
-      security: [{ BearerAuth: [] }]
+      summary: Query pulled audit logs (filtered by JWT sub unless called with internal token)
+      security:
+        - BearerAuth: []
+        - InternalToken: []
       parameters:
         - name: service
           in: query
@@ -66,6 +41,14 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
       responses:
-        '200': { description: Matching logs for current user }
+        '200': { description: Matching logs }
         '401': { description: Unauthorized }
         '422': { description: Invalid query parameters }
+  /logs/poll-now:
+    post:
+      summary: Trigger an immediate pull cycle from configured services (useful for Bruno tests)
+      security:
+        - InternalToken: []
+      responses:
+        '200': { description: Pull cycle completed }
+        '403': { description: Invalid internal token }

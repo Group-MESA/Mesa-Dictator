@@ -1,0 +1,79 @@
+# TODO — Monster Tamers (Gruppo MESA) — Checklist Generale di Consegna
+
+**Scadenza ufficiale**: `15 Dicembre` (consegna su branch **`main`**)  
+**Documenti di riferimento**: [GUIDELINE.md](./GUIDELINE.md) · [docs/api-contracts.md](./docs/api-contracts.md) · [docs_blob/functional_requirements_updated.pdf](./docs_blob/functional_requirements_updated.pdf) · [docs_blob/Towards_the_Deadline_2026-27.pdf](./docs_blob/Towards_the_Deadline_2026-27.pdf)
+
+---
+
+## 1. Infrastruttura, Segreti & Docker Compose (Priorità Immediata)
+- [ ] Creare script `scripts/generate_secrets.sh` (o `uv run python scripts/generate_secrets.py`) per generare in `./secrets/` (gitignored):
+  - CA self-signed (`ca.crt`, `ca.key`) + certificati TLS firmati dalla CA per `gateway`, `registration`, `login`, `cards_team`, `duels`, `logger`.
+  - Coppia chiavi JWT `RS256` (`jwt_private.pem`, `jwt_public.pem`).
+  - `INTERNAL_SERVICE_TOKEN`, `PASSWORD_PEPPER`, `DB_MASTER_KEY`, credenziali non-root per `logger-mongo`.
+- [ ] Creare `compose.yaml` alla root con:
+  - I 6 servizi backend (`gateway:8443`, `registration:8001`, `login:8002`, `cards_team:8003`, `duels:8004`, `logger:8005`).
+  - Datastore dedicati: `registration-redis`, `login-redis`, `duels-redis` (con `--appendonly yes --appendfsync always`), `logger-mongo` (`mongo:8.0.4`).
+  - Volumi persistenti separati per ogni servizio (`registration/db`, `cards_team/db`, `duels/db`, `duels-redis`, `logger-mongo`).
+  - Rete Docker interna dedicata e `healthcheck` su `/health`.
+- [ ] Creare `Dockerfile` standalone per [src/frontend](./src/frontend) (eseguibile separatamente con `docker build` + `docker run`, **fuori** da `compose.yaml`, chiamando solo `https://localhost:8443`).
+
+## 2. Implementazione Servizi (vedi `TODO.md` dedicati)
+- [ ] **Gateway (Antonio)**: [src/backend/gateway/TODO.md](./src/backend/gateway/TODO.md)
+- [ ] **Registration (Simone)**: [src/backend/registration/TODO.md](./src/backend/registration/TODO.md)
+- [ ] **Login (Simone)**: [src/backend/login/TODO.md](./src/backend/login/TODO.md)
+- [ ] **Cards & Team (Enrico)**: [src/backend/cards_team/TODO.md](./src/backend/cards_team/TODO.md)
+- [ ] **Duels (Enrico)**: [src/backend/duels/TODO.md](./src/backend/duels/TODO.md)
+- [ ] **Logger (Mario)**: [src/backend/logger/TODO.md](./src/backend/logger/TODO.md)
+- [ ] **Frontend Standalone (Enrico + team)**: [src/frontend/TODO.md](./src/frontend/TODO.md)
+
+## 3. User Stories da Implementare & Verificare End-to-End
+
+### RED — Obbligatorie
+- [ ] **US-01**: Creazione account (`POST /api/v1/auth/register`) con Argon2id + pepper, cifratura DEK/KEK e aggiornamento Bloom Filter.
+- [ ] **US-02**: Login OAuth2 Password Grant (`POST /api/v1/auth/token`) con Bloom Filter check + JWT `RS256`.
+- [ ] **US-03**: Ripristino stato e progressi al rientro (`GET /api/v1/player/profile`, `GET /api/v1/duels/active`).
+- [ ] **US-09**: Visualizzazione carte possedute (`GET /api/v1/collection`).
+- [ ] **US-10**: Consultazione catalogo completo carte (`GET /api/v1/cards`).
+- [ ] **US-11**: Dettagli e immagine singola carta (`GET /api/v1/cards/{card_id}`, `GET /api/v1/cards/{card_id}/image`).
+- [ ] **US-12**: Assegnazione carta reward a fine vittoria (`duels -> cards_team`, stage ripetibili, Boss `gabibbo` escluso dai drop).
+- [ ] **US-14**: Creazione team da 5 carte possedute (`PUT /api/v1/team`).
+- [ ] **US-15**: Sostituzione/rimozione carte nel team (`PUT /api/v1/team`, `PATCH /api/v1/team/swap`).
+- [ ] **US-16**: Validazione regole team con motivo esplicito (`POST /api/v1/team/validate`, `PUT /api/v1/team`).
+- [ ] **US-17**: Lista encounter lineare (`stage_1`..`stage_8` Boss Gabibbo) con difficoltà, team nemico, reward rate, `escape_probability: 1.0`, stato sblocco (`GET /api/v1/encounters`).
+- [ ] **US-18**: Avvio encounter con 3 carte in campo + 2 in riserva (`POST /api/v1/duels`).
+- [ ] **US-19**: Risoluzione scontro secondo regole (danno, Carisma, Faction Bonus solo su tavolo omogeneo `DX`/`SX`, passive Lv.3 + Boss Gabibbo).
+- [ ] **US-20**: Visualizzazione risultato finale encounter e team usato (`GET /api/v1/duels/{duel_id}`).
+- [ ] **US-23**: Lista encounter completati (`GET /api/v1/duels/history`).
+- [ ] **US-24**: Dettagli e statistiche singolo encounter passato (`GET /api/v1/duels/history/{duel_id}`).
+- [ ] **US-28**: Interfaccia utente SvelteKit standalone utilizzabile senza tool tecnici.
+
+### YELLOW — Obbligatorie
+- [ ] **US-05**: Protezione sessione/account: token scaduto, invalido o revocato via logout $\rightarrow$ `401 Unauthorized` su tutte le rotte protette.
+- [ ] **US-06**: Ricezione automatica di 5 carte starter Lv.1 all'inizializzazione (`POST /api/v1/player/initialize`).
+- [ ] **US-25**: Persistenza crash-safe su `duels-redis` (AOF) + checkpoint `duels.db` per riprendere il duello esatto dalla FSM (`GET /api/v1/duels/active`).
+
+### GREEN — Opzionali Implementate (Bonus Points)
+- [ ] **US-04**: Upload/visualizzazione avatar giocatore con controllo magic bytes e size max 2 MiB (`PUT/GET /api/v1/player/avatar`).
+- [ ] **US-08**: Scelta fazione iniziale `DX` / `SX` con bonus attivo su tavolo omogeneo.
+- [ ] **US-21**: Fuga volontaria `ESCAPE` assicurata al 100% senza tiro probabilistico (`POST /api/v1/duels/{duel_id}/action`).
+- [ ] **US-22**: Azioni tattiche a turno (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`) via `match ... case` e pacchetti JSON `DuelStateSnapshot`.
+
+### GREEN — Dichiarate Not Supported
+- `US-07`, `US-13`, `US-26`, `US-27` (già marcate *NOT SUPPORTED* in [docs_blob/acceptance-criteria.pdf](./docs_blob/acceptance-criteria.pdf)).
+
+## 4. Testing & Analisi di Sicurezza
+- [ ] **Unit Tests**: completare `./tests/unit/<service>/` e verificare `uv run pytest tests/unit`.
+- [ ] **Bruno Component Tests**: completare almeno `2xx` + `4xx` per ogni endpoint in `./tests/bruno/components/<service>/` per tutti e 5 i servizi interni (`registration`, `login`, `cards_team`, `duels`, `logger`) ed esportare i JSON in `./docs/bruno/`.
+- [ ] **Bruno Integration Tests**: completare flusso end-to-end in `./tests/bruno/integration/` contro `https://localhost:8443` ed esportare in `./docs/bruno/`.
+- [ ] **Locust Performance Tests**: aggiornare/testare `./tests/locust/locustfile.py` contro `https://localhost:8443` e mantenere sincronizzato `./docs/locust/locustfile.py`.
+- [ ] **Security Scans**:
+  - `uv run bandit -r src/backend -ll -ii` (0 issue High/Medium).
+  - `uv run pip-audit -r <service>/requirements.txt` (0 CVE note).
+  - `trivy image` / `docker scout` su tutte le immagini Docker (0 vulnerabilità Critical/High fixabili).
+  - Verificare esecuzione verde di `.github/workflows/ci.yml` e sincronia con `./docs/ci/ci.yml`.
+
+## 5. Documentazione & Consegna Finale (`docs/` + `README.md` + `main`)
+- [ ] **Backlog Completato**: aggiornare/esportare il foglio ufficiale `Monster_Tamers_Backlog` in `./docs/` allineando `US-21` (`ESCAPE` 100%), `US-17` (sequenza lineare + Boss Gabibbo), acceptance criteria e dipendenze.
+- [ ] **README.md**: scrivere sezione completa *Get Started*, prerequisiti, generazione `secrets/`, avvio `docker compose up`, avvio container standalone `frontend`, esecuzione Bruno component + integration, Locust, Bandit/pip-audit/Trivy, reset volumi/DB e troubleshooting.
+- [ ] **Final Report PDF (`./docs/report.pdf`)**: scrivere in inglese seguendo la struttura di [Towards_the_Deadline_2026-27.pdf](./docs_blob/Towards_the_Deadline_2026-27.pdf) (diagrammi, tabelle US/endpoint, Game Rules, Game Flow, Testing, Security Data/Auth/Analyses/STRIDE Threat Model, Use of Generative AI, Additional Features).
+- [ ] **Verifica Clean Clone su `main`**: fare merge `dev -> main`, clonare in una cartella pulita e verificare che tutto parta e passi tutti i test seguendo solo il `README.md`.

@@ -38,11 +38,66 @@ components:
       properties:
         action:
           type: string
-          enum: [ATTACK, SWAP_CARD, CHOOSE_CARD, ABANDON]
+          enum: [ATTACK, SWAP_CARD, CHOOSE_CARD, ESCAPE]
         attacker_instance_id: { type: string, format: uuid, nullable: true }
         target_slot: { type: integer, minimum: 0, maximum: 2, nullable: true }
         out_instance_id: { type: string, format: uuid, nullable: true }
         in_instance_id: { type: string, format: uuid, nullable: true }
+    CardBattleState:
+      type: object
+      required: [slot, instance_id, card_id, name, faction, level, hp, max_hp, alive, base_attack, base_defense, effective_attack, effective_defense, charisma_pct, image_url]
+      properties:
+        slot: { type: integer, minimum: 0, maximum: 2 }
+        instance_id: { type: string }
+        card_id: { type: string }
+        name: { type: string }
+        faction: { type: string, enum: [DX, SX] }
+        level: { type: integer, enum: [1, 2, 3, 4] }
+        hp: { type: integer, minimum: 0 }
+        max_hp: { type: integer, minimum: 1 }
+        alive: { type: boolean }
+        base_attack: { type: integer }
+        base_defense: { type: integer }
+        effective_attack: { type: integer }
+        effective_defense: { type: integer }
+        charisma_pct: { type: integer }
+        image_url: { type: string }
+        passive_skill: { type: object, nullable: true }
+    DuelStateSnapshot:
+      type: object
+      required: [duel_id, encounter_id, stage_number, is_boss, fsm_state, turn, pending_replacements, available_actions, player_faction_bonus_active, enemy_faction_bonus_active, player_active, player_reserve, enemy_active, enemy_reserve, combat_log, updated_at]
+      properties:
+        duel_id: { type: string, format: uuid }
+        encounter_id: { type: string }
+        stage_number: { type: integer }
+        is_boss: { type: boolean }
+        fsm_state: { type: string, enum: [Setup, PlayerTurn, WaitReplacement, GameOver] }
+        turn: { type: integer }
+        pending_replacements: { type: integer }
+        available_actions:
+          type: array
+          items: { type: string, enum: [ATTACK, SWAP_CARD, CHOOSE_CARD, ESCAPE] }
+        player_faction_bonus_active: { type: boolean }
+        enemy_faction_bonus_active: { type: boolean }
+        player_active:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        player_reserve:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        enemy_active:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        enemy_reserve:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        combat_log:
+          type: array
+          items: { type: object }
+        outcome: { type: string, enum: [win, loss, escaped], nullable: true }
+        reward_card: { type: object, nullable: true }
+        unlocked_stage: { type: integer, nullable: true }
+        updated_at: { type: string, format: date-time }
 paths:
   /health:
     get:
@@ -58,7 +113,7 @@ paths:
         '401': { description: Unauthorized }
   /duels:
     post:
-      summary: Start an encounter deploying 3 active + 2 reserve cards (US-18)
+      summary: Start an unlocked campaign stage deploying 3 active + 2 reserve cards (US-18)
       security: [{ BearerAuth: [] }]
       requestBody:
         required: true
@@ -66,16 +121,25 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/StartDuelRequest' }
       responses:
-        '201': { description: Duel started }
+        '201':
+          description: Duel started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
+        '403': { description: Encounter stage still locked }
         '404': { description: Encounter not found }
         '409': { description: Active duel already exists }
         '422': { description: Invalid team deployment }
   /duels/active:
     get:
-      summary: Resume active duel state from Redis after disconnection (US-25)
+      summary: Resume active duel state from Redis AOF / SQLite checkpoint after disconnect or crash (US-25)
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Active duel state }
+        '200':
+          description: Active duel state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
         '404': { description: No active duel }
   /duels/history:
     get:
@@ -107,12 +171,16 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200': { description: Duel state or result }
+        '200':
+          description: Duel state or result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
         '403': { description: Not duel owner }
         '404': { description: Duel not found }
   /duels/{duel_id}/action:
     post:
-      summary: Perform duel turn action ATTACK / SWAP_CARD / CHOOSE_CARD / ABANDON (US-19, US-21, US-22)
+      summary: Perform duel turn action ATTACK / SWAP_CARD / CHOOSE_CARD / ESCAPE (US-19, US-21, US-22)
       security: [{ BearerAuth: [] }]
       parameters:
         - name: duel_id
@@ -125,8 +193,25 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/DuelActionRequest' }
       responses:
-        '200': { description: Updated duel state / final outcome }
+        '200':
+          description: Updated duel state / final outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
         '403': { description: Not duel owner }
         '404': { description: Duel not found }
         '409': { description: Duel already finished }
         '422': { description: Invalid action for current FSM state }
+  /internal/logs:
+    get:
+      summary: Internal endpoint polled periodically by logger
+      parameters:
+        - name: since_id
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200': { description: Buffered audit events }
+        '403': { description: Invalid internal token }

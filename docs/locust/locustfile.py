@@ -77,7 +77,7 @@ class MonsterTamersPlayer(HttpUser):
         start = self.client.post(
             "/api/v1/duels",
             json={
-                "encounter_id": "enc_easy_01",
+                "encounter_id": "stage_1",
                 "active_instance_ids": self.team_ids[:3],
                 "reserve_instance_ids": self.team_ids[3:5],
             },
@@ -89,7 +89,7 @@ class MonsterTamersPlayer(HttpUser):
             if duel_id:
                 self.client.post(
                     f"/api/v1/duels/{duel_id}/action",
-                    json={"action": "ABANDON"},
+                    json={"action": "ESCAPE"},
                     headers=self.headers,
                     name="/api/v1/duels/{duel_id}/action",
                 )

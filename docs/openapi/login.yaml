@@ -137,3 +137,18 @@ paths:
                 $ref: '#/components/schemas/InternalSessionStatus'
         '403':
           description: Invalid internal token
+  /internal/logs:
+    get:
+      summary: Internal endpoint polled periodically by logger
+      security:
+        - InternalToken: []
+      parameters:
+        - name: since_id
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200': { description: Buffered audit events }
+        '403': { description: Invalid internal token }

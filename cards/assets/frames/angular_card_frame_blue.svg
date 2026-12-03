@@ -8,12 +8,12 @@
       <feDropShadow dx="2" dy="4" stdDeviation="4" flood-opacity="0.45"/>
     </filter>
 
-    <!-- Bordo giallo Pokémon -->
-    <linearGradient id="pokeYellow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffdf4a"/>
-      <stop offset="25%" stop-color="#f7c822"/>
-      <stop offset="70%" stop-color="#e5a00d"/>
-      <stop offset="100%" stop-color="#ffd83d"/>
+    <!-- Bordo blu Pokémon (Acqua / Etere / Tipo Blu) -->
+    <linearGradient id="pokeBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#56b4ff"/>
+      <stop offset="25%" stop-color="#2185f8"/>
+      <stop offset="70%" stop-color="#0c5acb"/>
+      <stop offset="100%" stop-color="#3daaff"/>
     </linearGradient>
 
     <!-- Cornice dorata beveled stile Angular Pokémon -->
@@ -56,9 +56,9 @@
   </defs>
 
   <g mask="url(#angularArtMask)">
-    <!-- BORDO ESTERNO GIALLO POKEMON (angoli arrotondati 60px) -->
-    <rect x="8" y="8" width="1484" height="2084" rx="60" fill="url(#pokeYellow)" stroke="#9e6c10" stroke-width="8"/>
-    <rect x="40" y="38" width="1420" height="2024" rx="44" fill="none" stroke="#a67815" stroke-width="3" opacity="0.6"/>
+    <!-- BORDO ESTERNO GIALLO CARD (angoli arrotondati 60px) -->
+    <rect x="8" y="8" width="1484" height="2084" rx="60" fill="url(#pokeBlue)" stroke="#0a3d8f" stroke-width="8"/>
+    <rect x="40" y="38" width="1420" height="2024" rx="44" fill="none" stroke="#1257c2" stroke-width="3" opacity="0.6"/>
 
     <!-- SFONDO SCURO INTERNO -->
     <rect x="54" y="54" width="1392" height="1992" rx="36" fill="#121317"/>

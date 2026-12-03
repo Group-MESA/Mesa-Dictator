@@ -56,7 +56,7 @@
   </defs>
 
   <g mask="url(#angularArtMask)">
-    <!-- BORDO ESTERNO ROSSO POKEMON (angoli arrotondati 60px) -->
+    <!-- BORDO ESTERNO ROSSO CARD (angoli arrotondati 60px) -->
     <rect x="8" y="8" width="1484" height="2084" rx="60" fill="url(#pokeRed)" stroke="#7a0a0a" stroke-width="8"/>
     <rect x="40" y="38" width="1420" height="2024" rx="44" fill="none" stroke="#c41616" stroke-width="3" opacity="0.6"/>
 
