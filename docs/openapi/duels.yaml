@@ -1,0 +1,132 @@
+openapi: 3.1.0
+info:
+  title: Monster Tamers - Duels Service
+  version: 1.0.0
+  description: Encounter catalogue, FSM combattimento a turni, persistenza stato su Redis (US-25) e storico su SQLite (US-23/24).
+servers:
+  - url: https://duels:8004
+    description: Internal Docker Compose HTTPS
+  - url: https://localhost:8004
+    description: Local isolated Bruno testing
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    StartDuelRequest:
+      type: object
+      additionalProperties: false
+      required: [encounter_id, active_instance_ids, reserve_instance_ids]
+      properties:
+        encounter_id: { type: string }
+        active_instance_ids:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: { type: string, format: uuid }
+        reserve_instance_ids:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: string, format: uuid }
+    DuelActionRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [ATTACK, SWAP_CARD, CHOOSE_CARD, ABANDON]
+        attacker_instance_id: { type: string, format: uuid, nullable: true }
+        target_slot: { type: integer, minimum: 0, maximum: 2, nullable: true }
+        out_instance_id: { type: string, format: uuid, nullable: true }
+        in_instance_id: { type: string, format: uuid, nullable: true }
+paths:
+  /health:
+    get:
+      summary: Healthcheck
+      responses:
+        '200': { description: OK }
+  /encounters:
+    get:
+      summary: List available encounters, difficulty, reward rates and escape probability (US-17)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Encounter list }
+        '401': { description: Unauthorized }
+  /duels:
+    post:
+      summary: Start an encounter deploying 3 active + 2 reserve cards (US-18)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartDuelRequest' }
+      responses:
+        '201': { description: Duel started }
+        '404': { description: Encounter not found }
+        '409': { description: Active duel already exists }
+        '422': { description: Invalid team deployment }
+  /duels/active:
+    get:
+      summary: Resume active duel state from Redis after disconnection (US-25)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Active duel state }
+        '404': { description: No active duel }
+  /duels/history:
+    get:
+      summary: List completed encounters (US-23)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Encounter history list }
+        '401': { description: Unauthorized }
+  /duels/history/{duel_id}:
+    get:
+      summary: Get detailed statistics for a past encounter (US-24)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Encounter details }
+        '403': { description: Not duel owner }
+        '404': { description: Duel not found }
+  /duels/{duel_id}:
+    get:
+      summary: Get current state or final result of a duel (US-20)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Duel state or result }
+        '403': { description: Not duel owner }
+        '404': { description: Duel not found }
+  /duels/{duel_id}/action:
+    post:
+      summary: Perform duel turn action ATTACK / SWAP_CARD / CHOOSE_CARD / ABANDON (US-19, US-21, US-22)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DuelActionRequest' }
+      responses:
+        '200': { description: Updated duel state / final outcome }
+        '403': { description: Not duel owner }
+        '404': { description: Duel not found }
+        '409': { description: Duel already finished }
+        '422': { description: Invalid action for current FSM state }

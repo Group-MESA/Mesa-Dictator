@@ -1,0 +1,160 @@
+openapi: 3.1.0
+info:
+  title: Monster Tamers - Registration Service
+  version: 1.0.0
+  description: Gestione registrazione utenti, Argon2id+pepper, cifratura email a riposo e Bloom Filter username.
+servers:
+  - url: https://registration:8001
+    description: Internal Docker Compose HTTPS
+  - url: https://localhost:8001
+    description: Local isolated Bruno testing
+components:
+  securitySchemes:
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object, nullable: true }
+            request_id: { type: string, nullable: true }
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 24
+          pattern: '^[a-zA-Z0-9_]+$'
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        email:
+          type: string
+          format: email
+          nullable: true
+    RegisterResponse:
+      type: object
+      required: [user_id, username, created_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        created_at: { type: string, format: date-time }
+    BloomFilterResponse:
+      type: object
+      required: [version, bit_size, hash_count, salt, bitset_b64]
+      properties:
+        version: { type: integer }
+        bit_size: { type: integer }
+        hash_count: { type: integer }
+        salt: { type: string }
+        bitset_b64: { type: string }
+    VerifyCredentialsRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 24 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    VerifyCredentialsResponse:
+      type: object
+      required: [valid, user_id, username]
+      properties:
+        valid: { type: boolean }
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+paths:
+  /health:
+    get:
+      summary: Healthcheck
+      responses:
+        '200':
+          description: Service healthy
+  /register:
+    post:
+      summary: Register a new player account (US-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '409':
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /internal/bloom-filter:
+    get:
+      summary: Retrieve current username Bloom Filter snapshot
+      security:
+        - InternalToken: []
+      responses:
+        '200':
+          description: Bloom Filter snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BloomFilterResponse'
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /internal/verify-credentials:
+    post:
+      summary: Verify username and password against Argon2id+pepper hash
+      security:
+        - InternalToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCredentialsRequest'
+      responses:
+        '200':
+          description: Credentials valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyCredentialsResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

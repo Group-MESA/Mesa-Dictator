@@ -1,0 +1,222 @@
+openapi: 3.1.0
+info:
+  title: Monster Tamers - Cards & Team Service
+  version: 1.0.0
+  description: Catalogo 20 carte, inizializzazione fazione/starter, profilo/avatar, collezione personale, team validation e reward persistence.
+servers:
+  - url: https://cards_team:8003
+    description: Internal Docker Compose HTTPS
+  - url: https://localhost:8003
+    description: Local isolated Bruno testing
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+  schemas:
+    InitializeRequest:
+      type: object
+      additionalProperties: false
+      required: [faction]
+      properties:
+        faction:
+          type: string
+          enum: [DX, SX]
+    TeamRequest:
+      type: object
+      additionalProperties: false
+      required: [card_instance_ids]
+      properties:
+        card_instance_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { type: string, format: uuid }
+    TeamSwapRequest:
+      type: object
+      additionalProperties: false
+      required: [remove_instance_id, add_instance_id]
+      properties:
+        remove_instance_id: { type: string, format: uuid }
+        add_instance_id: { type: string, format: uuid }
+    GrantRewardRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome, duel_id]
+      properties:
+        duel_id: { type: string, format: uuid }
+        outcome: { type: string, enum: [win, loss, escaped] }
+        reward_card_id: { type: string, nullable: true }
+paths:
+  /health:
+    get:
+      summary: Healthcheck
+      responses:
+        '200': { description: OK }
+  /cards:
+    get:
+      summary: List all cards in catalogue (US-10)
+      parameters:
+        - name: level
+          in: query
+          schema: { type: integer, enum: [1, 2, 3] }
+        - name: faction
+          in: query
+          schema: { type: string, enum: [DX, SX] }
+      responses:
+        '200': { description: Catalogue list }
+        '422': { description: Invalid filter }
+  /cards/{card_id}:
+    get:
+      summary: Get single card details (US-11)
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Card details }
+        '404': { description: Card not found }
+  /cards/{card_id}/image:
+    get:
+      summary: Get card JPEG image (US-11)
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: JPEG image
+          content:
+            image/jpeg: {}
+        '404': { description: Card image not found }
+  /player/initialize:
+    post:
+      summary: Choose faction (US-08) and receive 5 Lv.1 starter cards (US-06)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InitializeRequest' }
+      responses:
+        '201': { description: Player initialized }
+        '409': { description: Already initialized }
+        '422': { description: Invalid faction }
+  /player/profile:
+    get:
+      summary: Get player profile, stats and card history (US-03)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Player profile }
+        '401': { description: Unauthorized }
+  /player/avatar:
+    put:
+      summary: Upload player avatar PNG/JPEG max 2MiB (US-04)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: Avatar saved }
+        '400': { description: Invalid image }
+        '413': { description: File too large }
+    get:
+      summary: Download player avatar (US-04)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Avatar binary }
+        '404': { description: Avatar not set }
+  /collection:
+    get:
+      summary: Get owned cards (US-09)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Owned cards }
+        '401': { description: Unauthorized }
+  /team:
+    get:
+      summary: Get current team (US-14)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Current team }
+        '401': { description: Unauthorized }
+    put:
+      summary: Create or update 5-card team (US-14, US-15, US-16)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamRequest' }
+      responses:
+        '200': { description: Team updated }
+        '403': { description: Card not owned }
+        '422': { description: Invalid team size or duplicates }
+  /team/swap:
+    patch:
+      summary: Swap one card in the team (US-15)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamSwapRequest' }
+      responses:
+        '200': { description: Team updated }
+        '403': { description: Card not owned }
+        '422': { description: Invalid swap }
+  /team/validate:
+    post:
+      summary: Validate team candidate without saving (US-16)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamRequest' }
+      responses:
+        '200': { description: Validation result with reason }
+        '401': { description: Unauthorized }
+  /internal/players/{user_id}/battle-context:
+    get:
+      summary: Internal endpoint for duels to fetch player faction and valid 5-card team
+      security: [{ InternalToken: [] }]
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Battle context }
+        '403': { description: Invalid internal token }
+        '422': { description: Team not valid }
+  /internal/players/{user_id}/rewards:
+    post:
+      summary: Internal endpoint for duels to update stats and grant reward card (US-12)
+      security: [{ InternalToken: [] }]
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GrantRewardRequest' }
+      responses:
+        '200': { description: Stats and collection updated }
+        '403': { description: Invalid internal token }

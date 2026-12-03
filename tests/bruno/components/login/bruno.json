@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Monster Tamers - Component login",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

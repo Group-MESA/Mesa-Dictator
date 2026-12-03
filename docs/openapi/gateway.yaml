@@ -1,0 +1,201 @@
+openapi: 3.1.0
+info:
+  title: Monster Tamers - API Gateway
+  version: 1.0.0
+  description: Entry point HTTPS pubblico unico su localhost:8443 per Frontend, Bruno Integration e Locust.
+servers:
+  - url: https://localhost:8443
+    description: Local HTTPS Gateway
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health:
+    get:
+      summary: Gateway healthcheck
+      responses:
+        '200': { description: OK }
+  /api/v1/auth/register:
+    post:
+      summary: Proxy -> registration POST /register (US-01)
+      responses:
+        '201': { description: Account created }
+        '409': { description: Username already exists }
+        '422': { description: Validation error }
+        '429': { description: Rate limit exceeded }
+  /api/v1/auth/token:
+    post:
+      summary: Proxy -> login POST /token OAuth2 Password Grant (US-02)
+      responses:
+        '200': { description: Bearer JWT issued }
+        '401': { description: Invalid credentials }
+        '429': { description: Rate limit exceeded }
+  /api/v1/auth/logout:
+    post:
+      summary: Proxy -> login POST /logout (US-05)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Logged out }
+        '401': { description: Unauthorized }
+  /api/v1/auth/session:
+    get:
+      summary: Proxy -> login GET /session (US-02/US-05)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Active session }
+        '401': { description: Unauthorized }
+  /api/v1/player/initialize:
+    post:
+      summary: Proxy -> cards_team POST /player/initialize (US-06, US-08)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Initialized }
+        '401': { description: Unauthorized }
+        '409': { description: Already initialized }
+  /api/v1/player/profile:
+    get:
+      summary: Proxy -> cards_team GET /player/profile (US-03)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Profile }
+        '401': { description: Unauthorized }
+  /api/v1/player/avatar:
+    put:
+      summary: Proxy -> cards_team PUT /player/avatar (US-04)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Avatar updated }
+        '400': { description: Invalid file }
+        '401': { description: Unauthorized }
+    get:
+      summary: Proxy -> cards_team GET /player/avatar (US-04)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Avatar image }
+        '404': { description: Not set }
+  /api/v1/cards:
+    get:
+      summary: Proxy -> cards_team GET /cards (US-10)
+      responses:
+        '200': { description: Catalogue }
+  /api/v1/cards/{card_id}:
+    get:
+      summary: Proxy -> cards_team GET /cards/{card_id} (US-11)
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Card detail }
+        '404': { description: Not found }
+  /api/v1/cards/{card_id}/image:
+    get:
+      summary: Proxy -> cards_team GET /cards/{card_id}/image (US-11)
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Image JPEG }
+        '404': { description: Not found }
+  /api/v1/collection:
+    get:
+      summary: Proxy -> cards_team GET /collection (US-09)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Owned collection }
+        '401': { description: Unauthorized }
+  /api/v1/team:
+    get:
+      summary: Proxy -> cards_team GET /team (US-14)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Current team }
+    put:
+      summary: Proxy -> cards_team PUT /team (US-14, US-15, US-16)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Saved }
+        '403': { description: Card not owned }
+        '422': { description: Invalid team }
+  /api/v1/team/swap:
+    patch:
+      summary: Proxy -> cards_team PATCH /team/swap (US-15)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Swapped }
+  /api/v1/team/validate:
+    post:
+      summary: Proxy -> cards_team POST /team/validate (US-16)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Validation result }
+  /api/v1/encounters:
+    get:
+      summary: Proxy -> duels GET /encounters (US-17)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Encounters }
+  /api/v1/duels:
+    post:
+      summary: Proxy -> duels POST /duels (US-18)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Duel started }
+  /api/v1/duels/active:
+    get:
+      summary: Proxy -> duels GET /duels/active (US-25)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Active duel }
+        '404': { description: None active }
+  /api/v1/duels/history:
+    get:
+      summary: Proxy -> duels GET /duels/history (US-23)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: History }
+  /api/v1/duels/history/{duel_id}:
+    get:
+      summary: Proxy -> duels GET /duels/history/{duel_id} (US-24)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: History item }
+  /api/v1/duels/{duel_id}:
+    get:
+      summary: Proxy -> duels GET /duels/{duel_id} (US-20)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Duel state/result }
+  /api/v1/duels/{duel_id}/action:
+    post:
+      summary: Proxy -> duels POST /duels/{duel_id}/action (US-19, US-21, US-22)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Turn resolved }
+  /api/v1/logs:
+    get:
+      summary: Proxy -> logger GET /logs
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Audit logs }

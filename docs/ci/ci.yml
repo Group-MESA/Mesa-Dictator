@@ -1,0 +1,53 @@
+name: CI & Security Checks
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  python-unit-and-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test & security tooling
+        run: |
+          uv pip install --system pytest bandit pip-audit
+
+      - name: Run unit tests
+        run: |
+          pytest tests/unit
+
+      - name: Run Bandit static security analysis
+        run: |
+          bandit -r src/backend -ll -ii
+
+      - name: Run pip-audit on pinned service requirements
+        run: |
+          for req in src/backend/*/requirements.txt; do
+            if [ -f "$req" ]; then
+              echo "Auditing $req"
+              pip-audit -r "$req"
+            fi
+          done
+
+  frontend-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - name: Check SvelteKit frontend
+        working-directory: src/frontend
+        run: |
+          npm ci
+          npm run check

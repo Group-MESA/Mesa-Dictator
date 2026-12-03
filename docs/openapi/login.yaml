@@ -1,0 +1,139 @@
+openapi: 3.1.0
+info:
+  title: Monster Tamers - Login Service
+  version: 1.0.0
+  description: OAuth2 Password Grant, Bloom Filter pre-check, RS256 JWT issuance e session/revocation su Redis.
+servers:
+  - url: https://login:8002
+    description: Internal Docker Compose HTTPS
+  - url: https://localhost:8002
+    description: Local isolated Bruno testing
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object, nullable: true }
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, example: bearer }
+        expires_in: { type: integer, example: 1800 }
+    SessionInfoResponse:
+      type: object
+      required: [user_id, username, jti, expires_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        jti: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
+    InternalSessionStatus:
+      type: object
+      required: [jti, active, revoked]
+      properties:
+        jti: { type: string }
+        active: { type: boolean }
+        revoked: { type: boolean }
+paths:
+  /health:
+    get:
+      summary: Healthcheck
+      responses:
+        '200':
+          description: Service healthy
+  /token:
+    post:
+      summary: OAuth2 Password Grant login (US-02)
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                grant_type: { type: string, default: password }
+                username: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: Access token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid credentials or Bloom Filter miss
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+  /logout:
+    post:
+      summary: Revoke current JWT session on Redis (US-05)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Session revoked
+        '401':
+          description: Missing, expired or revoked token
+  /session:
+    get:
+      summary: Inspect current active JWT session
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active session info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfoResponse'
+        '401':
+          description: Invalid or expired session
+  /.well-known/jwks.json:
+    get:
+      summary: Public RSA JWKS for distributed JWT verification
+      responses:
+        '200':
+          description: JWKS JSON
+  /internal/sessions/{jti}:
+    get:
+      summary: Check whether a JWT ID is active or revoked
+      security:
+        - InternalToken: []
+      parameters:
+        - name: jti
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Session status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalSessionStatus'
+        '403':
+          description: Invalid internal token
