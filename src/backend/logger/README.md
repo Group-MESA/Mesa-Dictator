@@ -17,6 +17,9 @@ src/backend/logger/
 ├── requirements.txt          # Versioni == pinnate da requirements-common.txt
 ├── README.md
 ├── TODO.md
+├── db/
+│   ├── README.md             # Documentazione bootstrap utente MongoDB non-root
+│   └── init-logger-user.sh   # Script /docker-entrypoint-initdb.d/ per utente readWrite su mesa_logs
 └── app/
     ├── __init__.py
     ├── config.py             # Caricamento fail-fast env e parsing POLL_TARGETS via match/case
