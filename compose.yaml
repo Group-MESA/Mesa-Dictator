@@ -1,0 +1,317 @@
+# Runs the 6 HTTPS backend microservices (gateway, registration, login,
+# cards_team, duels, logger) and their 4 dedicated non-root datastores
+# (registration-redis, login-redis, duels-redis, logger-mongo).
+#
+# The standalone SvelteKit frontend (src/frontend) is intentionally excluded from
+# this Compose stack and connects only to https://localhost:8443 from outside
+# the internal backend bridge network.
+
+# Reusable HTTPS healthcheck for all Python backend services.
+# Verifies TLS using the project root CA mounted at CA_CERT_PATH.
+x-https-healthcheck: &https-healthcheck
+  test:
+    [
+      "CMD",
+      "python",
+      "-c",
+      "import os, ssl, urllib.request; ctx = ssl.create_default_context(cafile=os.environ['CA_CERT_PATH']); urllib.request.urlopen(f'https://localhost:{os.environ[\"PORT\"]}/health', context=ctx, timeout=3)",
+    ]
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 10s
+
+# Dedicated internal bridge network isolating all backend services and datastores.
+networks:
+  mesa_backend_net:
+    driver: bridge
+
+# Separate named volumes per datastore and service so no database is shared.
+volumes:
+  registration_db:
+  registration_redis_data:
+  login_redis_data:
+  cards_team_db:
+  cards_team_avatars:
+  duels_db:
+  duels_redis_data:
+  logger_mongo_data:
+
+services:
+  # ----------------------------------------------------------------------------
+  # Dedicated Datastores (Non-Root, Isolated Per Service)
+  # ----------------------------------------------------------------------------
+
+  # Redis for registration Bloom Filter and transient state (periodic RDB snapshots).
+  registration-redis:
+    image: redis:7.4.1-alpine
+    user: redis
+    command: ["redis-server", "--save", "60", "1"]
+    volumes:
+      - registration_redis_data:/data
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Redis for login Bloom Filter cache and JWT jti revocation list.
+  login-redis:
+    image: redis:7.4.1-alpine
+    user: redis
+    volumes:
+      - login_redis_data:/data
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Redis for crash-safe active duel FSM persistence (AOF fsync on every write, US-25).
+  duels-redis:
+    image: redis:7.4.1-alpine
+    user: redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    volumes:
+      - duels_redis_data:/data
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # MongoDB for centralized audit logs pulled by the logger service.
+  # Initializes a minimal-privilege readWrite user on MONGO_DB via init-logger-user.sh.
+  logger-mongo:
+    image: mongo:8.0.4
+    user: mongodb
+    env_file:
+      - ./secrets/backend.env
+    volumes:
+      - logger_mongo_data:/data/db
+      - ./src/backend/logger/db/init-logger-user.sh:/docker-entrypoint-initdb.d/init-logger-user.sh:ro
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # Backend Microservices (HTTPS-Only, Non-Root UID 10001, Selective :ro Secrets)
+  # ----------------------------------------------------------------------------
+
+  # Registration service (:8001): user accounts, Argon2id + DEK/KEK encryption, Bloom Filter.
+  registration:
+    build: ./src/backend/registration
+    env_file:
+      - ./secrets/backend.env
+    environment:
+      PORT: "8001"
+      SQLITE_PATH: /app/db/registration.db
+      REDIS_URL: redis://registration-redis:6379/0
+      CA_CERT_PATH: /app/secrets/ca.crt
+      TLS_CERT_PATH: /app/secrets/registration.crt
+      TLS_KEY_PATH: /app/secrets/registration.key
+    volumes:
+      - registration_db:/app/db
+      - ./secrets/ca.crt:/app/secrets/ca.crt:ro
+      - ./secrets/registration.crt:/app/secrets/registration.crt:ro
+      - ./secrets/registration.key:/app/secrets/registration.key:ro
+    depends_on:
+      registration-redis:
+        condition: service_healthy
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck: *https-healthcheck
+
+  # Login service (:8002): OAuth2 Password Grant, RS256 JWT issuance, jti revocation.
+  # Waits for login-redis and registration before accepting authentication requests.
+  login:
+    build: ./src/backend/login
+    env_file:
+      - ./secrets/backend.env
+    environment:
+      PORT: "8002"
+      REDIS_URL: redis://login-redis:6379/0
+      REGISTRATION_URL: https://registration:8001
+      CA_CERT_PATH: /app/secrets/ca.crt
+      JWT_PRIVATE_KEY_PATH: /app/secrets/jwt_private.pem
+      JWT_PUBLIC_KEY_PATH: /app/secrets/jwt_public.pem
+      JWT_TTL_SECONDS: "1800"
+      TLS_CERT_PATH: /app/secrets/login.crt
+      TLS_KEY_PATH: /app/secrets/login.key
+    volumes:
+      - ./secrets/ca.crt:/app/secrets/ca.crt:ro
+      - ./secrets/login.crt:/app/secrets/login.crt:ro
+      - ./secrets/login.key:/app/secrets/login.key:ro
+      - ./secrets/jwt_private.pem:/app/secrets/jwt_private.pem:ro
+      - ./secrets/jwt_public.pem:/app/secrets/jwt_public.pem:ro
+    depends_on:
+      login-redis:
+        condition: service_healthy
+      registration:
+        condition: service_healthy
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck: *https-healthcheck
+
+  # Cards & Team service (:8003): card catalog, player collection, 5-card team, avatars.
+  cards_team:
+    build: ./src/backend/cards_team
+    env_file:
+      - ./secrets/backend.env
+    environment:
+      PORT: "8003"
+      SQLITE_PATH: /app/db/cards_team.db
+      CATALOG_PATH: /app/cards/catalog.json
+      CARDS_IMG_DIR: /app/cards/img
+      AVATARS_DIR: /app/avatars
+      CA_CERT_PATH: /app/secrets/ca.crt
+      JWT_PUBLIC_KEY_PATH: /app/secrets/jwt_public.pem
+      TLS_CERT_PATH: /app/secrets/cards_team.crt
+      TLS_KEY_PATH: /app/secrets/cards_team.key
+    volumes:
+      - cards_team_db:/app/db
+      - cards_team_avatars:/app/avatars
+      - ./cards:/app/cards:ro
+      - ./secrets/ca.crt:/app/secrets/ca.crt:ro
+      - ./secrets/cards_team.crt:/app/secrets/cards_team.crt:ro
+      - ./secrets/cards_team.key:/app/secrets/cards_team.key:ro
+      - ./secrets/jwt_public.pem:/app/secrets/jwt_public.pem:ro
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck: *https-healthcheck
+
+  # Duels service (:8004): linear campaign FSM, Redis AOF active state, SQLite checkpoints.
+  # Depends on duels-redis for FSM state and cards_team for team/reward integration.
+  duels:
+    build: ./src/backend/duels
+    env_file:
+      - ./secrets/backend.env
+    environment:
+      PORT: "8004"
+      REDIS_URL: redis://duels-redis:6379/0
+      SQLITE_PATH: /app/db/duels.db
+      CARDS_TEAM_URL: https://cards_team:8003
+      CATALOG_PATH: /app/cards/catalog.json
+      CA_CERT_PATH: /app/secrets/ca.crt
+      JWT_PUBLIC_KEY_PATH: /app/secrets/jwt_public.pem
+      TLS_CERT_PATH: /app/secrets/duels.crt
+      TLS_KEY_PATH: /app/secrets/duels.key
+    volumes:
+      - duels_db:/app/db
+      - ./cards:/app/cards:ro
+      - ./secrets/ca.crt:/app/secrets/ca.crt:ro
+      - ./secrets/duels.crt:/app/secrets/duels.crt:ro
+      - ./secrets/duels.key:/app/secrets/duels.key:ro
+      - ./secrets/jwt_public.pem:/app/secrets/jwt_public.pem:ro
+    depends_on:
+      duels-redis:
+        condition: service_healthy
+      cards_team:
+        condition: service_healthy
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck: *https-healthcheck
+
+  # API Gateway (:8443): sole public HTTPS entry point routing to backend services.
+  # Intentionally has no route or dependency toward logger to preserve an acyclic DAG.
+  gateway:
+    build: ./src/backend/gateway
+    ports:
+      - "8443:8443"
+    env_file:
+      - ./secrets/backend.env
+    environment:
+      PORT: "8443"
+      REGISTRATION_URL: https://registration:8001
+      LOGIN_URL: https://login:8002
+      CARDS_TEAM_URL: https://cards_team:8003
+      DUELS_URL: https://duels:8004
+      ALLOWED_ORIGIN: "https://localhost:4173,http://localhost:4173"
+      CA_CERT_PATH: /app/secrets/ca.crt
+      JWT_PUBLIC_KEY_PATH: /app/secrets/jwt_public.pem
+      TLS_CERT_PATH: /app/secrets/gateway.crt
+      TLS_KEY_PATH: /app/secrets/gateway.key
+    volumes:
+      - ./secrets/ca.crt:/app/secrets/ca.crt:ro
+      - ./secrets/gateway.crt:/app/secrets/gateway.crt:ro
+      - ./secrets/gateway.key:/app/secrets/gateway.key:ro
+      - ./secrets/jwt_public.pem:/app/secrets/jwt_public.pem:ro
+    depends_on:
+      registration:
+        condition: service_healthy
+      login:
+        condition: service_healthy
+      cards_team:
+        condition: service_healthy
+      duels:
+        condition: service_healthy
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck: *https-healthcheck
+
+  # Logger service (:8005): periodically pulls GET /internal/logs from the 5 services.
+  # Depends ONLY on logger-mongo so it boots cleanly even if other services are offline.
+  logger:
+    build: ./src/backend/logger
+    env_file:
+      - ./secrets/backend.env
+    environment:
+      PORT: "8005"
+      CA_CERT_PATH: /app/secrets/ca.crt
+      JWT_PUBLIC_KEY_PATH: /app/secrets/jwt_public.pem
+      TLS_CERT_PATH: /app/secrets/logger.crt
+      TLS_KEY_PATH: /app/secrets/logger.key
+      POLL_INTERVAL_SECONDS: "5"
+      POLL_TARGETS: "gateway=https://gateway:8443,registration=https://registration:8001,login=https://login:8002,cards_team=https://cards_team:8003,duels=https://duels:8004"
+    volumes:
+      - ./secrets/ca.crt:/app/secrets/ca.crt:ro
+      - ./secrets/logger.crt:/app/secrets/logger.crt:ro
+      - ./secrets/logger.key:/app/secrets/logger.key:ro
+      - ./secrets/jwt_public.pem:/app/secrets/jwt_public.pem:ro
+    depends_on:
+      logger-mongo:
+        condition: service_healthy
+    networks:
+      - mesa_backend_net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck: *https-healthcheck
