@@ -1,0 +1,856 @@
+"""Unit tests for API Gateway pure core logic (config, log buffer, security, routing).
+
+Runs directly with stdlib ``unittest`` + ``PyJWT`` + ``cryptography`` without
+requiring ``fastapi``, ``httpx``, or ``pytest``:
+    PYTHONPATH=src/backend/gateway python3 -m unittest discover -s tests/unit/gateway -v
+
+Also auto-discovered and executed by ``uv run pytest tests/unit/gateway`` in CI.
+"""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+import uuid
+from pathlib import Path
+
+import jwt
+
+try:
+    from .conftest import (
+        ensure_gateway_on_syspath,
+        generate_rsa_keypair_pem,
+        mint_test_jwt,
+    )
+except ImportError:
+    from conftest import (  # type: ignore[no-redef]
+        ensure_gateway_on_syspath,
+        generate_rsa_keypair_pem,
+        mint_test_jwt,
+    )
+
+ensure_gateway_on_syspath()
+
+from app.config import (  # noqa: E402
+    DEV_PLACEHOLDER_VALUE,
+    ConfigError,
+    GatewaySettings,
+    load_settings,
+)
+from app.log_buffer import (  # noqa: E402
+    SENSITIVE_KEYS,
+    AuditLogBuffer,
+    sanitize_log_data,
+)
+from app.service import (  # noqa: E402
+    GatewayError,
+    SlidingWindowRateLimiter,
+    UpstreamRouteTarget,
+    VerifiedTokenClaims,
+    build_error_payload,
+    decode_and_verify_jwt,
+    evaluate_session_status,
+    normalize_upstream_error,
+    resolve_gateway_route,
+    resolve_request_id,
+    sanitize_forward_headers,
+    validate_card_id,
+    validate_duel_id,
+    verify_internal_token,
+)
+
+
+class TestGatewayConfig(unittest.TestCase):
+    """Fail-fast configuration loading and validation tests."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        _, cls.public_pem = generate_rsa_keypair_pem()
+
+    def _create_temp_secrets(self, tmpdir: str) -> tuple[Path, Path]:
+        ca_path = Path(tmpdir) / "ca.crt"
+        jwt_pub_path = Path(tmpdir) / "jwt_public.pem"
+        ca_path.write_text(
+            "-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END CERTIFICATE-----\n",
+            encoding="utf-8",
+        )
+        jwt_pub_path.write_text(self.public_pem, encoding="utf-8")
+        return ca_path, jwt_pub_path
+
+    def test_load_settings_fails_when_env_empty_in_prod(self) -> None:
+        with self.assertRaises(ConfigError):
+            load_settings({})
+
+    def test_load_settings_fails_when_internal_token_missing_in_prod(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, jwt_pub_path = self._create_temp_secrets(tmpdir)
+            env = {
+                "CA_CERT_PATH": str(ca_path),
+                "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
+            }
+            with self.assertRaises(ConfigError):
+                load_settings(env)
+
+    def test_load_settings_fails_when_internal_token_is_blank_or_missing_file_in_prod(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, jwt_pub_path = self._create_temp_secrets(tmpdir)
+            for extra_env in (
+                {"INTERNAL_SERVICE_TOKEN": "   "},
+                {"INTERNAL_SERVICE_TOKEN_FILE": str(Path(tmpdir) / "nonexistent_token.txt")},
+            ):
+                with self.subTest(extra_env=extra_env):
+                    env = {
+                        "GATEWAY_PLACEHOLDER_MODE": "false",
+                        "CA_CERT_PATH": str(ca_path),
+                        "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
+                        **extra_env,
+                    }
+                    with self.assertRaises(ConfigError):
+                        load_settings(env)
+
+    def test_load_settings_rejects_wildcard_allowed_origins(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, jwt_pub_path = self._create_temp_secrets(tmpdir)
+            env = {
+                "INTERNAL_SERVICE_TOKEN": "prod-strong-internal-token-9876543210",
+                "CA_CERT_PATH": str(ca_path),
+                "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
+                "ALLOWED_ORIGINS": "*",
+            }
+            with self.assertRaises(ConfigError):
+                load_settings(env)
+
+    def test_load_settings_fails_when_certificates_missing_in_prod(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing_ca = Path(tmpdir) / "missing_ca.crt"
+            missing_jwt = Path(tmpdir) / "missing_jwt_public.pem"
+            env = {
+                "INTERNAL_SERVICE_TOKEN": "prod-strong-internal-token-9876543210",
+                "CA_CERT_PATH": str(missing_ca),
+                "JWT_PUBLIC_KEY_PATH": str(missing_jwt),
+            }
+            with self.assertRaises(ConfigError):
+                load_settings(env)
+
+    def test_load_settings_fails_when_jwt_public_key_missing_in_prod(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path = Path(tmpdir) / "ca.crt"
+            ca_path.write_text("-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n", encoding="utf-8")
+            missing_jwt = Path(tmpdir) / "missing_jwt_public.pem"
+            env = {
+                "INTERNAL_SERVICE_TOKEN": "prod-strong-internal-token-9876543210",
+                "CA_CERT_PATH": str(ca_path),
+                "JWT_PUBLIC_KEY_PATH": str(missing_jwt),
+            }
+            with self.assertRaises(ConfigError):
+                load_settings(env)
+
+    def test_load_settings_rejects_http_upstream_urls(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, jwt_pub_path = self._create_temp_secrets(tmpdir)
+            base_env = {
+                "INTERNAL_SERVICE_TOKEN": "prod-strong-internal-token-9876543210",
+                "CA_CERT_PATH": str(ca_path),
+                "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
+                "REGISTRATION_URL": "https://registration:8001",
+                "LOGIN_URL": "https://login:8002",
+                "CARDS_TEAM_URL": "https://cards_team:8003",
+                "DUELS_URL": "https://duels:8004",
+            }
+            insecure_variants = (
+                ("REGISTRATION_URL", "http://registration:8001"),
+                ("LOGIN_URL", "http://login:8002"),
+                ("CARDS_TEAM_URL", "http://cards_team:8003"),
+                ("DUELS_URL", "http://duels:8004"),
+            )
+            for key, bad_url in insecure_variants:
+                with self.subTest(env_var=key, url=bad_url):
+                    env = dict(base_env)
+                    env[key] = bad_url
+                    with self.assertRaises(ConfigError):
+                        load_settings(env)
+
+    def test_load_settings_placeholder_mode_succeeds(self) -> None:
+        settings = load_settings({"GATEWAY_PLACEHOLDER_MODE": "true"})
+        self.assertIsInstance(settings, GatewaySettings)
+        self.assertTrue(settings.placeholder_mode)
+        self.assertEqual(settings.service_name, "gateway")
+        self.assertTrue(settings.registration_url.startswith("https://"))
+        self.assertTrue(settings.login_url.startswith("https://"))
+        self.assertTrue(settings.cards_team_url.startswith("https://"))
+        self.assertTrue(settings.duels_url.startswith("https://"))
+        self.assertEqual(settings.internal_service_token, DEV_PLACEHOLDER_VALUE)
+        self.assertGreater(settings.auth_rate_limit_requests, 0)
+        self.assertGreater(settings.auth_rate_limit_window_seconds, 0)
+
+    def test_load_settings_succeeds_with_temp_secrets_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, jwt_pub_path = self._create_temp_secrets(tmpdir)
+            env = {
+                "REGISTRATION_URL": "https://registration:8001",
+                "LOGIN_URL": "https://login:8002",
+                "CARDS_TEAM_URL": "https://cards_team:8003",
+                "DUELS_URL": "https://duels:8004",
+                "CA_CERT_PATH": str(ca_path),
+                "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
+                "INTERNAL_SERVICE_TOKEN": "prod-strong-internal-token-9876543210",
+                "ALLOWED_ORIGINS": "http://localhost:4173,https://localhost:4173",
+                "AUTH_RATE_LIMIT_REQUESTS": "30",
+                "AUTH_RATE_LIMIT_WINDOW_SECONDS": "120",
+            }
+            settings = load_settings(env)
+            self.assertFalse(settings.placeholder_mode)
+            self.assertEqual(settings.service_name, "gateway")
+            self.assertEqual(str(settings.ca_cert_path), str(ca_path))
+            self.assertEqual(str(settings.jwt_public_key_path), str(jwt_pub_path))
+            self.assertEqual(settings.jwt_public_key_pem.strip(), self.public_pem.strip())
+            self.assertEqual(
+                settings.internal_service_token,
+                "prod-strong-internal-token-9876543210",
+            )
+            self.assertEqual(settings.auth_rate_limit_requests, 30)
+            self.assertEqual(settings.auth_rate_limit_window_seconds, 120)
+            self.assertIn("http://localhost:4173", settings.allowed_origins)
+            self.assertIn("https://localhost:4173", settings.allowed_origins)
+
+
+class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
+    """Audit log ring buffer sanitization, cursor pagination, and FIFO eviction."""
+
+    def test_sensitive_keys_constant_is_populated(self) -> None:
+        lowered = {key.lower() for key in SENSITIVE_KEYS}
+        for required_key in ("password", "authorization", "token", "dek", "pepper"):
+            with self.subTest(key=required_key):
+                self.assertIn(required_key, lowered)
+
+    def test_sanitize_log_data_redacts_nested_dicts_and_lists(self) -> None:
+        raw_payload = {
+            "username": "antonio",
+            "status_code": 401,
+            "path": "/api/v1/collection",
+            "password": "UltraSecretPassword!123",
+            "Authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.topsecretpayload.signature",
+            "token": "raw-secret-token-value",
+            "dek": "aabbccddeeff00112233445566778899",
+            "pepper": "server-side-pepper-value",
+            "nested": {
+                "items": [
+                    {
+                        "password": "NestedPassword!456",
+                        "safe_label": "ok",
+                        "header_copy": "Bearer eyJNestedBearerTokenValue",
+                    },
+                    "Bearer eyJListItemBearerToken",
+                ],
+                "counts": [1, 2, 3],
+            },
+        }
+        sanitized = sanitize_log_data(raw_payload)
+        serialized = json.dumps(sanitized)
+
+        leaked_secrets = (
+            "UltraSecretPassword!123",
+            "topsecretpayload",
+            "raw-secret-token-value",
+            "aabbccddeeff00112233445566778899",
+            "server-side-pepper-value",
+            "NestedPassword!456",
+            "eyJNestedBearerTokenValue",
+            "eyJListItemBearerToken",
+        )
+        for secret in leaked_secrets:
+            with self.subTest(secret=secret):
+                self.assertNotIn(secret, serialized)
+
+        self.assertEqual(sanitized["username"], "antonio")
+        self.assertEqual(sanitized["status_code"], 401)
+        self.assertEqual(sanitized["path"], "/api/v1/collection")
+        self.assertEqual(sanitized["nested"]["items"][0]["safe_label"], "ok")
+        self.assertEqual(sanitized["nested"]["counts"], [1, 2, 3])
+
+    async def test_record_sync_and_async_record_assign_monotonic_ids_and_sanitize(self) -> None:
+        buf = AuditLogBuffer(maxlen=100, service_name="gateway")
+
+        buf.record_sync(
+            "GATEWAY_AUTH_REJECTED",
+            level="WARNING",
+            user_id=None,
+            request_id="req-1",
+            details={
+                "reason": "expired",
+                "Authorization": "Bearer eyJShouldBeRedacted1",
+            },
+        )
+        await buf.record(
+            "GATEWAY_RATE_LIMITED",
+            level="WARNING",
+            user_id="user-42",
+            request_id="req-2",
+            details={
+                "path": "/api/v1/auth/register",
+                "password": "NeverLogThisPassword",
+            },
+        )
+
+        page = await buf.get_since(since_id=0, limit=200)
+        self.assertEqual(page["service"], "gateway")
+        self.assertEqual(page["next_cursor"], 2)
+        self.assertEqual(len(page["events"]), 2)
+
+        first, second = page["events"]
+        self.assertEqual(first["event_id"], 1)
+        self.assertEqual(first["event_type"], "GATEWAY_AUTH_REJECTED")
+        self.assertEqual(first["service"], "gateway")
+        self.assertEqual(first["level"], "WARNING")
+        self.assertEqual(first["request_id"], "req-1")
+        self.assertEqual(first["details"]["reason"], "expired")
+        self.assertIn("timestamp", first)
+
+        self.assertEqual(second["event_id"], 2)
+        self.assertEqual(second["event_type"], "GATEWAY_RATE_LIMITED")
+        self.assertEqual(second["user_id"], "user-42")
+        self.assertEqual(second["request_id"], "req-2")
+        self.assertEqual(second["details"]["path"], "/api/v1/auth/register")
+
+        dumped = json.dumps(page)
+        self.assertNotIn("eyJShouldBeRedacted1", dumped)
+        self.assertNotIn("NeverLogThisPassword", dumped)
+
+    async def test_get_since_cursor_and_limit_pagination(self) -> None:
+        buf = AuditLogBuffer(maxlen=50, service_name="gateway")
+        for idx in range(1, 6):
+            await buf.record(
+                f"GATEWAY_EVENT_{idx}",
+                request_id=f"req-{idx}",
+                details={"index": idx},
+            )
+
+        page1 = await buf.get_since(since_id=0, limit=2)
+        self.assertEqual([e["event_id"] for e in page1["events"]], [1, 2])
+        self.assertEqual(page1["next_cursor"], 2)
+
+        page2 = await buf.get_since(since_id=page1["next_cursor"], limit=2)
+        self.assertEqual([e["event_id"] for e in page2["events"]], [3, 4])
+        self.assertEqual(page2["next_cursor"], 4)
+
+        page3 = await buf.get_since(since_id=page2["next_cursor"], limit=10)
+        self.assertEqual([e["event_id"] for e in page3["events"]], [5])
+        self.assertEqual(page3["next_cursor"], 5)
+
+        page4 = await buf.get_since(since_id=page3["next_cursor"], limit=10)
+        self.assertEqual(page4["events"], [])
+        self.assertEqual(page4["next_cursor"], 5)
+
+    async def test_fifo_eviction_beyond_maxlen(self) -> None:
+        buf = AuditLogBuffer(maxlen=3, service_name="gateway")
+        for idx in range(1, 6):
+            buf.record_sync(f"EVENT_{idx}", request_id=f"req-{idx}")
+
+        page = await buf.get_since(since_id=0, limit=20)
+        self.assertEqual(len(page["events"]), 3)
+        self.assertEqual([e["event_id"] for e in page["events"]], [3, 4, 5])
+        self.assertEqual([e["event_type"] for e in page["events"]], ["EVENT_3", "EVENT_4", "EVENT_5"])
+        self.assertEqual(page["next_cursor"], 5)
+
+    async def test_empty_buffer_returns_zero_cursor(self) -> None:
+        buf = AuditLogBuffer(maxlen=10, service_name="gateway")
+        page = await buf.get_since(since_id=0, limit=200)
+        self.assertEqual(page["service"], "gateway")
+        self.assertEqual(page["next_cursor"], 0)
+        self.assertEqual(page["events"], [])
+
+
+class TestInternalTokenVerification(unittest.TestCase):
+    """Constant-time verification of ``X-Internal-Service-Token``."""
+
+    def test_verify_internal_token_exact_match(self) -> None:
+        self.assertTrue(verify_internal_token("internal-token-abc123", "internal-token-abc123"))
+
+    def test_verify_internal_token_mismatch(self) -> None:
+        self.assertFalse(verify_internal_token("wrong-token", "internal-token-abc123"))
+
+    def test_verify_internal_token_none(self) -> None:
+        self.assertFalse(verify_internal_token(None, "internal-token-abc123"))
+
+    def test_verify_internal_token_empty_strings(self) -> None:
+        self.assertFalse(verify_internal_token("", "internal-token-abc123"))
+        self.assertFalse(verify_internal_token("internal-token-abc123", ""))
+        self.assertFalse(verify_internal_token("", ""))
+
+
+class TestJwtVerification(unittest.TestCase):
+    """Real RS256 JWT verification using ephemeral in-memory RSA-2048 keys."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.private_pem, cls.public_pem = generate_rsa_keypair_pem()
+        cls.other_private_pem, cls.other_public_pem = generate_rsa_keypair_pem()
+
+    def test_decode_valid_rs256_jwt(self) -> None:
+        user_id = str(uuid.uuid4())
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(
+            self.private_pem,
+            sub=user_id,
+            jti=jti,
+            username="antonio",
+            exp_offset_seconds=1800,
+            token_type="access",
+        )
+        claims = decode_and_verify_jwt(token, self.public_pem)
+        self.assertIsInstance(claims, VerifiedTokenClaims)
+        self.assertEqual(claims.user_id, user_id)
+        self.assertEqual(claims.jti, jti)
+        self.assertEqual(claims.username, "antonio")
+        self.assertIsInstance(claims.exp, int)
+        self.assertIsInstance(claims.iat, int)
+        self.assertGreater(claims.exp, claims.iat)
+
+    def test_decode_expired_jwt_raises_token_expired(self) -> None:
+        token = mint_test_jwt(self.private_pem, exp_offset_seconds=-120)
+        with self.assertRaises(GatewayError) as ctx:
+            decode_and_verify_jwt(token, self.public_pem)
+        self.assertEqual(ctx.exception.status_code, 401)
+        self.assertEqual(ctx.exception.code, "TOKEN_EXPIRED")
+
+    def test_decode_jwt_signed_with_other_rsa_key_raises_invalid_token(self) -> None:
+        token = mint_test_jwt(self.other_private_pem)
+        with self.assertRaises(GatewayError) as ctx:
+            decode_and_verify_jwt(token, self.public_pem)
+        self.assertEqual(ctx.exception.status_code, 401)
+        self.assertEqual(ctx.exception.code, "INVALID_TOKEN")
+
+    def test_decode_refresh_token_type_rejected(self) -> None:
+        token = mint_test_jwt(self.private_pem, token_type="refresh")
+        with self.assertRaises(GatewayError) as ctx:
+            decode_and_verify_jwt(token, self.public_pem)
+        self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_decode_empty_sub_rejected(self) -> None:
+        for bad_sub in ("", "   "):
+            with self.subTest(sub=bad_sub):
+                token = mint_test_jwt(self.private_pem, sub=bad_sub)
+                with self.assertRaises(GatewayError) as ctx:
+                    decode_and_verify_jwt(token, self.public_pem)
+                self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_decode_empty_jti_rejected(self) -> None:
+        token = mint_test_jwt(self.private_pem, jti="")
+        with self.assertRaises(GatewayError) as ctx:
+            decode_and_verify_jwt(token, self.public_pem)
+        self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_decode_malformed_token_rejected(self) -> None:
+        for raw_token in ("", "not-a-jwt", "a.b.c"):
+            with self.subTest(raw_token=raw_token):
+                with self.assertRaises(GatewayError) as ctx:
+                    decode_and_verify_jwt(raw_token, self.public_pem)
+                self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_decode_hs256_algorithm_rejected(self) -> None:
+        forged = jwt.encode(
+            {
+                "sub": str(uuid.uuid4()),
+                "jti": str(uuid.uuid4()),
+                "username": "attacker",
+                "token_type": "access",
+                "iat": 1_700_000_000,
+                "exp": 4_100_000_000,
+            },
+            "hmac-forged-secret",
+            algorithm="HS256",
+        )
+        with self.assertRaises(GatewayError) as ctx:
+            decode_and_verify_jwt(forged, self.public_pem)
+        self.assertEqual(ctx.exception.status_code, 401)
+
+
+class TestSessionStatusEvaluation(unittest.TestCase):
+    """Pattern-matching evaluation of ``login`` ``GET /internal/sessions/{jti}``."""
+
+    def test_active_non_revoked_session_passes(self) -> None:
+        result = evaluate_session_status(
+            200,
+            {"jti": "jti-active-1", "active": True, "revoked": False},
+        )
+        self.assertIsNone(result)
+
+    def test_revoked_session_raises_401(self) -> None:
+        for payload in (
+            {"jti": "jti-rev-1", "active": False, "revoked": True},
+            {"jti": "jti-rev-2", "active": True, "revoked": True},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(GatewayError) as ctx:
+                    evaluate_session_status(200, payload)
+                self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_inactive_session_raises_401(self) -> None:
+        with self.assertRaises(GatewayError) as ctx:
+            evaluate_session_status(
+                200,
+                {"jti": "jti-inactive", "active": False, "revoked": False},
+            )
+        self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_not_found_session_raises_401(self) -> None:
+        with self.assertRaises(GatewayError) as ctx:
+            evaluate_session_status(
+                404,
+                {"error": {"code": "SESSION_NOT_FOUND", "message": "Unknown session"}},
+            )
+        self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_upstream_500_raises_502(self) -> None:
+        with self.assertRaises(GatewayError) as ctx:
+            evaluate_session_status(
+                500,
+                {"error": {"code": "INTERNAL_ERROR", "message": "Redis unavailable"}},
+            )
+        self.assertEqual(ctx.exception.status_code, 502)
+
+    def test_malformed_session_payload_raises_502(self) -> None:
+        for bad_payload in (
+            {"unexpected": "shape"},
+            {"jti": "jti-1"},
+            None,
+            "not-a-dict",
+            ["list-payload"],
+        ):
+            with self.subTest(payload=bad_payload):
+                with self.assertRaises(GatewayError) as ctx:
+                    evaluate_session_status(200, bad_payload)
+                self.assertEqual(ctx.exception.status_code, 502)
+
+
+class TestSlidingWindowRateLimiter(unittest.TestCase):
+    """Per-IP and per-bucket in-memory sliding window rate limiter."""
+
+    def test_requests_under_limit_allowed(self) -> None:
+        now = [1000.0]
+        limiter = SlidingWindowRateLimiter(max_requests=3, window_seconds=60, clock=lambda: now[0])
+
+        for _ in range(3):
+            allowed, retry_after = limiter.check("10.0.0.1", route_bucket="auth_register")
+            self.assertTrue(allowed)
+            self.assertEqual(retry_after, 0)
+
+    def test_requests_over_limit_blocked_with_retry_after(self) -> None:
+        now = [1000.0]
+        limiter = SlidingWindowRateLimiter(max_requests=2, window_seconds=60, clock=lambda: now[0])
+
+        self.assertEqual(limiter.check("10.0.0.1", route_bucket="auth_register"), (True, 0))
+        self.assertEqual(limiter.check("10.0.0.1", route_bucket="auth_register"), (True, 0))
+
+        allowed, retry_after = limiter.check("10.0.0.1", route_bucket="auth_register")
+        self.assertFalse(allowed)
+        self.assertGreaterEqual(retry_after, 1)
+        self.assertLessEqual(retry_after, 60)
+
+    def test_unblocks_after_virtual_clock_advances(self) -> None:
+        now = [2000.0]
+        limiter = SlidingWindowRateLimiter(max_requests=2, window_seconds=60, clock=lambda: now[0])
+
+        self.assertTrue(limiter.check("10.0.0.1", route_bucket="auth_token")[0])
+        now[0] = 2025.0
+        self.assertTrue(limiter.check("10.0.0.1", route_bucket="auth_token")[0])
+
+        now[0] = 2040.0
+        allowed, retry_after = limiter.check("10.0.0.1", route_bucket="auth_token")
+        self.assertFalse(allowed)
+        self.assertGreaterEqual(retry_after, 1)
+
+        # First request (at t=2000) expires once clock passes t=2060.
+        now[0] = 2060.5
+        allowed_after_slide, retry_after_slide = limiter.check("10.0.0.1", route_bucket="auth_token")
+        self.assertTrue(allowed_after_slide)
+        self.assertEqual(retry_after_slide, 0)
+
+    def test_isolates_different_client_ips(self) -> None:
+        now = [3000.0]
+        limiter = SlidingWindowRateLimiter(max_requests=1, window_seconds=60, clock=lambda: now[0])
+
+        self.assertTrue(limiter.check("192.168.1.10", route_bucket="auth_register")[0])
+        self.assertFalse(limiter.check("192.168.1.10", route_bucket="auth_register")[0])
+        self.assertTrue(limiter.check("192.168.1.11", route_bucket="auth_register")[0])
+
+    def test_isolates_different_route_buckets(self) -> None:
+        now = [4000.0]
+        limiter = SlidingWindowRateLimiter(max_requests=1, window_seconds=60, clock=lambda: now[0])
+
+        self.assertTrue(limiter.check("10.0.0.5", route_bucket="auth_register")[0])
+        self.assertFalse(limiter.check("10.0.0.5", route_bucket="auth_register")[0])
+        self.assertTrue(limiter.check("10.0.0.5", route_bucket="auth_token")[0])
+
+
+class TestRoutingAndPathValidation(unittest.TestCase):
+    """Route resolution across all 23 public ``/api/v1/*`` endpoints and path validation."""
+
+    SAMPLE_DUEL_ID = "9f1c2b3a-4d5e-4f6a-8b7c-1234567890ab"
+
+    def test_resolve_all_23_public_api_v1_routes(self) -> None:
+        duel_id = self.SAMPLE_DUEL_ID
+        expected_routes = [
+            # Auth (4)
+            ("POST", "/api/v1/auth/register", "registration", "/register", False, True, False, None),
+            ("POST", "/api/v1/auth/token", "login", "/token", False, True, False, None),
+            ("POST", "/api/v1/auth/logout", "login", "/logout", True, False, False, None),
+            ("GET", "/api/v1/auth/session", "login", "/session", True, False, False, None),
+            # Player (4)
+            ("POST", "/api/v1/player/initialize", "cards_team", "/player/initialize", True, False, False, None),
+            ("GET", "/api/v1/player/profile", "cards_team", "/player/profile", True, False, False, None),
+            ("PUT", "/api/v1/player/avatar", "cards_team", "/player/avatar", True, False, False, 2_621_440),
+            ("GET", "/api/v1/player/avatar", "cards_team", "/player/avatar", True, False, True, None),
+            # Cards catalogue (3)
+            ("GET", "/api/v1/cards", "cards_team", "/cards", False, False, False, None),
+            ("GET", "/api/v1/cards/pinochet", "cards_team", "/cards/pinochet", False, False, False, None),
+            ("GET", "/api/v1/cards/pinochet/image", "cards_team", "/cards/pinochet/image", False, False, True, None),
+            # Collection & Team (5)
+            ("GET", "/api/v1/collection", "cards_team", "/collection", True, False, False, None),
+            ("GET", "/api/v1/team", "cards_team", "/team", True, False, False, None),
+            ("PUT", "/api/v1/team", "cards_team", "/team", True, False, False, None),
+            ("PATCH", "/api/v1/team/swap", "cards_team", "/team/swap", True, False, False, None),
+            ("POST", "/api/v1/team/validate", "cards_team", "/team/validate", True, False, False, None),
+            # Encounters & Duels (7)
+            ("GET", "/api/v1/encounters", "duels", "/encounters", True, False, False, None),
+            ("POST", "/api/v1/duels", "duels", "/duels", True, False, False, None),
+            ("GET", "/api/v1/duels/active", "duels", "/duels/active", True, False, False, None),
+            ("GET", "/api/v1/duels/history", "duels", "/duels/history", True, False, False, None),
+            ("GET", f"/api/v1/duels/history/{duel_id}", "duels", f"/duels/history/{duel_id}", True, False, False, None),
+            ("GET", f"/api/v1/duels/{duel_id}", "duels", f"/duels/{duel_id}", True, False, False, None),
+            ("POST", f"/api/v1/duels/{duel_id}/action", "duels", f"/duels/{duel_id}/action", True, False, False, None),
+        ]
+
+        self.assertEqual(len(expected_routes), 23)
+
+        for (
+            method,
+            path,
+            exp_service,
+            exp_upstream_path,
+            exp_auth,
+            exp_rate_limited,
+            exp_binary,
+            exp_max_body,
+        ) in expected_routes:
+            with self.subTest(method=method, path=path):
+                target = resolve_gateway_route(method, path)
+                self.assertIsInstance(target, UpstreamRouteTarget)
+                self.assertEqual(target.service, exp_service)
+                self.assertNotEqual(target.service, "logger")
+                self.assertEqual(target.upstream_path, exp_upstream_path)
+                self.assertEqual(target.requires_auth, exp_auth)
+                self.assertEqual(target.rate_limited, exp_rate_limited)
+                self.assertEqual(target.is_binary_response, exp_binary)
+                self.assertEqual(target.max_body_bytes, exp_max_body)
+
+    def test_avatar_upload_route_respects_custom_max_avatar_bytes(self) -> None:
+        target = resolve_gateway_route("PUT", "/api/v1/player/avatar", max_avatar_bytes=512_000)
+        self.assertEqual(target.service, "cards_team")
+        self.assertEqual(target.upstream_path, "/player/avatar")
+        self.assertEqual(target.max_body_bytes, 512_000)
+
+    def test_validate_card_id_accepts_catalog_ids_and_rejects_traversal(self) -> None:
+        for valid_id in ("pinochet", "kim_il_sung", "mao_zedong", "gabibbo"):
+            with self.subTest(valid_id=valid_id):
+                self.assertEqual(validate_card_id(valid_id), valid_id)
+
+        for invalid_id in (
+            "../internal/logs",
+            "..%2Finternal%2Flogs",
+            "pinochet/../../logs",
+            "..",
+            "",
+            "pinochet;rm",
+            "bad card",
+        ):
+            with self.subTest(invalid_id=invalid_id):
+                with self.assertRaises(GatewayError) as ctx:
+                    validate_card_id(invalid_id)
+                self.assertIn(ctx.exception.status_code, (400, 422))
+
+    def test_validate_duel_id_accepts_uuid_and_rejects_traversal(self) -> None:
+        self.assertEqual(validate_duel_id(self.SAMPLE_DUEL_ID), self.SAMPLE_DUEL_ID)
+
+        for invalid_id in (
+            "../internal/logs",
+            "..%2Finternal%2Flogs",
+            "active",
+            "history",
+            "not-a-uuid",
+            "",
+        ):
+            with self.subTest(invalid_id=invalid_id):
+                with self.assertRaises(GatewayError) as ctx:
+                    validate_duel_id(invalid_id)
+                self.assertIn(ctx.exception.status_code, (400, 422))
+
+    def test_resolve_gateway_route_blocks_card_id_path_traversal(self) -> None:
+        traversal_paths = (
+            ("GET", "/api/v1/cards/../internal/logs"),
+            ("GET", "/api/v1/cards/..%2Finternal%2Flogs"),
+            ("GET", "/api/v1/cards/../internal/logs/image"),
+            ("GET", "/api/v1/cards/.."),
+            ("GET", "/api/v1/cards/..%2Finternal%2Flogs/image"),
+        )
+        for method, path in traversal_paths:
+            with self.subTest(method=method, path=path):
+                with self.assertRaises(GatewayError) as ctx:
+                    resolve_gateway_route(method, path)
+                self.assertIn(ctx.exception.status_code, (400, 404, 422))
+
+    def test_resolve_gateway_route_blocks_duel_id_path_traversal(self) -> None:
+        traversal_paths = (
+            ("GET", "/api/v1/duels/../internal/logs"),
+            ("GET", "/api/v1/duels/..%2Finternal%2Flogs"),
+            ("GET", "/api/v1/duels/history/../internal/logs"),
+            ("GET", "/api/v1/duels/history/..%2Finternal%2Flogs"),
+            ("POST", "/api/v1/duels/../internal/logs/action"),
+            ("POST", "/api/v1/duels/..%2Finternal%2Flogs/action"),
+            ("GET", "/api/v1/duels/not-a-uuid"),
+        )
+        for method, path in traversal_paths:
+            with self.subTest(method=method, path=path):
+                with self.assertRaises(GatewayError) as ctx:
+                    resolve_gateway_route(method, path)
+                self.assertIn(ctx.exception.status_code, (400, 404, 422))
+
+    def test_resolve_gateway_route_blocks_logger_and_unknown_routes(self) -> None:
+        blocked_routes = (
+            ("GET", "/api/v1/logs"),
+            ("POST", "/api/v1/logs/poll-now"),
+            ("GET", "/logs"),
+            ("GET", "/internal/logs"),
+            ("GET", "/api/v1/unknown"),
+        )
+        for method, path in blocked_routes:
+            with self.subTest(method=method, path=path):
+                with self.assertRaises(GatewayError) as ctx:
+                    resolve_gateway_route(method, path)
+                self.assertEqual(ctx.exception.status_code, 404)
+
+    def test_resolve_gateway_route_rejects_disallowed_method(self) -> None:
+        for method, path in (("DELETE", "/api/v1/cards"), ("PUT", "/api/v1/auth/register")):
+            with self.subTest(method=method, path=path):
+                with self.assertRaises(GatewayError) as ctx:
+                    resolve_gateway_route(method, path)
+                self.assertIn(ctx.exception.status_code, (404, 405))
+
+
+class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
+    """Header stripping, ``X-Request-ID`` hygiene, and uniform error formatting."""
+
+    def test_sanitize_forward_headers_strips_internal_and_preserves_auth(self) -> None:
+        incoming = {
+            "X-Internal-Service-Token": "spoofed-client-token",
+            "x-internal-foo": "spoofed-extra",
+            "X-INTERNAL-DEBUG": "true",
+            "Authorization": "Bearer header.payload.signature",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        forwarded = sanitize_forward_headers(incoming, request_id="req-fixed-123")
+        lowered = {k.lower(): v for k, v in forwarded.items()}
+
+        self.assertNotIn("x-internal-service-token", lowered)
+        self.assertNotIn("x-internal-foo", lowered)
+        self.assertNotIn("x-internal-debug", lowered)
+        self.assertEqual(lowered.get("authorization"), "Bearer header.payload.signature")
+        self.assertEqual(lowered.get("content-type"), "application/json")
+        self.assertEqual(lowered.get("x-request-id"), "req-fixed-123")
+
+    def test_resolve_request_id_preserves_valid_incoming_value(self) -> None:
+        self.assertEqual(resolve_request_id("req-abc123_XYZ-42"), "req-abc123_XYZ-42")
+
+    def test_resolve_request_id_replaces_missing_or_unsafe_values(self) -> None:
+        for bad_value in (None, "", "   ", "req\r\nX-Injected: true", "x" * 300):
+            with self.subTest(bad_value=bad_value):
+                resolved = resolve_request_id(bad_value)
+                self.assertTrue(bool(resolved))
+                self.assertNotIn("\r", resolved)
+                self.assertNotIn("\n", resolved)
+                self.assertLessEqual(len(resolved), 128)
+                if bad_value:
+                    self.assertNotEqual(resolved, bad_value)
+
+    def test_build_error_payload_uniform_structure(self) -> None:
+        with_details = build_error_payload(
+            "ENCOUNTER_LOCKED",
+            "Complete stage_1 first.",
+            request_id="req-99",
+            details={"requested_stage": 2},
+        )
+        self.assertEqual(
+            with_details,
+            {
+                "error": {
+                    "code": "ENCOUNTER_LOCKED",
+                    "message": "Complete stage_1 first.",
+                    "details": {"requested_stage": 2},
+                    "request_id": "req-99",
+                }
+            },
+        )
+
+        without_details = build_error_payload("UNAUTHORIZED", "Missing token.", request_id="req-100")
+        self.assertEqual(without_details["error"]["code"], "UNAUTHORIZED")
+        self.assertEqual(without_details["error"]["message"], "Missing token.")
+        self.assertEqual(without_details["error"]["request_id"], "req-100")
+        self.assertIn("details", without_details["error"])
+        self.assertIn(without_details["error"]["details"], (None, {}))
+
+    def test_normalize_upstream_error_preserves_uniform_error_format(self) -> None:
+        upstream_payload = {
+            "error": {
+                "code": "ENCOUNTER_LOCKED",
+                "message": "Complete stage_2 before challenging stage_3.",
+                "details": {"requested_stage": 3, "highest_unlocked_stage": 2},
+            }
+        }
+        normalized = normalize_upstream_error(403, upstream_payload, request_id="req-77")
+        self.assertEqual(normalized["error"]["code"], "ENCOUNTER_LOCKED")
+        self.assertEqual(
+            normalized["error"]["message"],
+            "Complete stage_2 before challenging stage_3.",
+        )
+        self.assertEqual(
+            normalized["error"]["details"],
+            {"requested_stage": 3, "highest_unlocked_stage": 2},
+        )
+        self.assertEqual(normalized["error"]["request_id"], "req-77")
+
+    def test_normalize_upstream_error_maps_fastapi_detail_payloads(self) -> None:
+        normalized_str = normalize_upstream_error(
+            404,
+            {"detail": "Card not found"},
+            request_id="req-404",
+        )
+        self.assertIn("error", normalized_str)
+        self.assertTrue(bool(normalized_str["error"]["code"]))
+        self.assertIn("Card not found", str(normalized_str["error"]["message"]))
+        self.assertEqual(normalized_str["error"]["request_id"], "req-404")
+
+        validation_detail = [{"loc": ["body", "username"], "msg": "Field required", "type": "missing"}]
+        normalized_list = normalize_upstream_error(
+            422,
+            {"detail": validation_detail},
+            request_id="req-422",
+        )
+        self.assertIn("error", normalized_list)
+        self.assertTrue(bool(normalized_list["error"]["code"]))
+        self.assertEqual(normalized_list["error"]["request_id"], "req-422")
+        self.assertTrue(bool(normalized_list["error"].get("details")))
+
+    def test_normalize_upstream_error_handles_plain_string_and_non_json(self) -> None:
+        for raw_body in ("<html>502 Bad Gateway</html>", "", None, 500):
+            with self.subTest(raw_body=raw_body):
+                normalized = normalize_upstream_error(502, raw_body, request_id="req-502")
+                self.assertIn("error", normalized)
+                self.assertTrue(bool(normalized["error"]["code"]))
+                self.assertTrue(bool(normalized["error"]["message"]))
+                self.assertEqual(normalized["error"]["request_id"], "req-502")
+
+
+if __name__ == "__main__":
+    unittest.main()
