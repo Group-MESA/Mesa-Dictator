@@ -8,9 +8,9 @@
 ---
 
 ## 1. Setup Infrastruttura & Dipendenze
-- [ ] Creare `requirements.txt` con le versioni bloccate di [requirements-common.txt](../../../requirements-common.txt) (`fastapi==0.165.1`, `uvicorn[standard]==0.55.0`, `pydantic==2.14.4`, `email-validator==2.4.0`, `argon2-cffi==25.1.0`, `cryptography==51.0.0`, `aiosqlite==0.22.1`, `redis==8.2.0`).
-- [ ] Scrivere `Dockerfile` (`python:3.12.8-slim`, utente non-root `appuser` UID `10001`) con avvio Uvicorn TLS sulla porta `8001`.
-- [ ] Creare `app/config.py`: caricare `SQLITE_PATH`, `REDIS_URL`, `PASSWORD_PEPPER`, `INTERNAL_SERVICE_TOKEN`, `TLS_CERT_PATH`, `TLS_KEY_PATH`.
+- [x] Creare `requirements.txt` con le versioni bloccate di [requirements-common.txt](../../../requirements-common.txt) (`fastapi==0.165.1`, `uvicorn[standard]==0.55.0`, `pydantic==2.14.4`, `email-validator==2.4.0`, `argon2-cffi==25.1.0`, `cryptography==51.0.0`, `aiosqlite==0.22.1`, `redis==8.2.0`).
+- [x] Scrivere `Dockerfile` (`python:3.12.8-slim`, utente non-root `appuser` UID `10001`) con avvio Uvicorn TLS sulla porta `8001`.
+- [x] Creare `app/config.py`: caricare `SQLITE_PATH`, `REDIS_URL`, `PASSWORD_PEPPER`, `INTERNAL_SERVICE_TOKEN`, `TLS_CERT_PATH`, `TLS_KEY_PATH`.
 
 ## 2. Sicurezza, Hashing & Envelope Encryption per Utente (`app/security.py`)
 - [ ] **Hashing Password (`Argon2id + Pepper`)**: combinare `password + PEPPER` (o HMAC pre-hash) e generare hash con `argon2.PasswordHasher`.
