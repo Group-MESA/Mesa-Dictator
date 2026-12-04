@@ -12,6 +12,7 @@ build/
 .output/
 
 # -- Env Files --
+*.env
 .env
 .env.*
 !.env.example
