@@ -154,7 +154,10 @@ def unwrap_user_dek(
     """Unwrap a per-user DEK, raising InvalidTag if KEK or AAD does not match."""
     if len(dek_nonce) != AES_GCM_NONCE_BYTES or len(kek) != DEK_BYTES:
         raise ValueError("Invalid dek_nonce or kek length.")
-    return AESGCM(kek).decrypt(dek_nonce, wrapped_dek, _dek_aad(user_id))
+    dek = AESGCM(kek).decrypt(dek_nonce, wrapped_dek, _dek_aad(user_id))
+    if len(dek) != DEK_BYTES:
+        raise ValueError("Unwrapped user_dek must be 32 bytes.")
+    return dek
 
 
 def encrypt_email(
@@ -197,6 +200,11 @@ def _get_dummy_crypto() -> tuple[str, bytes]:
     """Lazily generate a dummy Argon2id hash and salt for constant-work rejection."""
     dummy_secret = os.urandom(32).hex()
     return _PASSWORD_HASHER.hash(dummy_secret), os.urandom(KDF_SALT_BYTES)
+
+
+def warmup_dummy_crypto() -> None:
+    """Precompute dummy Argon2id hash and salt at startup."""
+    _get_dummy_crypto()
 
 
 def prepare_registration_crypto_sync(

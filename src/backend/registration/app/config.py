@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 import os
 from pathlib import Path
@@ -25,8 +25,8 @@ class Settings:
     service_name: str
     sqlite_path: Path
     redis_url: str
-    password_pepper: str
-    internal_service_token: str
+    password_pepper: str = field(repr=False)
+    internal_service_token: str = field(repr=False)
     tls_cert_path: Path
     tls_key_path: Path
     bf_bit_size: int
@@ -53,7 +53,12 @@ def _resolve_required_secret(env: Mapping[str, str], key: str, file_key: str) ->
             secret_path = Path(path_str)
             if not secret_path.is_file():
                 raise RuntimeError(f"Secret file for {key} does not exist: {secret_path}")
-            secret = secret_path.read_text(encoding="utf-8").strip()
+            try:
+                secret = secret_path.read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeDecodeError) as exc:
+                raise RuntimeError(
+                    f"Unable to read file for {key} ({secret_path}): {exc}"
+                ) from exc
         case _:
             raise RuntimeError(f"Unable to resolve secret {key}.")
 
@@ -81,7 +86,12 @@ def _resolve_optional_text(
             file_path = Path(path_str)
             if not file_path.is_file():
                 raise RuntimeError(f"Configuration file for {key} not found: {file_path}")
-            resolved = file_path.read_text(encoding="utf-8").strip()
+            try:
+                resolved = file_path.read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeDecodeError) as exc:
+                raise RuntimeError(
+                    f"Unable to read file for {key} ({file_path}): {exc}"
+                ) from exc
         case ("", ""):
             resolved = default
         case _:
@@ -130,6 +140,17 @@ def _validate_redis_url(redis_url: str) -> str:
             )
 
 
+def _resolve_file_path(env: Mapping[str, str], key: str, default: str) -> Path:
+    """Resolve a non-empty file path configuration and reject directory paths."""
+    raw = env.get(key, default).strip()
+    if not raw:
+        raise RuntimeError(f"{key} cannot be empty.")
+    path = Path(raw)
+    if path.exists() and path.is_dir():
+        raise RuntimeError(f"{key} must point to a file, not a directory: {path}")
+    return path
+
+
 def load_settings(
     env: Mapping[str, str] | None = None,
     *,
@@ -138,9 +159,7 @@ def load_settings(
     """Load and validate Registration settings fail-fast."""
     source = os.environ if env is None else env
 
-    sqlite_path = Path(source.get("SQLITE_PATH", "/app/db/registration.db").strip())
-    if not str(sqlite_path):
-        raise RuntimeError("SQLITE_PATH cannot be empty.")
+    sqlite_path = _resolve_file_path(source, "SQLITE_PATH", "/app/db/registration.db")
 
     redis_url = _validate_redis_url(
         source.get("REDIS_URL", "redis://registration-redis:6379/0")
@@ -152,11 +171,11 @@ def load_settings(
         source, "INTERNAL_SERVICE_TOKEN", "INTERNAL_SERVICE_TOKEN_FILE"
     )
 
-    tls_cert_path = Path(
-        source.get("TLS_CERT_PATH", "/app/secrets/registration.crt").strip()
+    tls_cert_path = _resolve_file_path(
+        source, "TLS_CERT_PATH", "/app/secrets/registration.crt"
     )
-    tls_key_path = Path(
-        source.get("TLS_KEY_PATH", "/app/secrets/registration.key").strip()
+    tls_key_path = _resolve_file_path(
+        source, "TLS_KEY_PATH", "/app/secrets/registration.key"
     )
 
     must_check_tls = (
