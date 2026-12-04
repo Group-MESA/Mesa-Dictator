@@ -21,6 +21,7 @@ Prima di progettare, modificare o generare codice in questo repository, **leggi 
 ### Architettura & Confini
 - **1 Gateway + 5 Microservizi Interni + 1 Frontend Standalone**:
   - `gateway` (Antonio, `:8443`), `registration` (Simone, `:8001`), `login` (Simone, `:8002`), `cards_team` (Enrico, `:8003`), `duels` (Enrico, `:8004`), `logger` (Mario, `:8005`), `frontend` (SvelteKit container separato fuori dalla rete Compose backend).
+- **Infrastruttura, Segreti & Docker Compose**: **Mario** (`scripts/generate_secrets.*`, `secrets/`, `compose.yaml`).
 - **NO Shared Database**: nessun servizio accede al DB SQLite, Redis o MongoDB di un altro servizio.
 - **DAG Aciclico**: `gateway -> {registration, login, cards_team, duels}`, `login -> registration` (Bloom Filter + verifica credenziali), `duels -> cards_team`, `logger -> {gateway, registration, login, cards_team, duels}` (**pull periodico** su `GET /internal/logs`, mai push verso `logger` e mai `gateway -> logger`).
 

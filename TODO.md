@@ -5,7 +5,7 @@
 
 ---
 
-## 1. Infrastruttura, Segreti & Docker Compose (Priorità Immediata)
+## 1. Infrastruttura, Segreti & Docker Compose — Owner: **Mario** (Priorità Immediata)
 - [ ] Creare script `scripts/generate_secrets.sh` (o `uv run python scripts/generate_secrets.py`) per generare in `./secrets/` (gitignored):
   - CA self-signed (`ca.crt`, `ca.key`) + certificati TLS firmati dalla CA per `gateway`, `registration`, `login`, `cards_team`, `duels`, `logger`.
   - Coppia chiavi JWT `RS256` (`jwt_private.pem`, `jwt_public.pem`).

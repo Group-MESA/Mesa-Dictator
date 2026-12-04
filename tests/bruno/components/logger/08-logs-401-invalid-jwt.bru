@@ -1,0 +1,29 @@
+meta {
+  name: 08-logs-401-invalid-jwt
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{base_url}}/logs
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer invalid.jwt.token
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("error payload reports UNAUTHORIZED", function () {
+    const body = res.getBody();
+    expect(body).to.be.an("object");
+    expect(body.error).to.be.an("object");
+    expect(body.error.code).to.equal("UNAUTHORIZED");
+    expect(body.error.message).to.be.a("string").and.not.be.empty;
+  });
+}

@@ -53,6 +53,7 @@ Documento di specifica tecnica condivisa del **Gruppo MESA** (Mario Stabile, Enr
   - `duels -> cards_team`
   - `logger -> {gateway, registration, login, cards_team, duels}` (solo **pull** periodico `GET /internal/logs`).
 - **Endpoint-based Interaction**: unico smell tollerato dai requisiti ufficiali.
+- **Infrastruttura condivisa, Segreti & Docker Compose**: **Mario Stabile** (`scripts/generate_secrets.*`, `secrets/`, `compose.yaml`).
 
 ---
 

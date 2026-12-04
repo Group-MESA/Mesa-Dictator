@@ -16,8 +16,8 @@ Progetto universitario di **Advanced Software Engineering (2026/2027)** realizza
 | :--------------------- | :----------------------- | :---------------------------------------------------------- |
 | **Enrico Fiasco**      | Game Logic & Frontend    | `cards_team`, `duels`, `frontend` (coordinamento & docs)    |
 | **Simone Infantino**   | Identity & Auth          | `registration`, `login` (Bloom Filter, Argon2id, JWT RS256) |
-| **Antonio Tamborrino** | Edge & Integration       | `gateway` (HTTPS, JWT/Revocation, Rate Limit), Locust & E2E |
-| **Mario Stabile**      | Observability & Security | `logger` (Pull Scheduler + MongoDB), Security Analysis & CI |
+| **Antonio Tamborrino** | Edge & Integration              | `gateway` (HTTPS, JWT/Revocation, Rate Limit), Locust & E2E                                    |
+| **Mario Stabile**      | Infra, Observability & Security | `logger` (Pull Scheduler + MongoDB), Infrastruttura, Segreti (`secrets/`), `compose.yaml`, Security Analysis & CI |
 
 ---
 
