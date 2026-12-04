@@ -13,14 +13,14 @@
 - [x] Creare `app/config.py`: caricare `SQLITE_PATH`, `REDIS_URL`, `PASSWORD_PEPPER`, `INTERNAL_SERVICE_TOKEN`, `TLS_CERT_PATH`, `TLS_KEY_PATH`.
 
 ## 2. Sicurezza, Hashing & Envelope Encryption per Utente (`app/security.py`)
-- [ ] **Hashing Password (`Argon2id + Pepper`)**: combinare `password + PEPPER` (o HMAC pre-hash) e generare hash con `argon2.PasswordHasher`.
-- [ ] **Cifratura Database legata alla password utente (Envelope Encryption)**:
+- [x] **Hashing Password (`Argon2id + Pepper`)**: combinare `password + PEPPER` (o HMAC pre-hash) e generare hash con `argon2.PasswordHasher`.
+- [x] **Cifratura Database legata alla password utente (Envelope Encryption)**:
   - Alla registrazione generare un `kdf_salt` (16 byte random) e una `user_dek` (32 byte AES-256 random).
   - Derivare la **KEK** dalla password utente tramite `PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=kdf_salt, iterations=600_000)`.
   - Cifrare (*wrap*) `user_dek` con `AESGCM(kek)` e salvare `(wrapped_dek, dek_nonce, kdf_salt)` nella tabella `users`.
   - Usare `AESGCM(user_dek)` per cifrare i dati sensibili dell'utente (`email_ct`, `email_nonce`, eventuali metadati PII) prima della scrittura su `registration.db`.
   - In fase di verifica login (`verify-credentials`), verificare Argon2id e testare il unwrap della `user_dek` con la password fornita.
-- [ ] Verificare `X-Internal-Service-Token` con `hmac.compare_digest` su tutti gli endpoint `/internal/*`.
+- [x] Verificare `X-Internal-Service-Token` con `hmac.compare_digest` su tutti gli endpoint `/internal/*`.
 
 ## 3. Bloom Filter & Repository (`app/bloom.py`, `app/repository.py`)
 - [ ] Implementare un Bloom Filter deterministico (es. `bit_size=8192`, `hash_count=5`, `hashlib.sha256` con salt) serializzabile in `bitset_b64` + `version` incrementale.
