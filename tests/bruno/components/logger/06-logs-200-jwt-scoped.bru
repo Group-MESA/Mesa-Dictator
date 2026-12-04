@@ -1,0 +1,40 @@
+meta {
+  name: 06-logs-200-jwt-scoped
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/logs
+  body: none
+  auth: none
+}
+
+params:query {
+  service: gateway
+  limit: 10
+}
+
+headers {
+  Authorization: Bearer {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns only gateway logs belonging to jwt_sub", function () {
+    const body = res.getBody();
+    const expectedSub = bru.getEnvVar("jwt_sub");
+    expect(expectedSub).to.be.a("string").and.not.be.empty;
+    expect(body).to.be.an("object");
+    expect(body.count).to.be.a("number").and.at.least(1);
+    expect(body.logs).to.be.an("array").with.lengthOf(body.count);
+
+    for (const item of body.logs) {
+      expect(item.user_id).to.equal(expectedSub);
+      expect(item.service).to.equal("gateway");
+    }
+  });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 04-poll-now-200
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/logs/poll-now
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("poll-now payload reports polled_services and ingested counts", function () {
+    const body = res.getBody();
+    expect(body).to.be.an("object");
+    expect(body.polled_services).to.be.a("number").and.at.least(1);
+    expect(body.ingested).to.be.a("number").and.at.least(0);
+  });
+}

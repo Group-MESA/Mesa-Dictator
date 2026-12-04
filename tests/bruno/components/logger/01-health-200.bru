@@ -1,0 +1,28 @@
+meta {
+  name: 01-health-200
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("health payload confirms logger and mongodb connection", function () {
+    const body = res.getBody();
+    expect(body).to.be.an("object");
+    expect(body.status).to.equal("ok");
+    expect(body.service).to.equal("logger");
+    expect(body.mongodb_connected).to.equal(true);
+    expect(body.poll_interval_seconds).to.be.a("number");
+    expect(typeof body.services).to.equal("object");
+    expect(body.services).to.not.equal(null);
+  });
+}

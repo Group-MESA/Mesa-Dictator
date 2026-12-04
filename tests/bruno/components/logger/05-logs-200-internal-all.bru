@@ -1,0 +1,72 @@
+meta {
+  name: 05-logs-200-internal-all
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/logs
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns ingested logs with count", function () {
+    const body = res.getBody();
+    expect(body).to.be.an("object");
+    expect(body.count).to.be.a("number").and.at.least(1);
+    expect(body.logs).to.be.an("array").with.lengthOf(body.count);
+  });
+
+  test("sensitive metadata fields are masked to ***", function () {
+    const body = res.getBody();
+    const sensitiveKeys = ["password", "access_token", "wrapped_dek", "authorization"];
+    const seen = {
+      password: 0,
+      access_token: 0,
+      wrapped_dek: 0,
+      authorization: 0,
+    };
+
+    function inspectMetadata(node) {
+      if (Array.isArray(node)) {
+        for (const item of node) {
+          inspectMetadata(item);
+        }
+        return;
+      }
+      if (node && typeof node === "object") {
+        for (const [key, value] of Object.entries(node)) {
+          if (sensitiveKeys.includes(key)) {
+            seen[key] += 1;
+            expect(value).to.equal("***");
+          } else {
+            inspectMetadata(value);
+          }
+        }
+      }
+    }
+
+    for (const log of body.logs) {
+      expect(log).to.be.an("object");
+      expect(log.metadata).to.be.an("object");
+      inspectMetadata(log.metadata);
+    }
+
+    for (const key of sensitiveKeys) {
+      expect(seen[key]).to.be.at.least(1);
+    }
+  });
+}
