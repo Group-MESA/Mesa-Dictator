@@ -23,9 +23,9 @@
 - [x] Verificare `X-Internal-Service-Token` con `hmac.compare_digest` su tutti gli endpoint `/internal/*`.
 
 ## 3. Bloom Filter & Repository (`app/bloom.py`, `app/repository.py`)
-- [ ] Implementare un Bloom Filter deterministico (es. `bit_size=8192`, `hash_count=5`, `hashlib.sha256` con salt) serializzabile in `bitset_b64` + `version` incrementale.
-- [ ] All'avvio (`lifespan`), inizializzare la tabella `users` in `registration.db` (query **solo parametrizzate** `?`) e ricostruire il Bloom Filter in `registration-redis` caricando tutti gli `username` esistenti.
-- [ ] Ad ogni nuova registrazione andata a buon fine, aggiungere `username` al Bloom Filter e incrementare `bf_version` atomicamente.
+- [x] Implementare un Bloom Filter deterministico (es. `bit_size=8192`, `hash_count=5`, `hashlib.sha256` con salt) serializzabile in `bitset_b64` + `version` incrementale.
+- [x] All'avvio (`lifespan`), inizializzare la tabella `users` in `registration.db` (query **solo parametrizzate** `?`) e ricostruire il Bloom Filter in `registration-redis` caricando tutti gli `username` esistenti.
+- [x] Ad ogni nuova registrazione andata a buon fine, aggiungere `username` al Bloom Filter e incrementare `bf_version` atomicamente.
 
 ## 4. Log Buffer per Pull di `logger` (`app/log_buffer.py`)
 - [ ] Implementare ring-buffer locale di eventi (`USER_REGISTERED`, `REGISTER_CONFLICT`, `VERIFY_SUCCESS`, `VERIFY_FAILED`, `BF_SNAPSHOT_SERVED`) senza mai includere password, `email`, `user_dek` o `PEPPER`.
