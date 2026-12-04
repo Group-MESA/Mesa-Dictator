@@ -6,16 +6,16 @@
 ---
 
 ## 1. Infrastruttura, Segreti & Docker Compose — Owner: **Mario** (Priorità Immediata)
-- [ ] Creare script `scripts/generate_secrets.sh` (o `uv run python scripts/generate_secrets.py`) per generare in `./secrets/` (gitignored):
+- [x] Creare script `scripts/generate_secrets.sh` (o `uv run python scripts/generate_secrets.py`) per generare in `./secrets/` (gitignored):
   - CA self-signed (`ca.crt`, `ca.key`) + certificati TLS firmati dalla CA per `gateway`, `registration`, `login`, `cards_team`, `duels`, `logger`.
   - Coppia chiavi JWT `RS256` (`jwt_private.pem`, `jwt_public.pem`).
   - `INTERNAL_SERVICE_TOKEN`, `PASSWORD_PEPPER`, `DB_MASTER_KEY`, credenziali non-root per `logger-mongo`.
-- [ ] Creare `compose.yaml` alla root con:
+- [x] Creare `compose.yaml` alla root con:
   - I 6 servizi backend (`gateway:8443`, `registration:8001`, `login:8002`, `cards_team:8003`, `duels:8004`, `logger:8005`).
   - Datastore dedicati: `registration-redis`, `login-redis`, `duels-redis` (con `--appendonly yes --appendfsync always`), `logger-mongo` (`mongo:8.0.4`).
   - Volumi persistenti separati per ogni servizio (`registration/db`, `cards_team/db`, `duels/db`, `duels-redis`, `logger-mongo`).
   - Rete Docker interna dedicata e `healthcheck` su `/health`.
-- [ ] Creare `Dockerfile` standalone per [src/frontend](./src/frontend) (eseguibile separatamente con `docker build` + `docker run`, **fuori** da `compose.yaml`, chiamando solo `https://localhost:8443`).
+- [x] Creare `Dockerfile` standalone per [src/frontend](./src/frontend) (eseguibile separatamente con `docker build` + `docker run`, **fuori** da `compose.yaml`, chiamando solo `https://localhost:8443`).
 
 ## 2. Implementazione Servizi (vedi `TODO.md` dedicati)
 - [ ] **Gateway (Antonio)**: [src/backend/gateway/TODO.md](./src/backend/gateway/TODO.md)
