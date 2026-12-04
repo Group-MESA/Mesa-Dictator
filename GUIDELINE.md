@@ -16,6 +16,8 @@ Linee guida operative e tecniche ufficiali per il team (**Enrico, Simone, Mario,
 | **Logger** | `src/backend/logger` | `8005` (interna) | `MongoDB` (`logger-mongo`) | **Mario** | Polling periodico (**pull**) ogni `5s` su `GET /internal/logs` dei servizi (`gateway`, `registration`, `login`, `cards_team`, `duels`), sanitizzazione e salvataggio su MongoDB, query audit `GET /logs`. |
 | **Frontend** | `src/frontend` | `4173` (standalone) | Nessuno | **Enrico** (+ supporto team) | SvelteKit 5 + TypeScript. Container Docker **fuori** dalla rete Compose backend; chiama **solo** `https://localhost:8443` (Gateway). |
 
+- **Infrastruttura condivisa, Segreti & Docker Compose (`scripts/generate_secrets.*`, `secrets/`, `compose.yaml`)**: **Mario**.
+
 ### Regole Architetturali Anti-Smells (Vincolanti)
 1. **NO Shared Database**: ogni servizio accede solo al proprio SQLite / Redis / MongoDB.
 2. **NO Dipendenze Cicliche (DAG Aciclico)**:

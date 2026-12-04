@@ -18,12 +18,86 @@ components:
       type: apiKey
       in: header
       name: X-Internal-Service-Token
+  schemas:
+    ErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object, nullable: true }
+        request_id: { type: string, nullable: true }
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+    ServicePollStatus:
+      type: object
+      properties:
+        last_cursor: { type: integer, default: 0 }
+        last_success_at: { type: string, format: date-time, nullable: true }
+        last_attempt_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+    HealthResponse:
+      type: object
+      required: [status, service, mongodb_connected, poll_interval_seconds, services]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string, example: logger }
+        mongodb_connected: { type: boolean }
+        poll_interval_seconds: { type: number }
+        services:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ServicePollStatus'
+    LogEvent:
+      type: object
+      required: [service, event_id, timestamp, event_type, level, metadata, ingested_at]
+      properties:
+        service: { type: string, enum: [gateway, registration, login, cards_team, duels] }
+        event_id: { type: integer, minimum: 0 }
+        timestamp: { type: string, format: date-time }
+        event_type: { type: string }
+        level: { type: string }
+        user_id: { type: string, nullable: true }
+        request_id: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+        metadata: { type: object }
+        ingested_at: { type: string, format: date-time }
+    LogsResponse:
+      type: object
+      required: [count, logs]
+      properties:
+        count: { type: integer, minimum: 0 }
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEvent'
+    PollNowResponse:
+      type: object
+      required: [polled_services, ingested]
+      properties:
+        polled_services: { type: integer, minimum: 0 }
+        ingested: { type: integer, minimum: 0 }
 paths:
   /health:
     get:
       summary: Healthcheck including last pull timestamps
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service unavailable / MongoDB disconnected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /logs:
     get:
       summary: Query pulled audit logs (filtered by JWT sub unless called with internal token)
@@ -41,14 +115,39 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
       responses:
-        '200': { description: Matching logs }
-        '401': { description: Unauthorized }
-        '422': { description: Invalid query parameters }
+        '200':
+          description: Matching logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogsResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /logs/poll-now:
     post:
       summary: Trigger an immediate pull cycle from configured services (useful for Bruno tests)
       security:
         - InternalToken: []
       responses:
-        '200': { description: Pull cycle completed }
-        '403': { description: Invalid internal token }
+        '200':
+          description: Pull cycle completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PollNowResponse'
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
