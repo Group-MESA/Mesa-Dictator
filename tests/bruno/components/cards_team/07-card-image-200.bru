@@ -1,0 +1,21 @@
+meta {
+  name: 07-card-image-200
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/cards/pinochet/image
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("content-type is image/jpeg", function () {
+    expect(res.getHeader("content-type")).to.include("image/jpeg");
+  });
+}

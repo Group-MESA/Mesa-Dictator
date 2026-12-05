@@ -1,0 +1,29 @@
+meta {
+  name: 29-internal-battle-context-200
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{base_url}}/internal/players/{{user_id}}/battle-context
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns faction and 5-card battle team", function () {
+    const body = res.getBody();
+    expect(body.user_id).to.equal(bru.getEnvVar("user_id"));
+    expect(body.faction).to.equal("DX");
+    expect(body.team_valid).to.equal(true);
+    expect(body.team).to.be.an("array").with.lengthOf(5);
+  });
+}

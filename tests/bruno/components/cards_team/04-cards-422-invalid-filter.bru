@@ -1,0 +1,21 @@
+meta {
+  name: 04-cards-422-invalid-filter
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/cards?level=9
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error code is VALIDATION_ERROR", function () {
+    expect(res.getBody().error.code).to.equal("VALIDATION_ERROR");
+  });
+}

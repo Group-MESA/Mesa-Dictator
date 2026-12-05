@@ -1,0 +1,31 @@
+meta {
+  name: 13-initialize-409-duplicate
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{base_url}}/player/initialize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "faction": "SX"
+  }
+}
+
+tests {
+  test("status is 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+
+  test("error code is ALREADY_INITIALIZED", function () {
+    expect(res.getBody().error.code).to.equal("ALREADY_INITIALIZED");
+  });
+}

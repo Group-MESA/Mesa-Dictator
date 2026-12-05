@@ -1,0 +1,26 @@
+meta {
+  name: 01-health-200
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("health confirms cards_team catalog and SQLite", function () {
+    const body = res.getBody();
+    expect(body.status).to.equal("ok");
+    expect(body.service).to.equal("cards_team");
+    expect(body.catalog_cards_count).to.equal(21);
+    expect(body.collectible_cards_count).to.equal(20);
+    expect(body.db_connected).to.equal(true);
+  });
+}
