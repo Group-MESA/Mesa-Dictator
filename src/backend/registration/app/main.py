@@ -145,6 +145,20 @@ def create_app(
     fastapi_app = FastAPI(
         title="Monster Tamers - Registration Service",
         version="1.0.0",
+        description=(
+            "Gestione registrazione utenti, Argon2id+pepper, "
+            "cifratura email a riposo e Bloom Filter username."
+        ),
+        servers=[
+            {
+                "url": "https://registration:8001",
+                "description": "Internal Docker Compose HTTPS",
+            },
+            {
+                "url": "https://localhost:8001",
+                "description": "Local isolated Bruno testing",
+            },
+        ],
         lifespan=lifespan,
         # Mandatory per WARNING.md: disables FastAPI 0.165 native OpenTelemetry middleware
         # which clashes with opentelemetry-api 1.46.0; MESA uses pull-based logger instead.

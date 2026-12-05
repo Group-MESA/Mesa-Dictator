@@ -15,18 +15,28 @@ components:
       in: header
       name: X-Internal-Service-Token
   schemas:
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object, nullable: true }
+        request_id: { type: string, nullable: true }
     ErrorResponse:
       type: object
+      additionalProperties: false
       required: [error]
       properties:
         error:
-          type: object
-          required: [code, message]
-          properties:
-            code: { type: string }
-            message: { type: string }
-            details: { type: object, nullable: true }
-            request_id: { type: string, nullable: true }
+          $ref: '#/components/schemas/ErrorDetail'
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [ok], default: ok }
+        service: { type: string, enum: [registration], default: registration }
     RegisterRequest:
       type: object
       additionalProperties: false
@@ -54,13 +64,14 @@ components:
         created_at: { type: string, format: date-time }
     BloomFilterResponse:
       type: object
+      additionalProperties: false
       required: [version, bit_size, hash_count, salt, bitset_b64]
       properties:
-        version: { type: integer }
-        bit_size: { type: integer }
-        hash_count: { type: integer }
-        salt: { type: string }
-        bitset_b64: { type: string }
+        version: { type: integer, minimum: 0 }
+        bit_size: { type: integer, minimum: 1 }
+        hash_count: { type: integer, minimum: 1 }
+        salt: { type: string, minLength: 1 }
+        bitset_b64: { type: string, minLength: 1 }
     VerifyCredentialsRequest:
       type: object
       additionalProperties: false
@@ -70,11 +81,36 @@ components:
         password: { type: string, minLength: 8, maxLength: 128 }
     VerifyCredentialsResponse:
       type: object
-      required: [valid, user_id, username]
+      additionalProperties: false
+      required: [user_id, username]
       properties:
-        valid: { type: boolean }
+        valid: { type: boolean, enum: [true], default: true }
         user_id: { type: string, format: uuid }
         username: { type: string }
+    AuditLogEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, service, event_type, timestamp, level]
+      properties:
+        event_id: { type: integer, minimum: 1 }
+        service: { type: string }
+        event_type: { type: string }
+        timestamp: { type: string, format: date-time }
+        level: { type: string }
+        user_id: { type: string, nullable: true }
+        request_id: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+        metadata: { type: object, additionalProperties: true }
+    InternalLogsResponse:
+      type: object
+      additionalProperties: false
+      required: [next_cursor, events]
+      properties:
+        next_cursor: { type: integer, minimum: 0 }
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEvent'
 paths:
   /health:
     get:
@@ -82,6 +118,10 @@ paths:
       responses:
         '200':
           description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /register:
     post:
       summary: Register a new player account (US-01)
@@ -158,6 +198,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /internal/logs:
     get:
       summary: Internal endpoint polled periodically by logger
@@ -171,5 +217,21 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
       responses:
-        '200': { description: Buffered audit events }
-        '403': { description: Invalid internal token }
+        '200':
+          description: Buffered audit events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalLogsResponse'
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

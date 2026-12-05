@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Security, status
+from fastapi.security import APIKeyHeader
 
 from .log_buffer import (
     DEFAULT_LOG_LIMIT,
@@ -26,6 +27,12 @@ from .service import RegistrationService
 
 router = APIRouter()
 
+_INTERNAL_TOKEN_HEADER = APIKeyHeader(
+    name="X-Internal-Service-Token",
+    auto_error=False,
+    scheme_name="InternalToken",
+)
+
 
 def _get_service(request: Request) -> RegistrationService:
     """Resolve the active RegistrationService from FastAPI app state."""
@@ -41,7 +48,7 @@ def _get_request_id(request: Request) -> str | None:
 async def _require_internal_service_token(
     request: Request,
     x_internal_service_token: Annotated[
-        str | None, Header(alias="X-Internal-Service-Token")
+        str | None, Security(_INTERNAL_TOKEN_HEADER)
     ] = None,
 ) -> None:
     """Protect /internal/* endpoints and audit rejected access attempts."""

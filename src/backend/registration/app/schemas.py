@@ -86,10 +86,26 @@ class VerifyCredentialsResponse(BaseModel):
     username: str
 
 
+class AuditLogEvent(BaseModel):
+    """Single sanitized audit event exposed by GET /internal/logs."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    event_id: int = Field(ge=1)
+    service: str
+    event_type: str
+    timestamp: str
+    level: str
+    user_id: str | None = None
+    request_id: str | None = None
+    message: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 class InternalLogsResponse(BaseModel):
     """Response body for GET /internal/logs polled by logger."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     next_cursor: int = Field(ge=0)
-    events: list[dict[str, Any]]
+    events: list[AuditLogEvent]
