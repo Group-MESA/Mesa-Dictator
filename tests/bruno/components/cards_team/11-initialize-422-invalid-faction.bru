@@ -1,0 +1,31 @@
+meta {
+  name: 11-initialize-422-invalid-faction
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/player/initialize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "faction": "INVALID"
+  }
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error code is VALIDATION_ERROR", function () {
+    expect(res.getBody().error.code).to.equal("VALIDATION_ERROR");
+  });
+}

@@ -1,0 +1,35 @@
+meta {
+  name: 34-team-swap-200
+  type: http
+  seq: 34
+}
+
+patch {
+  url: {{base_url}}/team/swap
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "remove_instance_id": "{{starter_1}}",
+    "add_instance_id": "{{reward_instance_id}}"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("swaps starter card with newly rewarded card", function () {
+    const body = res.getBody();
+    expect(body.valid).to.equal(true);
+    expect(body.size).to.equal(5);
+    expect(body.card_instance_ids[0]).to.equal(bru.getVar("reward_instance_id"));
+  });
+}

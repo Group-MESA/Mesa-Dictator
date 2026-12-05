@@ -139,6 +139,10 @@ def create_app(
         title="Monster Tamers - Logger Service",
         version="1.0.0",
         lifespan=lifespan,
+        # Disable FastAPI native OpenTelemetry middleware:
+        # 1) MESA uses its own pull-based logger service (GET /internal/logs);
+        # 2) Prevents TypeError in fastapi==0.165.1 with opentelemetry-api==1.46.0.
+        telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
     # Pre-populate app.state when callers (such as unit tests) inject dependencies directly.

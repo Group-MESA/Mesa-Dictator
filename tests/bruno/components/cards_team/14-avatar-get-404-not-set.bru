@@ -1,0 +1,25 @@
+meta {
+  name: 14-avatar-get-404-not-set
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{base_url}}/player/avatar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("error code is AVATAR_NOT_FOUND", function () {
+    expect(res.getBody().error.code).to.equal("AVATAR_NOT_FOUND");
+  });
+}

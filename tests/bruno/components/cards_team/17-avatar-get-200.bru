@@ -1,0 +1,25 @@
+meta {
+  name: 17-avatar-get-200
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{base_url}}/player/avatar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("content-type is image/png", function () {
+    expect(res.getHeader("content-type")).to.include("image/png");
+  });
+}

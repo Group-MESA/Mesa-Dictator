@@ -1,0 +1,33 @@
+meta {
+  name: 31-internal-rewards-422-boss-card
+  type: http
+  seq: 31
+}
+
+post {
+  url: {{base_url}}/internal/players/{{user_id}}/rewards
+  body: json
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+body:json {
+  {
+    "duel_id": "22222222-2222-4222-8222-222222222222",
+    "outcome": "win",
+    "reward_card_id": "gabibbo"
+  }
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("rejects unobtainable boss card as reward", function () {
+    expect(res.getBody().error.code).to.equal("INVALID_REWARD_CARD");
+  });
+}

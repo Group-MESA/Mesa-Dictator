@@ -1,0 +1,42 @@
+meta {
+  name: 32-internal-rewards-200-win
+  type: http
+  seq: 32
+}
+
+post {
+  url: {{base_url}}/internal/players/{{user_id}}/rewards
+  body: json
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+body:json {
+  {
+    "duel_id": "{{duel_id}}",
+    "outcome": "win",
+    "reward_card_id": "castro"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && res.getBody().reward_card) {
+    bru.setVar("reward_instance_id", res.getBody().reward_card.instance_id);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("increments wins and adds reward card to collection", function () {
+    const body = res.getBody();
+    expect(body.outcome).to.equal("win");
+    expect(body.stats.wins).to.be.at.least(1);
+    expect(body.reward_card.card_id).to.equal("castro");
+  });
+}

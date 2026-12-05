@@ -1,0 +1,9 @@
+# Monster Tamers (Gruppo MESA) — Dipendenze Locali di Sviluppo, Test & Sicurezza (Python 3.12)
+# Tutte le versioni sono bloccate e allineate alla Sezione 2 di GUIDELINE.md.
+
+-r requirements-common.txt
+
+pytest==9.2.0
+bandit==1.9.4
+pip-audit==2.10.1
+locust==2.48.0
