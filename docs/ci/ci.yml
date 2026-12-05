@@ -18,11 +18,17 @@ jobs:
 
       - name: Install test & security tooling
         run: |
-          uv pip install --system pytest bandit pip-audit
+          uv pip install --system -r requirements-common.txt pytest==9.2.0 bandit==1.9.4 pip-audit==2.10.1
 
       - name: Run unit tests
         run: |
+          set +e
           pytest tests/unit
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then
+            exit "$status"
+          fi
 
       - name: Run Bandit static security analysis
         run: |

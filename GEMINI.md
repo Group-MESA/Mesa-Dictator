@@ -13,6 +13,7 @@ Prima di progettare, modificare o generare codice in questo repository, **leggi 
 4. [cards/catalog.json](./cards/catalog.json) — Catalogo ufficiale delle 20 carte collezionabili + carta Boss Finale (`gabibbo`) con stats, fazioni, passive e immagini in `./cards/img/`.
 5. [docs_blob/game_core_state_machine/game_fsm.txt](./docs_blob/game_core_state_machine/game_fsm.txt) — Macchina a stati ufficiale dei duelli (`Setup` $\rightarrow$ `PlayerTurn` $\rightarrow$ ... $\rightarrow$ `ESCAPE`/`AssignReward`/`UnlockNextStage` $\rightarrow$ `GameOver`).
 6. [src/frontend/package.json](./src/frontend/package.json) — Configurazione SvelteKit 5 + TypeScript del frontend standalone.
+7. [WARNING.md](./WARNING.md) — **AVVISO CRITICO OBBLIGATORIO**: incompatibilità runtime tra `fastapi==0.165.1` e `opentelemetry-api==1.46.0` e parametro obbligatorio `telemetry={"tracing": False, "metrics": False, "logs": False}` su ogni istanza `FastAPI(...)`.
 
 ---
 
@@ -28,6 +29,7 @@ Prima di progettare, modificare o generare codice in questo repository, **leggi 
 ### Stack Tecnologico Bloccato (NON Modificare Versioni)
 - Usa **esclusivamente** le versioni pin-nate (`==`) elencate nella Sezione 2 di [GUIDELINE.md](./GUIDELINE.md) (`Python 3.12`, `fastapi==0.165.1`, `uvicorn[standard]==0.55.0`, `pydantic==2.14.4`, `email-validator==2.4.0`, `httpx==0.29.0`, `PyJWT[crypto]==2.15.1`, `argon2-cffi==25.1.0`, `cryptography==51.0.0`, `aiosqlite==0.22.1`, `redis==8.2.0`, `pymongo==4.20.2`, `motor==3.7.1`, `python-multipart==0.0.34`, `pytest==9.2.0`, `bandit==1.9.4`, `pip-audit==2.10.1`, `locust==2.48.0`).
 - Esegui sempre i comandi Python locali con `uv run python` (o `uv run pytest`, `uv run bandit`, ecc.).
+- **Fix obbligatoria `FastAPI(...)`** (vedi [WARNING.md](./WARNING.md)): in tutti i microservizi, istanziare sempre `FastAPI(..., telemetry={"tracing": False, "metrics": False, "logs": False})` per evitare il crash `TypeError` di `fastapi==0.165.1` con `opentelemetry-api==1.46.0` senza alterare i pin.
 
 ### Regole di Implementazione & Sicurezza
 - **OBBLIGATORIO `match ... case` su dizionari e JSON**: usa sempre il costrutto `match` di Python 3.12 quando elabori dizionari o payload JSON (azioni duello, parsing messaggi inter-servizio, eventi log, mapping errori) evitando `if/elif` annidati.

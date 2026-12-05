@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -536,3 +538,43 @@ def test_load_settings_valid_and_fail_fast_errors(
     ):
         with pytest.raises(ConfigurationError):
             load_settings({**base_env, **bad_num_env})
+
+
+def test_fastapi_native_telemetry_is_disabled(tmp_path: Path) -> None:
+    """Verify logger and stub FastAPI apps disable native OpenTelemetry middleware."""
+    # Check that the main logger FastAPI instance disables tracing, metrics, and logs.
+    logger_app = create_app()
+    assert logger_app._telemetry["tracing"] is False
+    assert logger_app._telemetry["metrics"] is False
+    assert logger_app._telemetry["logs"] is False
+
+    # Dynamically load the Bruno stub target module (no __init__.py in tests/bruno).
+    stub_path = Path(__file__).resolve().parents[2] / "bruno" / "components" / "logger" / "stub_target.py"
+    spec = importlib.util.spec_from_file_location("logger_stub_target", stub_path)
+    assert spec is not None and spec.loader is not None
+    # Register the module in sys.modules before exec so @dataclass resolves string annotations.
+    stub_mod = importlib.util.module_from_spec(spec)
+    sys.modules["logger_stub_target"] = stub_mod
+    try:
+        spec.loader.exec_module(stub_mod)
+    finally:
+        sys.modules.pop("logger_stub_target", None)
+
+    # Instantiate the stub FastAPI app with minimal config and verify telemetry flags.
+    stub_cfg = stub_mod.StubConfig(
+        expected_header_value="test-token",
+        tls_cert_path=tmp_path / "stub.crt",
+        tls_key_path=tmp_path / "stub.key",
+        user_a="user-a",
+        user_b="user-b",
+    )
+    stub_app = stub_mod.create_stub_app(config=stub_cfg)
+    assert stub_app._telemetry["tracing"] is False
+    assert stub_app._telemetry["metrics"] is False
+    assert stub_app._telemetry["logs"] is False
+
+    # Exercise an HTTP GET /health request to confirm request handling succeeds cleanly.
+    with TestClient(stub_app) as client:
+        response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
