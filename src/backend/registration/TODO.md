@@ -29,12 +29,12 @@
 
 ## 4. Log Buffer per Pull di `logger` (`app/log_buffer.py`)
 - [x] Implementare ring-buffer locale di eventi (`USER_REGISTERED`, `REGISTER_CONFLICT`, `VERIFY_SUCCESS`, `VERIFY_FAILED`, `BF_SNAPSHOT_SERVED`) senza mai includere password, `email`, `user_dek` o `PEPPER`.
-- [ ] Esporre `GET /internal/logs?since_id=0&limit=200` protetto da `X-Internal-Service-Token`.
+- [x] Esporre `GET /internal/logs?since_id=0&limit=200` protetto da `X-Internal-Service-Token`.
 
 ## 5. Business Logic & Endpoint REST (`app/schemas.py`, `app/service.py`, `app/routes.py`)
-- [ ] Modelli Pydantic `extra="forbid"`, regex `username` `^[a-zA-Z0-9_]{3,24}$`, `password` min 8 char, `EmailStr | None`.
-- [ ] Usare `match ... case` per gestire gli stati di risposta/errori su dizionari e payload JSON.
-- [ ] Implementare gli endpoint:
+- [x] Modelli Pydantic `extra="forbid"`, regex `username` `^[a-zA-Z0-9_]{3,24}$`, `password` min 8 char, `EmailStr | None`.
+- [x] Usare `match ... case` per gestire gli stati di risposta/errori su dizionari e payload JSON.
+- [x] Implementare gli endpoint:
   - `GET /health` $\rightarrow$ `200 OK`
   - `POST /register` $\rightarrow$ `201 Created` (`user_id` UUID, `username`, `created_at`), `409 Conflict` se `username` esiste già, `422` se input invalido.
   - `GET /internal/bloom-filter` (`X-Internal-Service-Token`) $\rightarrow$ `200 OK` con `{version, bit_size, hash_count, salt, bitset_b64}`.
