@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 import hashlib
 
-from app.config import (
+from .config import (
     DEFAULT_BF_BIT_SIZE,
     DEFAULT_BF_HASH_COUNT,
     DEFAULT_BF_SALT,

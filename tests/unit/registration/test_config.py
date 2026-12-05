@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.config import (
+from src.backend.registration.app.config import (
     DEFAULT_BF_BIT_SIZE,
     DEFAULT_BF_HASH_COUNT,
     DEFAULT_PBKDF2_ITERATIONS,

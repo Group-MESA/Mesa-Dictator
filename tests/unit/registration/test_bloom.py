@@ -6,7 +6,11 @@ import base64
 
 import pytest
 
-from app.bloom import BloomFilter, BloomFilterSnapshot, compute_bit_positions
+from src.backend.registration.app.bloom import (
+    BloomFilter,
+    BloomFilterSnapshot,
+    compute_bit_positions,
+)
 
 
 def test_compute_bit_positions_deterministic_and_salt_sensitive() -> None:

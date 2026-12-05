@@ -12,9 +12,9 @@ import json
 import aiosqlite
 from redis.asyncio import Redis
 
-from app.bloom import BloomFilter, BloomFilterSnapshot, compute_bit_positions
-from app.config import Settings
-from app.security import EncryptedUserArtifacts, StoredUserCrypto
+from .bloom import BloomFilter, BloomFilterSnapshot, compute_bit_positions
+from .config import Settings
+from .security import EncryptedUserArtifacts, StoredUserCrypto
 
 BF_BITSET_KEY = "bf:bitset"
 BF_VERSION_KEY = "bf:version"

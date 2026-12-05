@@ -7,16 +7,20 @@ import uuid
 import aiosqlite
 import pytest
 
-from app.bloom import BloomFilter
-from app.config import Settings
-from app.repository import (
+from src.backend.registration.app.bloom import BloomFilter
+from src.backend.registration.app.config import Settings
+from src.backend.registration.app.repository import (
     BF_BITSET_KEY,
     BF_VERSION_KEY,
     RegistrationRepository,
     UsernameAlreadyExistsError,
 )
-from app.security import decrypt_email, prepare_registration_crypto, verify_credentials
-from conftest import FakeAsyncRedis
+from src.backend.registration.app.security import (
+    decrypt_email,
+    prepare_registration_crypto,
+    verify_credentials,
+)
+from tests.unit.registration.conftest import FakeAsyncRedis
 
 
 @pytest.mark.anyio

@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from fastapi import Depends, Header
 
-from app.config import DEFAULT_PBKDF2_ITERATIONS, Settings, get_settings
+from .config import DEFAULT_PBKDF2_ITERATIONS, Settings, get_settings
 
 KDF_SALT_BYTES = 16
 DEK_BITS = 256

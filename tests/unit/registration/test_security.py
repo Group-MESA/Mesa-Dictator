@@ -9,8 +9,8 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 import pytest
 
-from app.config import Settings
-from app.security import (
+from src.backend.registration.app.config import Settings
+from src.backend.registration.app.security import (
     InvalidInternalTokenError,
     StoredUserCrypto,
     decrypt_email,
