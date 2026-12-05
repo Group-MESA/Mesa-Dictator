@@ -9,7 +9,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 import pytest
 
-from src.backend.registration.app.config import Settings
+from src.backend.registration.app.config import DEFAULT_PBKDF2_ITERATIONS, Settings
 from src.backend.registration.app.security import (
     InvalidInternalTokenError,
     StoredUserCrypto,
@@ -227,3 +227,20 @@ async def test_internal_service_token_guard(test_settings: Settings) -> None:
             )
         assert exc_info.value.status_code == 403
         assert exc_info.value.code == "INVALID_INTERNAL_TOKEN"
+
+
+def test_default_600k_pbkdf2_iterations_unwrap_correct_vs_wrong_password() -> None:
+    assert DEFAULT_PBKDF2_ITERATIONS == 600_000
+    uid = str(uuid.uuid4())
+    pepper = "prod-pepper-secret-01"
+    salt = os.urandom(16)
+    dek = AESGCM.generate_key(bit_length=256)
+
+    kek_right = derive_kek("CorrectPassword!600k", pepper, salt)
+    wrapped, nonce = wrap_user_dek(dek, kek_right, user_id=uid)
+
+    assert unwrap_user_dek(wrapped, nonce, kek_right, user_id=uid) == dek
+
+    kek_wrong = derive_kek("WrongPassword!600k", pepper, salt)
+    with pytest.raises(InvalidTag):
+        unwrap_user_dek(wrapped, nonce, kek_wrong, user_id=uid)

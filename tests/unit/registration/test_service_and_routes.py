@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi.testclient import TestClient
+import pytest
 
 from src.backend.logger.app.sanitizer import normalize_raw_event
 from src.backend.registration.app.bloom import BloomFilter, BloomFilterSnapshot
@@ -312,3 +313,36 @@ def test_internal_logs_endpoint_pagination_and_logger_contract(
             normalized = normalize_raw_event("registration", ev)
             assert normalized is not None
             assert normalized.service == "registration"
+
+
+def test_unknown_route_404_and_unhandled_500_hide_internals(
+    test_settings: Settings,
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = RegistrationRepository(test_settings, fake_redis)  # type: ignore[arg-type]
+    buf = AuditLogBuffer(max_events=test_settings.log_buffer_maxlen)
+    app = create_app(settings=test_settings, repo=repo, log_buffer=buf)
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        not_found = client.get("/does-not-exist")
+        assert not_found.status_code == 404
+        assert not_found.json()["error"]["code"] == "NOT_FOUND"
+        assert not_found.headers["X-Content-Type-Options"] == "nosniff"
+        assert not_found.headers["X-Frame-Options"] == "DENY"
+
+        async def _boom() -> object:
+            raise RuntimeError("sensitive-db-trace")
+
+        monkeypatch.setattr(repo, "get_bloom_snapshot", _boom)
+        internal_err = client.get(
+            "/internal/bloom-filter",
+            headers={
+                "X-Internal-Service-Token": test_settings.internal_service_token
+            },
+        )
+        assert internal_err.status_code == 500
+        err_body = internal_err.json()
+        assert err_body["error"]["code"] == "INTERNAL_SERVER_ERROR"
+        assert "sensitive-db-trace" not in internal_err.text
+        assert internal_err.headers["X-Content-Type-Options"] == "nosniff"
