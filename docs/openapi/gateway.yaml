@@ -2,7 +2,11 @@ openapi: 3.1.0
 info:
   title: Monster Tamers - API Gateway
   version: 1.0.0
-  description: Entry point HTTPS pubblico unico su localhost:8443 per Frontend, Bruno Integration e Locust.
+  description: >-
+    Entry point HTTPS pubblico unico su localhost:8443 per Frontend standalone,
+    Bruno Integration e Locust. Verifica JWT RS256 + revoca su login, applica
+    rate limiting su /api/v1/auth/*, security headers, CORS e mantiene il DAG
+    aciclico (nessuna rotta proxy verso logger:8005).
 servers:
   - url: https://localhost:8443
     description: Local HTTPS Gateway
@@ -12,75 +16,336 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+  schemas:
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object, nullable: true }
+        request_id: { type: string, nullable: true }
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status, service]
+      properties:
+        status: { type: string, example: ok }
+        service: { type: string, example: gateway }
+    AuditLogEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, timestamp, service, level, event_type, metadata]
+      properties:
+        event_id: { type: integer, minimum: 1 }
+        timestamp: { type: string, format: date-time }
+        service: { type: string, example: gateway }
+        level: { type: string, enum: [DEBUG, INFO, WARNING, ERROR] }
+        event_type: { type: string }
+        user_id: { type: string, nullable: true }
+        request_id: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+        metadata: { type: object }
+    InternalLogsResponse:
+      type: object
+      additionalProperties: false
+      required: [service, next_cursor, events]
+      properties:
+        service: { type: string, example: gateway }
+        next_cursor: { type: integer, minimum: 0 }
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEvent'
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 24
+          pattern: '^[a-zA-Z0-9_]+$'
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        email:
+          type: string
+          format: email
+          nullable: true
+    TokenRequest:
+      type: object
+      required: [username, password]
+      properties:
+        grant_type: { type: string, default: password }
+        username: { type: string }
+        password: { type: string }
+    InitializeRequest:
+      type: object
+      additionalProperties: false
+      required: [faction]
+      properties:
+        faction:
+          type: string
+          enum: [DX, SX]
+    TeamRequest:
+      type: object
+      additionalProperties: false
+      required: [card_instance_ids]
+      properties:
+        card_instance_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { type: string, format: uuid }
+    TeamSwapRequest:
+      type: object
+      additionalProperties: false
+      required: [remove_instance_id, add_instance_id]
+      properties:
+        remove_instance_id: { type: string, format: uuid }
+        add_instance_id: { type: string, format: uuid }
+    StartDuelRequest:
+      type: object
+      additionalProperties: false
+      required: [encounter_id, active_instance_ids, reserve_instance_ids]
+      properties:
+        encounter_id: { type: string }
+        active_instance_ids:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: { type: string, format: uuid }
+        reserve_instance_ids:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: string, format: uuid }
+    DuelActionRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [ATTACK, SWAP_CARD, CHOOSE_CARD, ESCAPE]
+        attacker_instance_id: { type: string, format: uuid, nullable: true }
+        target_slot: { type: integer, minimum: 0, maximum: 2, nullable: true }
+        out_instance_id: { type: string, format: uuid, nullable: true }
+        in_instance_id: { type: string, format: uuid, nullable: true }
+  responses:
+    UnauthorizedError:
+      description: Missing, expired, invalid, or revoked Bearer JWT
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Forbidden resource or invalid internal service token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PayloadTooLargeError:
+      description: Payload exceeds upload size limit (2 MiB file limit on cards_team; 2.5 MiB raw multipart anti-DoS cap on gateway)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Validation error or invalid path/query parameter
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimitError:
+      description: Too many requests (sliding window rate limit exceeded)
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadGatewayError:
+      description: Upstream microservice unreachable or invalid upstream response
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    GatewayTimeoutError:
+      description: Upstream microservice timed out
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
 paths:
   /health:
     get:
       summary: Gateway healthcheck
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /api/v1/auth/register:
     post:
       summary: Proxy -> registration POST /register (US-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
       responses:
         '201': { description: Account created }
-        '409': { description: Username already exists }
-        '422': { description: Validation error }
-        '429': { description: Rate limit exceeded }
+        '409':
+          description: Username already exists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/auth/token:
     post:
       summary: Proxy -> login POST /token OAuth2 Password Grant (US-02)
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
       responses:
         '200': { description: Bearer JWT issued }
-        '401': { description: Invalid credentials }
-        '429': { description: Rate limit exceeded }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/auth/logout:
     post:
       summary: Proxy -> login POST /logout (US-05)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Logged out }
-        '401': { description: Unauthorized }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/auth/session:
     get:
       summary: Proxy -> login GET /session (US-02/US-05)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Active session }
-        '401': { description: Unauthorized }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/player/initialize:
     post:
       summary: Proxy -> cards_team POST /player/initialize (US-06, US-08)
       security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitializeRequest'
       responses:
         '201': { description: Initialized }
-        '401': { description: Unauthorized }
-        '409': { description: Already initialized }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '409':
+          description: Already initialized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/player/profile:
     get:
       summary: Proxy -> cards_team GET /player/profile (US-03)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Profile }
-        '401': { description: Unauthorized }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/player/avatar:
     put:
       summary: Proxy -> cards_team PUT /player/avatar (US-04)
       security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
       responses:
         '200': { description: Avatar updated }
-        '400': { description: Invalid file }
-        '401': { description: Unauthorized }
+        '400':
+          description: Invalid image file or magic bytes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '413': { $ref: '#/components/responses/PayloadTooLargeError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
     get:
       summary: Proxy -> cards_team GET /player/avatar (US-04)
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Avatar image }
-        '404': { description: Not set }
+        '200':
+          description: Avatar image binary (PNG or JPEG)
+          content:
+            image/png: {}
+            image/jpeg: {}
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '404':
+          description: Avatar not set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/cards:
     get:
       summary: Proxy -> cards_team GET /cards (US-10)
+      parameters:
+        - name: level
+          in: query
+          schema: { type: integer, enum: [1, 2, 3, 4] }
+        - name: faction
+          in: query
+          schema: { type: string, enum: [DX, SX] }
       responses:
         '200': { description: Catalogue }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/cards/{card_id}:
     get:
       summary: Proxy -> cards_team GET /cards/{card_id} (US-11)
@@ -88,10 +353,17 @@ paths:
         - name: card_id
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$' }
       responses:
         '200': { description: Card detail }
-        '404': { description: Not found }
+        '404':
+          description: Card not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/cards/{card_id}/image:
     get:
       summary: Proxy -> cards_team GET /cards/{card_id}/image (US-11)
@@ -99,67 +371,146 @@ paths:
         - name: card_id
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$' }
       responses:
-        '200': { description: Image JPEG }
-        '404': { description: Not found }
+        '200':
+          description: Image JPEG
+          content:
+            image/jpeg: {}
+        '404':
+          description: Card image not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/collection:
     get:
       summary: Proxy -> cards_team GET /collection (US-09)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Owned collection }
-        '401': { description: Unauthorized }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/team:
     get:
       summary: Proxy -> cards_team GET /team (US-14)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Current team }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
     put:
       summary: Proxy -> cards_team PUT /team (US-14, US-15, US-16)
       security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamRequest'
       responses:
         '200': { description: Saved }
-        '403': { description: Card not owned }
-        '422': { description: Invalid team }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/team/swap:
     patch:
       summary: Proxy -> cards_team PATCH /team/swap (US-15)
       security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamSwapRequest'
       responses:
         '200': { description: Swapped }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/team/validate:
     post:
       summary: Proxy -> cards_team POST /team/validate (US-16)
       security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamRequest'
       responses:
         '200': { description: Validation result }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/encounters:
     get:
       summary: Proxy -> duels GET /encounters (US-17)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Encounters }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/duels:
     post:
       summary: Proxy -> duels POST /duels (US-18)
       security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartDuelRequest'
       responses:
         '201': { description: Duel started }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404':
+          description: Encounter not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Active duel already exists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/duels/active:
     get:
       summary: Proxy -> duels GET /duels/active (US-25)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Active duel }
-        '404': { description: None active }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '404':
+          description: None active
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/duels/history:
     get:
       summary: Proxy -> duels GET /duels/history (US-23)
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: History }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/duels/history/{duel_id}:
     get:
       summary: Proxy -> duels GET /duels/history/{duel_id} (US-24)
@@ -168,9 +519,19 @@ paths:
         - name: duel_id
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, format: uuid }
       responses:
         '200': { description: History item }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404':
+          description: Duel history item not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/duels/{duel_id}:
     get:
       summary: Proxy -> duels GET /duels/{duel_id} (US-20)
@@ -179,9 +540,19 @@ paths:
         - name: duel_id
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, format: uuid }
       responses:
         '200': { description: Duel state/result }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404':
+          description: Duel not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/duels/{duel_id}/action:
     post:
       summary: Proxy -> duels POST /duels/{duel_id}/action (US-19, US-21, US-22)
@@ -190,12 +561,35 @@ paths:
         - name: duel_id
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuelActionRequest'
       responses:
         '200': { description: Turn resolved }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404':
+          description: Duel not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Duel already finished
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /internal/logs:
     get:
       summary: Internal endpoint polled periodically by logger (not exposed publicly)
+      security:
+        - InternalToken: []
       parameters:
         - name: since_id
           in: query
@@ -204,5 +598,11 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
       responses:
-        '200': { description: Buffered audit events }
-        '403': { description: Invalid internal token }
+        '200':
+          description: Buffered audit events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalLogsResponse'
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
