@@ -28,7 +28,7 @@
 - [x] Ad ogni nuova registrazione andata a buon fine, aggiungere `username` al Bloom Filter e incrementare `bf_version` atomicamente.
 
 ## 4. Log Buffer per Pull di `logger` (`app/log_buffer.py`)
-- [ ] Implementare ring-buffer locale di eventi (`USER_REGISTERED`, `REGISTER_CONFLICT`, `VERIFY_SUCCESS`, `VERIFY_FAILED`, `BF_SNAPSHOT_SERVED`) senza mai includere password, `email`, `user_dek` o `PEPPER`.
+- [x] Implementare ring-buffer locale di eventi (`USER_REGISTERED`, `REGISTER_CONFLICT`, `VERIFY_SUCCESS`, `VERIFY_FAILED`, `BF_SNAPSHOT_SERVED`) senza mai includere password, `email`, `user_dek` o `PEPPER`.
 - [ ] Esporre `GET /internal/logs?since_id=0&limit=200` protetto da `X-Internal-Service-Token`.
 
 ## 5. Business Logic & Endpoint REST (`app/schemas.py`, `app/service.py`, `app/routes.py`)
