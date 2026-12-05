@@ -240,6 +240,8 @@ def create_stub_app(config: StubConfig | None = None) -> FastAPI:
         title="Monster Tamers - Logger Stub Target",
         version="1.0.0",
         lifespan=lifespan,
+        # Disable FastAPI native OpenTelemetry middleware to avoid fastapi 0.165.1 / otel 1.46.0 crash.
+        telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
     @stub_app.get("/health")
