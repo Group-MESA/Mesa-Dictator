@@ -1,0 +1,32 @@
+meta {
+  name: 33-team-swap-403-not-owned
+  type: http
+  seq: 33
+}
+
+patch {
+  url: {{base_url}}/team/swap
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "remove_instance_id": "{{starter_1}}",
+    "add_instance_id": "99999999-9999-4999-8999-999999999999"
+  }
+}
+
+tests {
+  test("status is 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+
+  test("error code is CARD_NOT_OWNED", function () {
+    expect(res.getBody().error.code).to.equal("CARD_NOT_OWNED");
+  });
+}

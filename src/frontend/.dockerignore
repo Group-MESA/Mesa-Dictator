@@ -1,0 +1,9 @@
+# Ignore local dependencies, build artifacts, and editor metadata from Docker build context.
+node_modules
+.svelte-kit
+build
+.output
+.vscode
+.env
+.env.*
+!.env.example

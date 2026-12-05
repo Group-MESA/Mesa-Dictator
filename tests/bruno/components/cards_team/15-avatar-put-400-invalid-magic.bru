@@ -1,0 +1,29 @@
+meta {
+  name: 15-avatar-put-400-invalid-magic
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{base_url}}/player/avatar
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:multipart-form {
+  file: @file(fixtures/invalid.txt)
+}
+
+tests {
+  test("status is 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("error code is INVALID_AVATAR_IMAGE", function () {
+    expect(res.getBody().error.code).to.equal("INVALID_AVATAR_IMAGE");
+  });
+}

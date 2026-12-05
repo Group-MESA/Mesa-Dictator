@@ -1,0 +1,21 @@
+meta {
+  name: 08-card-image-404
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{base_url}}/cards/nonexistent_card/image
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("error code is CARD_IMAGE_NOT_FOUND", function () {
+    expect(res.getBody().error.code).to.equal("CARD_IMAGE_NOT_FOUND");
+  });
+}

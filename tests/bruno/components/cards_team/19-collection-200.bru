@@ -1,0 +1,27 @@
+meta {
+  name: 19-collection-200
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{base_url}}/collection
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns owned starter cards", function () {
+    const body = res.getBody();
+    expect(body.count).to.be.at.least(5);
+    expect(body.cards).to.be.an("array").with.lengthOf(body.count);
+  });
+}

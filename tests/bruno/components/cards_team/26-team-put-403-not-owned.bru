@@ -1,0 +1,37 @@
+meta {
+  name: 26-team-put-403-not-owned
+  type: http
+  seq: 26
+}
+
+put {
+  url: {{base_url}}/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "card_instance_ids": [
+      "{{starter_1}}",
+      "{{starter_2}}",
+      "{{starter_3}}",
+      "{{starter_4}}",
+      "99999999-9999-4999-8999-999999999999"
+    ]
+  }
+}
+
+tests {
+  test("status is 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+
+  test("error code is CARD_NOT_OWNED", function () {
+    expect(res.getBody().error.code).to.equal("CARD_NOT_OWNED");
+  });
+}
