@@ -10,6 +10,7 @@ Also auto-discovered and executed by ``uv run pytest tests/unit/gateway`` in CI.
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 import unittest
 import uuid
@@ -33,7 +34,6 @@ except ImportError:
 ensure_gateway_on_syspath()
 
 from app.config import (  # noqa: E402
-    DEV_PLACEHOLDER_VALUE,
     ConfigError,
     GatewaySettings,
     load_settings,
@@ -101,7 +101,6 @@ class TestGatewayConfig(unittest.TestCase):
             ):
                 with self.subTest(extra_env=extra_env):
                     env = {
-                        "GATEWAY_PLACEHOLDER_MODE": "false",
                         "CA_CERT_PATH": str(ca_path),
                         "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
                         **extra_env,
@@ -171,23 +170,31 @@ class TestGatewayConfig(unittest.TestCase):
                     with self.assertRaises(ConfigError):
                         load_settings(env)
 
-    def test_load_settings_placeholder_mode_succeeds(self) -> None:
-        settings = load_settings({"GATEWAY_PLACEHOLDER_MODE": "true"})
-        self.assertIsInstance(settings, GatewaySettings)
-        self.assertTrue(settings.placeholder_mode)
-        self.assertEqual(settings.service_name, "gateway")
-        self.assertTrue(settings.registration_url.startswith("https://"))
-        self.assertTrue(settings.login_url.startswith("https://"))
-        self.assertTrue(settings.cards_team_url.startswith("https://"))
-        self.assertTrue(settings.duels_url.startswith("https://"))
-        self.assertEqual(settings.internal_service_token, DEV_PLACEHOLDER_VALUE)
-        self.assertGreater(settings.auth_rate_limit_requests, 0)
-        self.assertGreater(settings.auth_rate_limit_window_seconds, 0)
+    def test_load_settings_rejects_invalid_port_and_non_finite_timeout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, jwt_pub_path = self._create_temp_secrets(tmpdir)
+            base_env = {
+                "INTERNAL_SERVICE_TOKEN": "prod-strong-internal-token-9876543210",
+                "CA_CERT_PATH": str(ca_path),
+                "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
+            }
+            for bad_extra in (
+                {"PORT": "0"},
+                {"PORT": "70000"},
+                {"PORT": "abc"},
+                {"UPSTREAM_TIMEOUT_SECONDS": "nan"},
+                {"UPSTREAM_TIMEOUT_SECONDS": "inf"},
+                {"UPSTREAM_TIMEOUT_SECONDS": "-1"},
+            ):
+                with self.subTest(bad_extra=bad_extra):
+                    with self.assertRaises(ConfigError):
+                        load_settings({**base_env, **bad_extra})
 
-    def test_load_settings_succeeds_with_temp_secrets_directory(self) -> None:
+    def test_load_settings_succeeds_with_compose_style_env_and_temp_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             ca_path, jwt_pub_path = self._create_temp_secrets(tmpdir)
             env = {
+                "PORT": "8443",
                 "REGISTRATION_URL": "https://registration:8001",
                 "LOGIN_URL": "https://login:8002",
                 "CARDS_TEAM_URL": "https://cards_team:8003",
@@ -195,13 +202,14 @@ class TestGatewayConfig(unittest.TestCase):
                 "CA_CERT_PATH": str(ca_path),
                 "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
                 "INTERNAL_SERVICE_TOKEN": "prod-strong-internal-token-9876543210",
-                "ALLOWED_ORIGINS": "http://localhost:4173,https://localhost:4173",
+                "ALLOWED_ORIGIN": "https://localhost:4173,http://localhost:4173",
                 "AUTH_RATE_LIMIT_REQUESTS": "30",
                 "AUTH_RATE_LIMIT_WINDOW_SECONDS": "120",
             }
             settings = load_settings(env)
-            self.assertFalse(settings.placeholder_mode)
+            self.assertIsInstance(settings, GatewaySettings)
             self.assertEqual(settings.service_name, "gateway")
+            self.assertEqual(settings.port, 8443)
             self.assertEqual(str(settings.ca_cert_path), str(ca_path))
             self.assertEqual(str(settings.jwt_public_key_path), str(jwt_pub_path))
             self.assertEqual(settings.jwt_public_key_pem.strip(), self.public_pem.strip())
@@ -224,22 +232,27 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
             with self.subTest(key=required_key):
                 self.assertIn(required_key, lowered)
 
-    def test_sanitize_log_data_redacts_nested_dicts_and_lists(self) -> None:
+    def test_sanitize_log_data_redacts_secrets_and_preserves_deck(self) -> None:
         raw_payload = {
             "username": "antonio",
+            "deck": "starter_dx",
             "status_code": 401,
             "path": "/api/v1/collection",
             "password": "UltraSecretPassword!123",
             "Authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.topsecretpayload.signature",
             "token": "raw-secret-token-value",
             "dek": "aabbccddeeff00112233445566778899",
+            "wrapped_dek": "wrapped-secret-dek",
             "pepper": "server-side-pepper-value",
+            "dotted.key": "ok-value",
+            "$mongoOp": "safe-value",
             "nested": {
                 "items": [
                     {
                         "password": "NestedPassword!456",
                         "safe_label": "ok",
                         "header_copy": "Bearer eyJNestedBearerTokenValue",
+                        "raw_jwt_in_text": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1MSJ9.sig123",
                     },
                     "Bearer eyJListItemBearerToken",
                 ],
@@ -254,16 +267,21 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
             "topsecretpayload",
             "raw-secret-token-value",
             "aabbccddeeff00112233445566778899",
+            "wrapped-secret-dek",
             "server-side-pepper-value",
             "NestedPassword!456",
             "eyJNestedBearerTokenValue",
             "eyJListItemBearerToken",
+            "sig123",
         )
         for secret in leaked_secrets:
             with self.subTest(secret=secret):
                 self.assertNotIn(secret, serialized)
 
         self.assertEqual(sanitized["username"], "antonio")
+        self.assertEqual(sanitized["deck"], "starter_dx")
+        self.assertEqual(sanitized["dotted_key"], "ok-value")
+        self.assertEqual(sanitized["_$mongoOp"], "safe-value")
         self.assertEqual(sanitized["status_code"], 401)
         self.assertEqual(sanitized["path"], "/api/v1/collection")
         self.assertEqual(sanitized["nested"]["items"][0]["safe_label"], "ok")
@@ -277,7 +295,8 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
             level="WARNING",
             user_id=None,
             request_id="req-1",
-            details={
+            message="JWT expired",
+            metadata={
                 "reason": "expired",
                 "Authorization": "Bearer eyJShouldBeRedacted1",
             },
@@ -287,7 +306,8 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
             level="WARNING",
             user_id="user-42",
             request_id="req-2",
-            details={
+            message="Rate limit exceeded",
+            metadata={
                 "path": "/api/v1/auth/register",
                 "password": "NeverLogThisPassword",
             },
@@ -304,14 +324,16 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first["service"], "gateway")
         self.assertEqual(first["level"], "WARNING")
         self.assertEqual(first["request_id"], "req-1")
-        self.assertEqual(first["details"]["reason"], "expired")
+        self.assertEqual(first["message"], "JWT expired")
+        self.assertEqual(first["metadata"]["reason"], "expired")
         self.assertIn("timestamp", first)
 
         self.assertEqual(second["event_id"], 2)
         self.assertEqual(second["event_type"], "GATEWAY_RATE_LIMITED")
         self.assertEqual(second["user_id"], "user-42")
         self.assertEqual(second["request_id"], "req-2")
-        self.assertEqual(second["details"]["path"], "/api/v1/auth/register")
+        self.assertEqual(second["message"], "Rate limit exceeded")
+        self.assertEqual(second["metadata"]["path"], "/api/v1/auth/register")
 
         dumped = json.dumps(page)
         self.assertNotIn("eyJShouldBeRedacted1", dumped)
@@ -323,7 +345,7 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
             await buf.record(
                 f"GATEWAY_EVENT_{idx}",
                 request_id=f"req-{idx}",
-                details={"index": idx},
+                metadata={"index": idx},
             )
 
         page1 = await buf.get_since(since_id=0, limit=2)
@@ -359,6 +381,43 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(page["service"], "gateway")
         self.assertEqual(page["next_cursor"], 0)
         self.assertEqual(page["events"], [])
+
+    async def test_events_ingest_cleanly_into_logger_normalizer(self) -> None:
+        repo_root = str(Path(__file__).resolve().parents[3])
+        if repo_root not in sys.path:
+            sys.path.append(repo_root)
+        try:
+            from src.backend.logger.app.sanitizer import (  # noqa: E402
+                normalize_raw_event as logger_normalize_raw_event,
+            )
+        except ImportError:
+            self.skipTest("Requires pydantic to import logger's sanitizer module")
+
+        buf = AuditLogBuffer(maxlen=10, service_name="gateway")
+        await buf.record(
+            "GATEWAY_RATE_LIMITED",
+            level="WARNING",
+            user_id=None,
+            request_id="req-compat-1",
+            message="Rate limit exceeded for auth_token",
+            metadata={"bucket": "auth_token", "client_ip": "127.0.0.1", "retry_after": 60},
+        )
+        page = await buf.get_since(since_id=0, limit=10)
+        self.assertEqual(len(page["events"]), 1)
+
+        normalized = logger_normalize_raw_event("gateway", page["events"][0])
+        self.assertIsNotNone(normalized)
+        assert normalized is not None
+        self.assertEqual(normalized.service, "gateway")
+        self.assertEqual(normalized.event_id, 1)
+        self.assertEqual(normalized.event_type, "GATEWAY_RATE_LIMITED")
+        self.assertEqual(normalized.level, "WARNING")
+        self.assertEqual(normalized.request_id, "req-compat-1")
+        self.assertEqual(normalized.message, "Rate limit exceeded for auth_token")
+        self.assertEqual(
+            normalized.metadata,
+            {"bucket": "auth_token", "client_ip": "127.0.0.1", "retry_after": 60},
+        )
 
 
 class TestInternalTokenVerification(unittest.TestCase):
@@ -458,7 +517,7 @@ class TestJwtVerification(unittest.TestCase):
                 "iat": 1_700_000_000,
                 "exp": 4_100_000_000,
             },
-            "hmac-forged-secret",
+            "hmac-forged-secret-minimum-32-bytes-long",
             algorithm="HS256",
         )
         with self.assertRaises(GatewayError) as ctx:

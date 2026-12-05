@@ -67,7 +67,8 @@ class RequestContextAndSecurityMiddleware(BaseHTTPMiddleware):
                     "GATEWAY_RATE_LIMITED",
                     level="WARNING",
                     request_id=request_id,
-                    details={
+                    message=f"Rate limit exceeded for {rate_bucket}",
+                    metadata={
                         "client_ip": client_ip,
                         "bucket": rate_bucket,
                         "path": path,

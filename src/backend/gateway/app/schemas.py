@@ -36,7 +36,7 @@ class HealthResponseSchema(GatewayBaseSchema):
 
 
 class AuditLogEventSchema(GatewayBaseSchema):
-    """Structured sanitized audit event exposed for logger pull."""
+    """Structured sanitized audit event exposed for logger pull (`src/backend/logger`)."""
 
     event_id: int = Field(ge=1)
     timestamp: str
@@ -45,7 +45,8 @@ class AuditLogEventSchema(GatewayBaseSchema):
     event_type: str
     user_id: str | None = None
     request_id: str | None = None
-    details: dict[str, Any] = Field(default_factory=dict)
+    message: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class InternalLogsResponseSchema(GatewayBaseSchema):

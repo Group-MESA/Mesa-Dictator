@@ -47,7 +47,7 @@ components:
     AuditLogEvent:
       type: object
       additionalProperties: false
-      required: [event_id, timestamp, service, level, event_type, details]
+      required: [event_id, timestamp, service, level, event_type, metadata]
       properties:
         event_id: { type: integer, minimum: 1 }
         timestamp: { type: string, format: date-time }
@@ -56,7 +56,8 @@ components:
         event_type: { type: string }
         user_id: { type: string, nullable: true }
         request_id: { type: string, nullable: true }
-        details: { type: object }
+        message: { type: string, nullable: true }
+        metadata: { type: object }
     InternalLogsResponse:
       type: object
       additionalProperties: false

@@ -97,10 +97,10 @@ def make_test_settings(
     public_pem: str,
     *,
     internal_token: str = "test-internal-svc-token-0123456789",
+    port: int = 8443,
     rate_limit_requests: int = 20,
     rate_limit_window: int = 60,
     max_avatar_bytes: int = 2_621_440,
-    placeholder_mode: bool = False,
 ) -> GatewaySettings:
     """Build an isolated ``GatewaySettings`` instance using in-memory secrets."""
     ensure_gateway_on_syspath()
@@ -108,14 +108,15 @@ def make_test_settings(
 
     return GatewaySettings(
         service_name="gateway",
+        port=port,
         registration_url="https://registration:8001",
         login_url="https://login:8002",
         cards_team_url="https://cards_team:8003",
         duels_url="https://duels:8004",
-        ca_cert_path=Path("secrets/ca.crt"),
-        tls_cert_path=Path("secrets/gateway.crt"),
-        tls_key_path=Path("secrets/gateway.key"),
-        jwt_public_key_path=Path("secrets/jwt_public.pem"),
+        ca_cert_path=Path("/app/secrets/ca.crt"),
+        tls_cert_path=Path("/app/secrets/gateway.crt"),
+        tls_key_path=Path("/app/secrets/gateway.key"),
+        jwt_public_key_path=Path("/app/secrets/jwt_public.pem"),
         jwt_public_key_pem=public_pem,
         internal_service_token=internal_token,
         allowed_origins=("http://localhost:4173", "https://localhost:4173"),
@@ -124,6 +125,4 @@ def make_test_settings(
         upstream_timeout_seconds=10.0,
         max_avatar_upload_bytes=max_avatar_bytes,
         log_buffer_maxlen=1000,
-        placeholder_mode=placeholder_mode,
-        skip_remote_session_check=False,
     )

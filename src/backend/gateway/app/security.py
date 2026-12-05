@@ -49,7 +49,8 @@ async def require_internal_service_token(
             "GATEWAY_INTERNAL_AUTH_REJECTED",
             level="WARNING",
             request_id=request_id,
-            details={
+            message="Rejected /internal request with invalid or missing service token",
+            metadata={
                 "method": request.method,
                 "path": request.url.path,
             },
@@ -79,7 +80,8 @@ async def require_authenticated_user(
             "GATEWAY_AUTH_REJECTED",
             level="WARNING",
             request_id=request_id,
-            details={
+            message="Bearer JWT verification failed",
+            metadata={
                 "code": exc.code,
                 "method": request.method,
                 "path": request.url.path,
@@ -93,21 +95,14 @@ async def require_authenticated_user(
             level="WARNING",
             user_id=claims.user_id,
             request_id=request_id,
-            details={
+            message="Malformed jti claim in Bearer JWT",
+            metadata={
                 "code": "INVALID_TOKEN",
                 "reason": "malformed_jti",
                 "path": request.url.path,
             },
         )
         raise GatewayError(401, "INVALID_TOKEN", "Malformed session identifier in token.")
-
-    if settings.placeholder_mode and settings.skip_remote_session_check:
-        # [PLACEHOLDER:REMOTE_SESSION_BYPASS_DEV_ONLY]
-        # Bypass consentito SOLO con GATEWAY_PLACEHOLDER_MODE=true e
-        # GATEWAY_SKIP_REMOTE_SESSION_CHECK=true per sviluppo locale isolato
-        # prima dell'integrazione con login:8002 (Simone). Mai attivo in produzione.
-        request.state.user_claims = claims
-        return claims
 
     safe_jti = quote(claims.jti, safe="")
     session_url = f"{settings.login_url}/internal/sessions/{safe_jti}"
@@ -124,7 +119,8 @@ async def require_authenticated_user(
             level="ERROR",
             user_id=claims.user_id,
             request_id=request_id,
-            details={
+            message="Login service timed out during session verification",
+            metadata={
                 "upstream_service": "login",
                 "upstream_path": "/internal/sessions/{jti}",
                 "reason": "timeout",
@@ -142,7 +138,8 @@ async def require_authenticated_user(
             level="ERROR",
             user_id=claims.user_id,
             request_id=request_id,
-            details={
+            message="Login service unreachable during session verification",
+            metadata={
                 "upstream_service": "login",
                 "upstream_path": "/internal/sessions/{jti}",
                 "reason": "request_error",
@@ -170,7 +167,8 @@ async def require_authenticated_user(
                     level="WARNING",
                     user_id=claims.user_id,
                     request_id=request_id,
-                    details={
+                    message="Rejected revoked or inactive session token",
+                    metadata={
                         "method": request.method,
                         "path": request.url.path,
                     },
@@ -181,7 +179,8 @@ async def require_authenticated_user(
                     level="ERROR",
                     user_id=claims.user_id,
                     request_id=request_id,
-                    details={
+                    message="Invalid session verification response from login service",
+                    metadata={
                         "upstream_service": "login",
                         "upstream_status": response.status_code,
                         "reason": exc.code,

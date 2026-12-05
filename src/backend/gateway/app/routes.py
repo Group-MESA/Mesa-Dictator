@@ -114,7 +114,8 @@ async def _forward_to_upstream(
             level="ERROR",
             user_id=user_id,
             request_id=request_id,
-            details={
+            message=f"Upstream timeout calling {target.service}",
+            metadata={
                 "upstream_service": target.service,
                 "upstream_path": target.upstream_path,
                 "reason": "timeout",
@@ -132,7 +133,8 @@ async def _forward_to_upstream(
             level="ERROR",
             user_id=user_id,
             request_id=request_id,
-            details={
+            message=f"Upstream connection failure calling {target.service}",
+            metadata={
                 "upstream_service": target.service,
                 "upstream_path": target.upstream_path,
                 "reason": "request_error",
@@ -156,7 +158,8 @@ async def _forward_to_upstream(
             level="ERROR",
             user_id=user_id,
             request_id=request_id,
-            details={
+            message=f"Upstream {target.service} returned HTTP {status_code}",
+            metadata={
                 "upstream_service": target.service,
                 "upstream_path": target.upstream_path,
                 "upstream_status": status_code,
