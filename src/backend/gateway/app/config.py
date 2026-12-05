@@ -1,6 +1,7 @@
 """Configuration loader for the Monster Tamers API Gateway.
 
-Aligned with `compose.yaml` and `scripts/generate_secrets.py` (Mario).
+Aligned with `compose.yaml`, `scripts/generate_secrets.py`, and `cards_team`
+(`DEFAULT_AVATAR_MAX_BYTES = 2 MiB`).
 Uses only the Python standard library so core logic and unit tests can run
 without requiring FastAPI, Pydantic, or HTTPX at import time.
 """
@@ -42,9 +43,8 @@ class GatewaySettings:
     auth_rate_limit_requests: int = 20
     auth_rate_limit_window_seconds: int = 60
     upstream_timeout_seconds: float = 10.0
-    # [PLACEHOLDER:AVATAR_LIMIT]
-    # Soglia anti-DoS del Gateway (2.5 MiB) per lasciare margine all'overhead multipart
-    # rispetto al limite 2 MiB lato cards_team (Enrico, non ancora su dev).
+    # Anti-DoS cap on raw multipart/form-data upload body (2.5 MiB = 2 MiB file limit
+    # enforced by cards_team:DEFAULT_AVATAR_MAX_BYTES + 512 KiB multipart framing headroom).
     max_avatar_upload_bytes: int = 2_621_440
     log_buffer_maxlen: int = 1000
 

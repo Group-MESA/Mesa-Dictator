@@ -911,5 +911,66 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
                 self.assertEqual(normalized["error"]["request_id"], "req-502")
 
 
+class TestCardsTeamAlignment(unittest.TestCase):
+    """Cross-service core contract checks between Gateway and cards_team."""
+
+    def test_avatar_limit_leaves_multipart_headroom_above_cards_team_limit(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from src.backend.cards_team.app.config import DEFAULT_AVATAR_MAX_BYTES
+
+        defaults = GatewaySettings()
+        self.assertEqual(DEFAULT_AVATAR_MAX_BYTES, 2 * 1024 * 1024)
+        self.assertGreaterEqual(
+            defaults.max_avatar_upload_bytes - DEFAULT_AVATAR_MAX_BYTES,
+            512 * 1024,
+        )
+
+    def test_all_official_catalog_cards_and_image_urls_route_cleanly(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from src.backend.cards_team.app.catalog import CardCatalog
+
+        catalog = CardCatalog.from_file(
+            repo_root / "cards" / "catalog.json",
+            repo_root / "cards" / "img",
+        )
+        cards = catalog.list_cards()
+        self.assertGreaterEqual(len(cards), 21)
+        for card in cards:
+            with self.subTest(card_id=card.card_id):
+                self.assertEqual(validate_card_id(card.card_id), card.card_id)
+                detail_target = resolve_gateway_route("GET", f"/api/v1/cards/{card.card_id}")
+                self.assertEqual(detail_target.service, "cards_team")
+                self.assertEqual(detail_target.upstream_path, f"/cards/{card.card_id}")
+                self.assertFalse(detail_target.requires_auth)
+
+                image_target = resolve_gateway_route("GET", card.image_url)
+                self.assertEqual(image_target.service, "cards_team")
+                self.assertEqual(image_target.upstream_path, f"/cards/{card.card_id}/image")
+                self.assertTrue(image_target.is_binary_response)
+                self.assertFalse(image_target.requires_auth)
+
+    def test_rs256_access_jwt_contract_matches_cards_team_decoder(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from src.backend.cards_team.app.security import decode_access_jwt
+
+        private_pem, public_pem = generate_rsa_keypair_pem()
+        user_id = str(uuid.uuid4())
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(private_pem, sub=user_id, jti=jti, username="antonio_tamer")
+
+        gw_claims = decode_and_verify_jwt(token, public_pem)
+        ct_user = decode_access_jwt(token, public_pem)
+
+        self.assertEqual(gw_claims.user_id, ct_user.user_id)
+        self.assertEqual(gw_claims.jti, ct_user.jti)
+        self.assertEqual(gw_claims.username, ct_user.username)
+
+
 if __name__ == "__main__":
     unittest.main()

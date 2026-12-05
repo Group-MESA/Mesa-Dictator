@@ -161,7 +161,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     PayloadTooLargeError:
-      description: Payload exceeds gateway anti-DoS upload size limit
+      description: Payload exceeds upload size limit (2 MiB file limit on cards_team; 2.5 MiB raw multipart anti-DoS cap on gateway)
       content:
         application/json:
           schema:
@@ -311,6 +311,7 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '413': { $ref: '#/components/responses/PayloadTooLargeError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '502': { $ref: '#/components/responses/BadGatewayError' }
         '504': { $ref: '#/components/responses/GatewayTimeoutError' }
     get:

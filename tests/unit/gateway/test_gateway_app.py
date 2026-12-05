@@ -11,8 +11,13 @@ skipped cleanly when running ``python3 -m unittest`` on hosts without
 
 from __future__ import annotations
 
+import asyncio
+import secrets
+import sys
+import tempfile
 import unittest
 import uuid
+from pathlib import Path
 from typing import Any, Callable
 
 try:
@@ -45,6 +50,24 @@ except ImportError:
     TestClient = None  # type: ignore[assignment]
     create_app = None  # type: ignore[assignment]
     FASTAPI_AVAILABLE = False
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+try:
+    from src.backend.cards_team.app.config import (
+        DEFAULT_AVATAR_MAX_BYTES as CARDS_TEAM_AVATAR_MAX_BYTES,
+        Settings as CardsTeamSettings,
+    )
+    from src.backend.cards_team.app.main import create_app as create_cards_team_app
+
+    CARDS_TEAM_AVAILABLE = FASTAPI_AVAILABLE
+except ImportError:
+    CARDS_TEAM_AVATAR_MAX_BYTES = 2 * 1024 * 1024
+    CardsTeamSettings = None  # type: ignore[assignment]
+    create_cards_team_app = None  # type: ignore[assignment]
+    CARDS_TEAM_AVAILABLE = False
 
 
 FAKE_JPEG_BYTES = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
@@ -356,7 +379,15 @@ class TestGatewayApp(unittest.TestCase):
                         json={"jti": jti, "active": True, "revoked": False},
                     )
                 case ("PUT", "cards_team", "/player/avatar"):
-                    return httpx.Response(200, json={"avatar_updated": True})
+                    return httpx.Response(
+                        200,
+                        json={
+                            "avatar_url": "/api/v1/player/avatar",
+                            "content_type": "image/png",
+                            "size_bytes": len(FAKE_PNG_BYTES),
+                            "updated_at": "2026-12-05T18:00:00Z",
+                        },
+                    )
                 case _:
                     return httpx.Response(404, json={"detail": "Not found"})
 
@@ -369,7 +400,8 @@ class TestGatewayApp(unittest.TestCase):
             )
 
         self.assertEqual(ok_resp.status_code, 200)
-        self.assertEqual(ok_resp.json(), {"avatar_updated": True})
+        self.assertEqual(ok_resp.json()["avatar_url"], "/api/v1/player/avatar")
+        self.assertEqual(ok_resp.json()["content_type"], "image/png")
         avatar_req = captured[-1]
         self.assertEqual(avatar_req.url.host, "cards_team")
         self.assertEqual(avatar_req.url.path, "/player/avatar")
@@ -706,6 +738,214 @@ class TestGatewayApp(unittest.TestCase):
         self.assertEqual(session_after.json()["error"]["code"], "SESSION_REVOKED")
         self.assertIn(("GET", "login", "/session"), seen_paths)
         self.assertIn(("POST", "login", "/logout"), seen_paths)
+
+
+@unittest.skipUnless(
+    CARDS_TEAM_AVAILABLE,
+    "Requires fastapi, httpx, and src.backend.cards_team (run via uv run pytest)",
+)
+class TestGatewayCardsTeamContract(unittest.TestCase):
+    """In-process ASGI contract tests verifying real Gateway <-> real cards_team interop."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.private_pem, cls.public_pem = generate_rsa_keypair_pem()
+
+    def test_gateway_proxies_catalog_player_team_and_avatar_to_real_cards_team(self) -> None:
+        user_id = str(uuid.uuid4())
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(self.private_pem, sub=user_id, jti=jti, username="antonio_tamer")
+
+        async def scenario() -> None:
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                tmp_path = Path(tmp_dir)
+                jwt_pub_path = tmp_path / "jwt_public.pem"
+                jwt_pub_path.write_text(self.public_pem, encoding="utf-8")
+
+                cards_settings = CardsTeamSettings(
+                    sqlite_path=tmp_path / "db" / "cards_team.db",
+                    catalog_path=REPO_ROOT / "cards" / "catalog.json",
+                    cards_img_dir=REPO_ROOT / "cards" / "img",
+                    avatars_dir=tmp_path / "avatars",
+                    jwt_public_key_path=jwt_pub_path,
+                    db_master_key=secrets.token_bytes(32),
+                    internal_service_token="test-internal-token-cards-contract",
+                )
+                cards_app = create_cards_team_app(settings=cards_settings)
+                cards_transport = httpx.ASGITransport(app=cards_app)
+
+                class _RouterTransport(httpx.AsyncBaseTransport):
+                    async def handle_async_request(
+                        self,
+                        request: httpx.Request,
+                    ) -> httpx.Response:
+                        match (request.method, request.url.host, request.url.path):
+                            case ("GET", "login", path) if path == f"/internal/sessions/{jti}":
+                                return httpx.Response(
+                                    200,
+                                    json={"jti": jti, "active": True, "revoked": False},
+                                )
+                            case (_, "cards_team", _):
+                                return await cards_transport.handle_async_request(request)
+                            case _:
+                                return httpx.Response(404, json={"detail": "Not found"})
+
+                gw_settings = make_test_settings(
+                    self.public_pem,
+                    internal_token="test-internal-token-cards-contract",
+                )
+                self.assertGreater(
+                    gw_settings.max_avatar_upload_bytes,
+                    CARDS_TEAM_AVATAR_MAX_BYTES,
+                )
+
+                async with (
+                    cards_app.router.lifespan_context(cards_app),
+                    httpx.AsyncClient(transport=_RouterTransport()) as upstream_client,
+                ):
+                    gw_app = create_app(settings=gw_settings, http_client=upstream_client)
+                    async with (
+                        gw_app.router.lifespan_context(gw_app),
+                        httpx.AsyncClient(
+                            transport=httpx.ASGITransport(app=gw_app),
+                            base_url="https://gateway.test",
+                        ) as client,
+                    ):
+                        # 1. Public catalog + query params + real JPEG artwork
+                        cards_resp = await client.get("/api/v1/cards?level=1&faction=DX")
+                        self.assertEqual(cards_resp.status_code, 200)
+                        cards_body = cards_resp.json()
+                        self.assertGreater(cards_body["count"], 0)
+                        first_card = cards_body["cards"][0]
+                        self.assertEqual(first_card["level"], 1)
+                        self.assertEqual(first_card["faction"], "DX")
+                        self.assertEqual(
+                            first_card["image_url"],
+                            f"/api/v1/cards/{first_card['card_id']}/image",
+                        )
+
+                        detail_resp = await client.get(f"/api/v1/cards/{first_card['card_id']}")
+                        self.assertEqual(detail_resp.status_code, 200)
+                        self.assertEqual(detail_resp.json()["card_id"], first_card["card_id"])
+
+                        img_resp = await client.get(first_card["image_url"])
+                        self.assertEqual(img_resp.status_code, 200)
+                        self.assertTrue(
+                            img_resp.headers.get("content-type", "").startswith("image/jpeg")
+                        )
+                        self.assertTrue(img_resp.content.startswith(b"\xff\xd8\xff"))
+
+                        missing_resp = await client.get(
+                            "/api/v1/cards/card_does_not_exist",
+                            headers={"X-Request-ID": "req-card-404"},
+                        )
+                        self.assertEqual(missing_resp.status_code, 404)
+                        self.assertEqual(
+                            missing_resp.json()["error"]["request_id"],
+                            "req-card-404",
+                        )
+
+                        # 2. Protected player initialize + profile + collection + team
+                        auth = {
+                            "Authorization": f"Bearer {token}",
+                            "X-Request-ID": "req-cards-e2e",
+                        }
+                        init_resp = await client.post(
+                            "/api/v1/player/initialize",
+                            headers=auth,
+                            json={"faction": "DX"},
+                        )
+                        self.assertEqual(init_resp.status_code, 201)
+                        init_data = init_resp.json()
+                        self.assertEqual(init_data["user_id"], user_id)
+                        self.assertEqual(init_data["faction"], "DX")
+                        self.assertEqual(len(init_data["starter_cards"]), 5)
+                        starter_ids = [c["instance_id"] for c in init_data["starter_cards"]]
+
+                        profile_resp = await client.get("/api/v1/player/profile", headers=auth)
+                        self.assertEqual(profile_resp.status_code, 200)
+                        self.assertTrue(profile_resp.json()["initialized"])
+
+                        coll_resp = await client.get("/api/v1/collection", headers=auth)
+                        self.assertEqual(coll_resp.status_code, 200)
+                        self.assertEqual(coll_resp.json()["count"], 5)
+
+                        val_resp = await client.post(
+                            "/api/v1/team/validate",
+                            headers=auth,
+                            json={"card_instance_ids": starter_ids},
+                        )
+                        self.assertEqual(val_resp.status_code, 200)
+                        self.assertTrue(val_resp.json()["valid"])
+
+                        put_team_resp = await client.put(
+                            "/api/v1/team",
+                            headers=auth,
+                            json={"card_instance_ids": starter_ids},
+                        )
+                        self.assertEqual(put_team_resp.status_code, 200)
+                        self.assertTrue(put_team_resp.json()["valid"])
+                        self.assertEqual(put_team_resp.json()["size"], 5)
+
+                        get_team_resp = await client.get("/api/v1/team", headers=auth)
+                        self.assertEqual(get_team_resp.status_code, 200)
+                        self.assertEqual(get_team_resp.json()["card_instance_ids"], starter_ids)
+
+                        # 3. Avatar upload/download & two-tier size limits (2 MiB cards_team vs 2.5 MiB gateway)
+                        avatar_ok = await client.put(
+                            "/api/v1/player/avatar",
+                            headers=auth,
+                            files={"file": ("avatar.png", FAKE_PNG_BYTES, "image/png")},
+                        )
+                        self.assertEqual(avatar_ok.status_code, 200)
+                        self.assertEqual(avatar_ok.json()["avatar_url"], "/api/v1/player/avatar")
+                        self.assertEqual(avatar_ok.json()["content_type"], "image/png")
+
+                        avatar_get = await client.get("/api/v1/player/avatar", headers=auth)
+                        self.assertEqual(avatar_get.status_code, 200)
+                        self.assertTrue(
+                            avatar_get.headers.get("content-type", "").startswith("image/png")
+                        )
+                        self.assertEqual(avatar_get.content, FAKE_PNG_BYTES)
+
+                        avatar_bad_magic = await client.put(
+                            "/api/v1/player/avatar",
+                            headers=auth,
+                            files={"file": ("bad.txt", b"not-an-image", "text/plain")},
+                        )
+                        self.assertEqual(avatar_bad_magic.status_code, 400)
+                        self.assertEqual(
+                            avatar_bad_magic.json()["error"]["code"],
+                            "INVALID_AVATAR_IMAGE",
+                        )
+
+                        # > 2 MiB but < 2.5 MiB: passes gateway headroom, rejected by cards_team (413 AVATAR_TOO_LARGE)
+                        over_cards_limit = FAKE_PNG_BYTES + (b"\x00" * (CARDS_TEAM_AVATAR_MAX_BYTES + 1024))
+                        avatar_over_cards = await client.put(
+                            "/api/v1/player/avatar",
+                            headers=auth,
+                            files={"file": ("big.png", over_cards_limit, "image/png")},
+                        )
+                        self.assertEqual(avatar_over_cards.status_code, 413)
+                        self.assertEqual(
+                            avatar_over_cards.json()["error"]["code"],
+                            "AVATAR_TOO_LARGE",
+                        )
+
+                        # > 2.5 MiB: blocked early at gateway anti-DoS cap (413 PAYLOAD_TOO_LARGE)
+                        over_gw_limit = FAKE_PNG_BYTES + (b"\x00" * gw_settings.max_avatar_upload_bytes)
+                        avatar_over_gw = await client.put(
+                            "/api/v1/player/avatar",
+                            headers=auth,
+                            files={"file": ("huge.png", over_gw_limit, "image/png")},
+                        )
+                        self.assertEqual(avatar_over_gw.status_code, 413)
+                        self.assertEqual(
+                            avatar_over_gw.json()["error"]["code"],
+                            "PAYLOAD_TOO_LARGE",
+                        )
+
+        asyncio.run(scenario())
 
 
 if __name__ == "__main__":
