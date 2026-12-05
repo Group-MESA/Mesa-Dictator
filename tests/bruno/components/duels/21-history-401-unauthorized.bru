@@ -1,0 +1,21 @@
+meta {
+  name: 21-history-401-unauthorized
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{base_url}}/duels/history
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("error code is UNAUTHORIZED", function () {
+    expect(res.getBody().error.code).to.equal("UNAUTHORIZED");
+  });
+}

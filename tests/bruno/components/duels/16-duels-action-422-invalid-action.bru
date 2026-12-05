@@ -1,0 +1,32 @@
+meta {
+  name: 16-duels-action-422-invalid-action
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{base_url}}/duels/{{duel_id}}/action
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "action": "CHOOSE_CARD",
+    "in_instance_id": "{{card_4}}"
+  }
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("rejects CHOOSE_CARD during PlayerTurn", function () {
+    expect(res.getBody().error.code).to.equal("INVALID_ACTION");
+  });
+}

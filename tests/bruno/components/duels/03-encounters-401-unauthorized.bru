@@ -1,0 +1,21 @@
+meta {
+  name: 03-encounters-401-unauthorized
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/encounters
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("error code is UNAUTHORIZED", function () {
+    expect(res.getBody().error.code).to.equal("UNAUTHORIZED");
+  });
+}

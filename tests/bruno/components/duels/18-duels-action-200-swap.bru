@@ -1,0 +1,35 @@
+meta {
+  name: 18-duels-action-200-swap
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{base_url}}/duels/{{duel_id}}/action
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "action": "SWAP_CARD",
+    "out_instance_id": "{{card_2}}",
+    "in_instance_id": "{{card_4}}"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("swaps active card with reserve card and advances turn", function () {
+    const body = res.getBody();
+    expect(body.player_active[1].instance_id).to.equal(bru.getEnvVar("card_4"));
+    expect(body.turn).to.be.at.least(3);
+  });
+}

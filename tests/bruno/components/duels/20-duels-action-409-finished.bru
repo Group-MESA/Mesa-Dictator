@@ -1,0 +1,31 @@
+meta {
+  name: 20-duels-action-409-finished
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{base_url}}/duels/{{duel_id}}/action
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "action": "ESCAPE"
+  }
+}
+
+tests {
+  test("status is 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+
+  test("error code is DUEL_ALREADY_FINISHED", function () {
+    expect(res.getBody().error.code).to.equal("DUEL_ALREADY_FINISHED");
+  });
+}
