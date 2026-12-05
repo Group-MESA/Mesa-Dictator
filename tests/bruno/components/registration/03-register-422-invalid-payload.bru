@@ -1,0 +1,31 @@
+meta {
+  name: 03-register-422-invalid-payload
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{test_username}}",
+    "password": "short!",
+    "extra": true
+  }
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error code is VALIDATION_ERROR without echoing password", function () {
+    const body = res.getBody();
+    expect(body.error.code).to.equal("VALIDATION_ERROR");
+    expect(JSON.stringify(body)).to.not.include("short!");
+  });
+}

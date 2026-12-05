@@ -1,0 +1,40 @@
+meta {
+  name: 16-internal-logs-200
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{base_url}}/internal/logs?since_id=0&limit=100
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns audit events without leaking secrets or PII", function () {
+    const body = res.getBody();
+    expect(body.next_cursor).to.be.a("number").and.at.least(6);
+    expect(body.events).to.be.an("array").and.not.empty;
+
+    const types = body.events.map((ev) => ev.event_type);
+    expect(types).to.include("USER_REGISTERED");
+    expect(types).to.include("REGISTER_CONFLICT");
+    expect(types).to.include("BF_SNAPSHOT_SERVED");
+    expect(types).to.include("VERIFY_SUCCESS");
+    expect(types).to.include("VERIFY_FAILED");
+    expect(types).to.include("INTERNAL_AUTH_REJECTED");
+
+    const serialized = JSON.stringify(body);
+    expect(serialized).to.not.include(bru.getEnvVar("test_password"));
+    expect(serialized).to.not.include(bru.getEnvVar("test_email"));
+    expect(serialized).to.not.include(bru.getEnvVar("internal_token"));
+  });
+}
