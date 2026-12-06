@@ -400,3 +400,65 @@ def test_unknown_route_404_and_unhandled_500_hide_internals(
         assert err.json()["error"]["request_id"] == "req-500"
         assert "sensitive internal trace marker" not in err.text
         assert err.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_just_registered_user_recovers_after_bf_refresh_over_http(
+    login_settings: Settings, fake_redis: FakeAsyncRedis
+) -> None:
+    client, buf, stub, _ = _make_client(login_settings, fake_redis)
+    with client:
+        assert stub.bf_calls == 1
+
+        # Simulate a new registration right after warmup (cache does not have it yet)
+        stub.users["misty_fresh"] = (
+            "99999999-9999-9999-9999-999999999999",
+            "Starmie!99",
+        )
+        stub.bf_version = 2
+
+        res = client.post(
+            "/token",
+            data={"username": "misty_fresh", "password": "Starmie!99"},
+        )
+        assert res.status_code == 200
+        assert res.json()["token_type"] == "bearer"
+        assert stub.bf_calls == 2
+        assert stub.verify_calls == 1
+
+        ev_types = [
+            e["event_type"] for e in buf.get_logs_payload(since_id=0, limit=20)["events"]
+        ]
+        assert EVENT_BF_REFRESHED in ev_types
+        assert EVENT_LOGIN_SUCCESS in ev_types
+
+
+def test_redis_session_ttl_eviction_rejects_session_and_logout(
+    login_settings: Settings, fake_redis: FakeAsyncRedis
+) -> None:
+    client, _, _, _ = _make_client(login_settings, fake_redis)
+    internal_headers = {INTERNAL_TOKEN_HEADER: login_settings.internal_service_token}
+    with client:
+        tok_res = client.post(
+            "/token",
+            data={"username": "ash_ketchum", "password": "Pikachu!123"},
+        )
+        assert tok_res.status_code == 200
+        token = tok_res.json()["access_token"]
+        auth_headers = {"Authorization": f"Bearer {token}"}
+
+        jti = client.get("/session", headers=auth_headers).json()["jti"]
+
+        # Expire Redis session key before JWT exp clock runs out
+        fake_redis.advance_time(float(login_settings.jwt_ttl_seconds + 1))
+
+        sess_expired = client.get("/session", headers=auth_headers)
+        assert sess_expired.status_code == 401
+        assert sess_expired.json()["error"]["code"] == "INVALID_TOKEN"
+
+        logout_expired = client.post("/logout", headers=auth_headers)
+        assert logout_expired.status_code == 401
+        assert logout_expired.json()["error"]["code"] == "INVALID_TOKEN"
+
+        int_status = client.get(f"/internal/sessions/{jti}", headers=internal_headers)
+        assert int_status.status_code == 200
+        assert int_status.json() == {"jti": jti, "active": False, "revoked": False}

@@ -232,3 +232,26 @@ def test_verify_internal_token_guard() -> None:
     assert verify_internal_token("wrong-token", expected) is False
     assert verify_internal_token("", expected) is False
     assert verify_internal_token(None, expected) is False
+
+
+@pytest.mark.parametrize("blank_field", ["sub", "username", "jti"])
+def test_verify_access_token_rejects_empty_string_claims(
+    login_settings: Settings, blank_field: str
+) -> None:
+    manager = JWTManager.from_settings(login_settings)
+    priv_key = serialization.load_pem_private_key(
+        login_settings.jwt_private_key_path.read_bytes(), password=None
+    )
+    payload: dict[str, object] = {
+        "sub": "u1",
+        "username": "ash_ketchum",
+        "jti": str(uuid.uuid4()),
+        "iat": int(time.time()),
+        "exp": int(time.time()) + 600,
+        "token_type": "access",
+    }
+    payload[blank_field] = "   "
+    bad_jwt = jwt.encode(payload, priv_key, algorithm="RS256")  # type: ignore[arg-type]
+
+    with pytest.raises(InvalidTokenError):
+        manager.verify_access_token(bad_jwt)

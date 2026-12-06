@@ -424,3 +424,47 @@ async def test_verify_credentials_network_error_raises_upstream_without_leaking(
 
     assert "MySecretPassword!" not in str(exc_info.value)
     assert login_settings.internal_service_token not in str(exc_info.value)
+
+
+@pytest.mark.anyio
+async def test_upstream_non_json_and_bloom_filter_errors_raise_upstream_service_error(
+    login_settings: Settings, fake_redis: FakeAsyncRedis
+) -> None:
+    clock = _ManualClock(7000.0)
+
+    # 1. /internal/bloom-filter returning non-JSON 502 or 403 -> UpstreamServiceError
+    for resp in (
+        httpx.Response(502, text="<html>Bad Gateway</html>"),
+        httpx.Response(403, json={"error": {"code": "INVALID_INTERNAL_TOKEN"}}),
+        httpx.Response(200, json={"unexpected": "shape"}),
+    ):
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _req, r=resp: r)
+        ) as http:
+            client = RegistrationBloomClient(
+                login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            )
+            with pytest.raises(UpstreamServiceError) as exc_info:
+                await client.refresh_bloom_filter()
+            assert login_settings.internal_service_token not in str(exc_info.value)
+
+    # 2. /internal/verify-credentials returning non-JSON 502 -> UpstreamServiceError without password leak
+    snap = parse_bloom_snapshot(
+        _snapshot_from_usernames(["bob_tamer"], version=1), fetched_at=clock()
+    )
+    await fake_redis.set(BF_CACHE_KEY, json.dumps(snap.to_cache_dict()))
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda _req: httpx.Response(502, text="<html>Bad Gateway</html>")
+        )
+    ) as http:
+        client = RegistrationBloomClient(
+            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+        )
+        with pytest.raises(UpstreamServiceError) as exc_info:
+            await client.verify_credentials(
+                username="bob_tamer", password="NeverLeakPassword!"
+            )
+        assert "NeverLeakPassword!" not in str(exc_info.value)
+        assert login_settings.internal_service_token not in str(exc_info.value)

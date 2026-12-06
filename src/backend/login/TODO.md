@@ -40,6 +40,6 @@
 - [x] `GET /internal/logs` (`X-Internal-Service-Token`).
 
 ## 6. Verifica & Testing
-- [ ] Unit test in `tests/unit/login/`: firma/verifica JWT `RS256`, revoca su Redis, gestione risposta `registration` con `match ... case`, shortcut BF miss.
+- [x] Unit test in `tests/unit/login/`: firma/verifica JWT `RS256`, revoca su Redis, gestione risposta `registration` con `match ... case`, shortcut BF miss.
 - [ ] Bruno component tests in `tests/bruno/components/login/`: `2xx` e `4xx` su `/token`, `/logout`, `/session`, `/internal/sessions/{jti}`, `/internal/logs` (usando mock/stub di `registration` per test isolati, documentato nel README).
 - [ ] Eseguire `uv run pytest tests/unit/login` e `uv run bandit -r src/backend/login/app -ll`.
