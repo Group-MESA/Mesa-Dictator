@@ -10,7 +10,7 @@
 ## 1. Setup Infrastruttura & Dipendenze
 - [x] Creare `requirements.txt` con le versioni bloccate di [requirements-common.txt](../../../requirements-common.txt) (`fastapi==0.165.1`, `uvicorn[standard]==0.55.0`, `pydantic==2.14.4`, `httpx==0.29.0`, `PyJWT[crypto]==2.15.1`, `cryptography==51.0.0`, `redis==8.2.0`, `python-multipart==0.0.34`).
 - [x] Scrivere `Dockerfile` (`python:3.12.8-slim`, `USER appuser` UID `10001`) con avvio Uvicorn HTTPS sulla porta `8002`.
-- [ ] Creare `app/config.py`: caricare `REDIS_URL`, `REGISTRATION_URL` (`https://registration:8001`), `CA_CERT_PATH`, `JWT_PRIVATE_KEY_PATH`, `JWT_PUBLIC_KEY_PATH`, `JWT_TTL_SECONDS` (`1800`), `INTERNAL_SERVICE_TOKEN`.
+- [x] Creare `app/config.py`: caricare `REDIS_URL`, `REGISTRATION_URL` (`https://registration:8001`), `CA_CERT_PATH`, `JWT_PRIVATE_KEY_PATH`, `JWT_PUBLIC_KEY_PATH`, `JWT_TTL_SECONDS` (`1800`), `INTERNAL_SERVICE_TOKEN`.
 
 ## 2. Bloom Filter Cache & Verifica Credenziali (`app/bloom_client.py`, `app/service.py`)
 - [ ] All'avvio (e quando la cache su `login-redis` supera `BF_TTL_SECONDS=5`), scaricare lo snapshot da `GET https://registration:8001/internal/bloom-filter` con `X-Internal-Service-Token` e salvarlo in `login-redis` (`bf:snapshot`).
