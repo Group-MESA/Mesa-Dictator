@@ -20,11 +20,11 @@
   3. Se il Bloom Filter restituisce **forse presente** $\rightarrow$ chiamare `POST https://registration:8001/internal/verify-credentials` tramite `httpx` HTTPS verificato e gestire la risposta JSON con `match ... case`.
 
 ## 3. Emissione JWT `RS256`, Sessioni Redis & JWKS (`app/security.py`, `app/repository.py`)
-- [ ] Firmare JWT `RS256` con `jwt_private.pem` contenente:
+- [x] Firmare JWT `RS256` con `jwt_private.pem` contenente:
   - `sub` (`user_id`), `username`, `jti` (UUIDv4), `iat`, `exp` (`now + 1800s`), `token_type: "access"`.
 - [ ] Salvare in `login-redis` la chiave `session:{jti}` con TTL = `expires_in` (es. JSON `{user_id, username, active: true}`).
 - [ ] Su `POST /logout`: verificare JWT, impostare `revoked:{jti}` in `login-redis` (con TTL residuo fino a `exp`) ed eliminare `session:{jti}` (**US-05**).
-- [ ] Costruire e servire `GET /.well-known/jwks.json` estraendo `n` e `e` (Base64URL) da `jwt_public.pem`.
+- [x] Costruire e servire `GET /.well-known/jwks.json` estraendo `n` e `e` (Base64URL) da `jwt_public.pem`.
 
 ## 4. Log Buffer per Pull di `logger` (`app/log_buffer.py`)
 - [ ] Registrare eventi (`LOGIN_SUCCESS`, `LOGIN_BF_MISS`, `LOGIN_FAILED_CREDENTIALS`, `LOGOUT`, `BF_REFRESHED`) nel ring-buffer locale (mai salvare password o JWT completi!).
