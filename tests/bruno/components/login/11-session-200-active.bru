@@ -1,0 +1,35 @@
+meta {
+  name: 11-session-200-active
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{base_url}}/session
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("session_jti", res.getBody().jti);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns active session metadata and jti", function () {
+    const body = res.getBody();
+    expect(body.user_id).to.equal("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+    expect(body.username).to.equal(bru.getEnvVar("test_username"));
+    expect(body.jti).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    expect(body.expires_at).to.be.a("string").and.match(/Z$/);
+  });
+}

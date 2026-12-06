@@ -1,0 +1,25 @@
+meta {
+  name: 16-session-401-after-logout
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{base_url}}/session
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("revoked token is rejected on /session", function () {
+    expect(res.getBody().error.code).to.equal("INVALID_TOKEN");
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: 03-jwks-200
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/.well-known/jwks.json
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns valid RSA RS256 JWK entry", function () {
+    const body = res.getBody();
+    expect(body.keys).to.be.an("array").with.lengthOf(1);
+    const key = body.keys[0];
+    expect(key.kty).to.equal("RSA");
+    expect(key.use).to.equal("sig");
+    expect(key.alg).to.equal("RS256");
+    expect(key.kid).to.be.a("string").and.not.empty;
+    expect(key.n).to.be.a("string").and.not.include("=");
+    expect(key.e).to.be.a("string").and.not.include("=");
+  });
+}
