@@ -27,7 +27,7 @@
 - [x] Costruire e servire `GET /.well-known/jwks.json` estraendo `n` e `e` (Base64URL) da `jwt_public.pem`.
 
 ## 4. Log Buffer per Pull di `logger` (`app/log_buffer.py`)
-- [ ] Registrare eventi (`LOGIN_SUCCESS`, `LOGIN_BF_MISS`, `LOGIN_FAILED_CREDENTIALS`, `LOGOUT`, `BF_REFRESHED`) nel ring-buffer locale (mai salvare password o JWT completi!).
+- [x] Registrare eventi (`LOGIN_SUCCESS`, `LOGIN_BF_MISS`, `LOGIN_FAILED_CREDENTIALS`, `LOGOUT`, `BF_REFRESHED`) nel ring-buffer locale (mai salvare password o JWT completi!).
 - [ ] Esporre `GET /internal/logs?since_id=0&limit=200` protetto da `X-Internal-Service-Token`.
 
 ## 5. Endpoint REST (`app/routes.py`, `app/main.py`)

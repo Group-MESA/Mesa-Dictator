@@ -10,10 +10,11 @@ from .bloom_client import (
     RegistrationBloomClient,
     VerifiedUser,
 )
-
-EVENT_BF_REFRESHED = "BF_REFRESHED"
-EVENT_LOGIN_BF_MISS = "LOGIN_BF_MISS"
-EVENT_LOGIN_FAILED_CREDENTIALS = "LOGIN_FAILED_CREDENTIALS"
+from .log_buffer import (
+    EVENT_BF_REFRESHED,
+    EVENT_LOGIN_BF_MISS,
+    EVENT_LOGIN_FAILED_CREDENTIALS,
+)
 
 
 class AuditRecorderProtocol(Protocol):
