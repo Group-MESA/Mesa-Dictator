@@ -13,8 +13,8 @@
 - [x] Creare `app/config.py`: caricare `REDIS_URL`, `REGISTRATION_URL` (`https://registration:8001`), `CA_CERT_PATH`, `JWT_PRIVATE_KEY_PATH`, `JWT_PUBLIC_KEY_PATH`, `JWT_TTL_SECONDS` (`1800`), `INTERNAL_SERVICE_TOKEN`.
 
 ## 2. Bloom Filter Cache & Verifica Credenziali (`app/bloom_client.py`, `app/service.py`)
-- [ ] All'avvio (e quando la cache su `login-redis` supera `BF_TTL_SECONDS=5`), scaricare lo snapshot da `GET https://registration:8001/internal/bloom-filter` con `X-Internal-Service-Token` e salvarlo in `login-redis` (`bf:snapshot`).
-- [ ] Durante `POST /token`:
+- [x] All'avvio (e quando la cache su `login-redis` supera `BF_TTL_SECONDS=5`), scaricare lo snapshot da `GET https://registration:8001/internal/bloom-filter` con `X-Internal-Service-Token` e salvarlo in `login-redis` (`bf:snapshot`).
+- [x] Durante `POST /token`:
   1. Verificare localmente lo `username` sul Bloom Filter in cache (refresh rapido se assente ma stale > 5s per evitare falsi negativi su registrazioni appena effettuate).
   2. Se il Bloom Filter restituisce **assente** $\rightarrow$ rispondere immediatamente `401 Unauthorized` (`INVALID_CREDENTIALS`) **senza** chiamare `registration`.
   3. Se il Bloom Filter restituisce **forse presente** $\rightarrow$ chiamare `POST https://registration:8001/internal/verify-credentials` tramite `httpx` HTTPS verificato e gestire la risposta JSON con `match ... case`.
