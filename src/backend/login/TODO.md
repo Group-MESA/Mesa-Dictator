@@ -28,16 +28,16 @@
 
 ## 4. Log Buffer per Pull di `logger` (`app/log_buffer.py`)
 - [x] Registrare eventi (`LOGIN_SUCCESS`, `LOGIN_BF_MISS`, `LOGIN_FAILED_CREDENTIALS`, `LOGOUT`, `BF_REFRESHED`) nel ring-buffer locale (mai salvare password o JWT completi!).
-- [ ] Esporre `GET /internal/logs?since_id=0&limit=200` protetto da `X-Internal-Service-Token`.
+- [x] Esporre `GET /internal/logs?since_id=0&limit=200` protetto da `X-Internal-Service-Token`.
 
 ## 5. Endpoint REST (`app/routes.py`, `app/main.py`)
-- [ ] `GET /health` $\rightarrow$ `200 OK`
-- [ ] `POST /token`: accetta `application/x-www-form-urlencoded` (OAuth2 Password Grant: `username`, `password`, `grant_type` opzionale `"password"`), restituisce `{"access_token", "token_type": "bearer", "expires_in": 1800}` | `401` | `422`.
-- [ ] `POST /logout` (Bearer JWT) $\rightarrow$ `200 OK` | `401` (se già revocato/scaduto).
-- [ ] `GET /session` (Bearer JWT) $\rightarrow$ `200 OK` `{user_id, username, jti, expires_at}` | `401`.
-- [ ] `GET /.well-known/jwks.json` $\rightarrow$ `200 OK`.
-- [ ] `GET /internal/sessions/{jti}` (`X-Internal-Service-Token`) $\rightarrow$ `200 OK` `{"jti", "active", "revoked"}` | `403`.
-- [ ] `GET /internal/logs` (`X-Internal-Service-Token`).
+- [x] `GET /health` $\rightarrow$ `200 OK`
+- [x] `POST /token`: accetta `application/x-www-form-urlencoded` (OAuth2 Password Grant: `username`, `password`, `grant_type` opzionale `"password"`), restituisce `{"access_token", "token_type": "bearer", "expires_in": 1800}` | `401` | `422`.
+- [x] `POST /logout` (Bearer JWT) $\rightarrow$ `200 OK` | `401` (se già revocato/scaduto).
+- [x] `GET /session` (Bearer JWT) $\rightarrow$ `200 OK` `{user_id, username, jti, expires_at}` | `401`.
+- [x] `GET /.well-known/jwks.json` $\rightarrow$ `200 OK`.
+- [x] `GET /internal/sessions/{jti}` (`X-Internal-Service-Token`) $\rightarrow$ `200 OK` `{"jti", "active", "revoked"}` | `403`.
+- [x] `GET /internal/logs` (`X-Internal-Service-Token`).
 
 ## 6. Verifica & Testing
 - [ ] Unit test in `tests/unit/login/`: firma/verifica JWT `RS256`, revoca su Redis, gestione risposta `registration` con `match ... case`, shortcut BF miss.
