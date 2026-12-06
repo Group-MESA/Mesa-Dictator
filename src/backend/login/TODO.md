@@ -42,4 +42,4 @@
 ## 6. Verifica & Testing
 - [x] Unit test in `tests/unit/login/`: firma/verifica JWT `RS256`, revoca su Redis, gestione risposta `registration` con `match ... case`, shortcut BF miss.
 - [x] Bruno component tests in `tests/bruno/components/login/`: `2xx` e `4xx` su `/token`, `/logout`, `/session`, `/internal/sessions/{jti}`, `/internal/logs` (usando mock/stub di `registration` per test isolati, documentato nel README).
-- [ ] Eseguire `uv run pytest tests/unit/login` e `uv run bandit -r src/backend/login/app -ll`.
+- [x] Eseguire `uv run pytest tests/unit/login` e `uv run bandit -r src/backend/login/app -ll`.
