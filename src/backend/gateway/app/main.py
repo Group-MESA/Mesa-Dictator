@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import ssl
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -80,9 +81,10 @@ def create_app(
             app_instance.state.http_client = http_client
         else:
             # Always enforce TLS certificate verification:
-            # use the project CA bundle when available, otherwise standard system trust store.
-            verify_target: str | bool = (
-                str(active_settings.ca_cert_path)
+            # build an explicit SSLContext with the project CA bundle when available
+            # (avoiding httpx 0.29 DeprecationWarning on verify=<str>).
+            verify_target: ssl.SSLContext | bool = (
+                ssl.create_default_context(cafile=str(active_settings.ca_cert_path))
                 if active_settings.ca_cert_path.is_file()
                 else True
             )

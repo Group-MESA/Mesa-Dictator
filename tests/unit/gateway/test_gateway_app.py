@@ -12,10 +12,12 @@ skipped cleanly when running ``python3 -m unittest`` on hosts without
 from __future__ import annotations
 
 import asyncio
+import os
 import secrets
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 from pathlib import Path
 from typing import Any, Callable
@@ -514,20 +516,50 @@ class TestGatewayApp(unittest.TestCase):
         self.assertIn("GATEWAY_UPSTREAM_ERROR", event_types)
 
     def test_logger_not_exposed_and_path_traversal_blocked_end_to_end(self) -> None:
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(self.private_pem, jti=jti)
         captured: list[Any] = []
 
         def handler(request: Any) -> Any:
             captured.append(request)
-            return httpx.Response(200, json={})
+            match (request.method, request.url.host, request.url.path):
+                case ("GET", "login", path) if path == f"/internal/sessions/{jti}":
+                    return httpx.Response(
+                        200,
+                        json={"jti": jti, "active": True, "revoked": False},
+                    )
+                case _:
+                    raise AssertionError(f"Unexpected upstream request: {request.url}")
 
         app, _ = self._build_app(handler)
+        auth = {"Authorization": f"Bearer {token}"}
         with TestClient(app) as client:
             logs_resp = client.get("/api/v1/logs")
-            traversal_resp = client.get("/api/v1/cards/..%2Finternal%2Flogs")
+            multi_seg_resp = client.get("/api/v1/cards/..%2Finternal%2Flogs")
+            bad_card_resp = client.get("/api/v1/cards/bad;id")
+            bad_card_img_resp = client.get("/api/v1/cards/bad;id/image")
+            bad_duel_resp = client.get("/api/v1/duels/not-a-uuid", headers=auth)
+            bad_hist_resp = client.get("/api/v1/duels/history/not-a-uuid", headers=auth)
+            bad_act_resp = client.post(
+                "/api/v1/duels/not-a-uuid/action",
+                headers=auth,
+                json={"action": "ESCAPE"},
+            )
 
         self.assertEqual(logs_resp.status_code, 404)
-        self.assertIn(traversal_resp.status_code, (400, 404, 422))
-        self.assertEqual(captured, [])
+        self.assertEqual(multi_seg_resp.status_code, 404)
+        self.assertEqual(bad_card_resp.status_code, 422)
+        self.assertEqual(bad_card_resp.json()["error"]["code"], "INVALID_CARD_ID")
+        self.assertEqual(bad_card_img_resp.status_code, 422)
+        self.assertEqual(bad_card_img_resp.json()["error"]["code"], "INVALID_CARD_ID")
+        self.assertEqual(bad_duel_resp.status_code, 422)
+        self.assertEqual(bad_duel_resp.json()["error"]["code"], "INVALID_DUEL_ID")
+        self.assertEqual(bad_hist_resp.status_code, 422)
+        self.assertEqual(bad_hist_resp.json()["error"]["code"], "INVALID_DUEL_ID")
+        self.assertEqual(bad_act_resp.status_code, 422)
+        self.assertEqual(bad_act_resp.json()["error"]["code"], "INVALID_DUEL_ID")
+        # None of these invalid requests may reach cards_team or duels
+        self.assertFalse(any(req.url.host != "login" for req in captured))
 
     def test_cors_allows_standalone_frontend_origin_only(self) -> None:
         def handler(request: Any) -> Any:
@@ -738,6 +770,380 @@ class TestGatewayApp(unittest.TestCase):
         self.assertEqual(session_after.json()["error"]["code"], "SESSION_REVOKED")
         self.assertIn(("GET", "login", "/session"), seen_paths)
         self.assertIn(("POST", "login", "/logout"), seen_paths)
+
+    def test_oversized_jti_rejected_as_401_without_calling_login(self) -> None:
+        oversized_jti = "x" * 129
+        token = mint_test_jwt(self.private_pem, jti=oversized_jti)
+        called_login = False
+
+        def handler(request: Any) -> Any:
+            nonlocal called_login
+            called_login = True
+            return httpx.Response(422, json={"detail": "jti too long"})
+
+        app, _ = self._build_app(handler)
+        with TestClient(app) as client:
+            resp = client.get(
+                "/api/v1/collection",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        self.assertEqual(resp.status_code, 401)
+        self.assertEqual(resp.json()["error"]["code"], "INVALID_TOKEN")
+        self.assertFalse(called_login)
+
+    def test_token_proxy_forwards_login_503_registration_unavailable(self) -> None:
+        def handler(request: Any) -> Any:
+            match (request.method, request.url.host, request.url.path):
+                case ("POST", "login", "/token"):
+                    return httpx.Response(
+                        503,
+                        json={
+                            "error": {
+                                "code": "REGISTRATION_UNAVAILABLE",
+                                "message": "Registration service is temporarily unavailable.",
+                                "details": None,
+                                "request_id": request.headers.get("x-request-id"),
+                            }
+                        },
+                    )
+                case _:
+                    return httpx.Response(404, json={"detail": "Not found"})
+
+        app, _ = self._build_app(handler)
+        with TestClient(app) as client:
+            resp = client.post(
+                "/api/v1/auth/token",
+                headers={"X-Request-ID": "req-login-503"},
+                data={"grant_type": "password", "username": "antonio", "password": "Password123!"},
+            )
+
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(resp.headers.get("cache-control"), "no-store")
+        body = resp.json()
+        self.assertEqual(body["error"]["code"], "REGISTRATION_UNAVAILABLE")
+        self.assertEqual(body["error"]["request_id"], "req-login-503")
+
+    def test_avatar_chunked_stream_limit_and_invalid_content_length(self) -> None:
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(self.private_pem, jti=jti)
+        cards_called = False
+
+        def handler(request: Any) -> Any:
+            nonlocal cards_called
+            match (request.method, request.url.host, request.url.path):
+                case ("GET", "login", path) if path == f"/internal/sessions/{jti}":
+                    return httpx.Response(
+                        200,
+                        json={"jti": jti, "active": True, "revoked": False},
+                    )
+                case (_, "cards_team", _):
+                    cards_called = True
+                    return httpx.Response(200, json={"ok": True})
+                case _:
+                    return httpx.Response(404, json={"detail": "Not found"})
+
+        app, _ = self._build_app(handler, max_avatar_bytes=128)
+        auth = {"Authorization": f"Bearer {token}"}
+
+        def chunked_body() -> Any:
+            for _ in range(5):
+                yield b"Z" * 64  # 320 bytes streamed with no Content-Length header
+
+        with TestClient(app) as client:
+            chunked_resp = client.put(
+                "/api/v1/player/avatar",
+                headers={**auth, "Content-Type": "application/octet-stream"},
+                content=chunked_body(),
+            )
+            bad_cl_resp = client.put(
+                "/api/v1/player/avatar",
+                headers={**auth, "Content-Length": "not-an-int"},
+                content=b"x",
+            )
+            neg_cl_resp = client.put(
+                "/api/v1/player/avatar",
+                headers={**auth, "Content-Length": "-5"},
+                content=b"x",
+            )
+
+        self.assertEqual(chunked_resp.status_code, 413)
+        self.assertEqual(chunked_resp.json()["error"]["code"], "PAYLOAD_TOO_LARGE")
+        self.assertEqual(bad_cl_resp.status_code, 400)
+        self.assertEqual(bad_cl_resp.json()["error"]["code"], "INVALID_CONTENT_LENGTH")
+        self.assertEqual(neg_cl_resp.status_code, 400)
+        self.assertEqual(neg_cl_resp.json()["error"]["code"], "INVALID_CONTENT_LENGTH")
+        self.assertFalse(cards_called)
+
+    def test_remaining_protected_routes_enforce_auth_and_proxy_cleanly(self) -> None:
+        jti = str(uuid.uuid4())
+        duel_id = str(uuid.uuid4())
+        token = mint_test_jwt(self.private_pem, jti=jti)
+        seen_upstream: list[tuple[str, str, str]] = []
+
+        def handler(request: Any) -> Any:
+            seen_upstream.append((request.method, request.url.host, request.url.path))
+            match (request.method, request.url.host, request.url.path):
+                case ("GET", "login", path) if path == f"/internal/sessions/{jti}":
+                    return httpx.Response(
+                        200,
+                        json={"jti": jti, "active": True, "revoked": False},
+                    )
+                case ("PATCH", "cards_team", "/team/swap"):
+                    return httpx.Response(200, json={"valid": True, "size": 5})
+                case ("GET", "duels", "/encounters"):
+                    return httpx.Response(200, json={"encounters": [{"id": "stage_1"}]})
+                case ("POST", "duels", "/duels"):
+                    return httpx.Response(201, json={"duel_id": duel_id, "state": "PlayerTurn"})
+                case _:
+                    return httpx.Response(404, json={"detail": "Not found"})
+
+        app, _ = self._build_app(handler)
+        protected_calls = [
+            ("post", "/api/v1/auth/logout"),
+            ("get", "/api/v1/auth/session"),
+            ("post", "/api/v1/player/initialize"),
+            ("get", "/api/v1/player/profile"),
+            ("put", "/api/v1/player/avatar"),
+            ("get", "/api/v1/player/avatar"),
+            ("get", "/api/v1/collection"),
+            ("get", "/api/v1/team"),
+            ("put", "/api/v1/team"),
+            ("patch", "/api/v1/team/swap"),
+            ("post", "/api/v1/team/validate"),
+            ("get", "/api/v1/encounters"),
+            ("post", "/api/v1/duels"),
+            ("get", "/api/v1/duels/active"),
+            ("get", "/api/v1/duels/history"),
+            ("get", f"/api/v1/duels/history/{duel_id}"),
+            ("get", f"/api/v1/duels/{duel_id}"),
+            ("post", f"/api/v1/duels/{duel_id}/action"),
+        ]
+        self.assertEqual(len(protected_calls), 18)
+
+        with TestClient(app) as client:
+            for method, path in protected_calls:
+                with self.subTest(unauth_method=method, unauth_path=path):
+                    unauth_resp = getattr(client, method)(path)
+                    self.assertEqual(unauth_resp.status_code, 401)
+                    self.assertEqual(unauth_resp.json()["error"]["code"], "MISSING_TOKEN")
+
+            auth = {"Authorization": f"Bearer {token}"}
+            swap_resp = client.patch(
+                "/api/v1/team/swap",
+                headers=auth,
+                json={"remove_instance_id": duel_id, "add_instance_id": str(uuid.uuid4())},
+            )
+            enc_resp = client.get("/api/v1/encounters", headers=auth)
+            start_resp = client.post(
+                "/api/v1/duels",
+                headers=auth,
+                json={
+                    "encounter_id": "stage_1",
+                    "active_instance_ids": [str(uuid.uuid4()) for _ in range(3)],
+                    "reserve_instance_ids": [str(uuid.uuid4()) for _ in range(2)],
+                },
+            )
+
+        self.assertEqual(swap_resp.status_code, 200)
+        self.assertEqual(enc_resp.status_code, 200)
+        self.assertEqual(start_resp.status_code, 201)
+        self.assertIn(("PATCH", "cards_team", "/team/swap"), seen_upstream)
+        self.assertIn(("GET", "duels", "/encounters"), seen_upstream)
+        self.assertIn(("POST", "duels", "/duels"), seen_upstream)
+
+    def test_login_session_check_connect_error_non_json_and_mismatched_jti_fail_closed(self) -> None:
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(self.private_pem, jti=jti)
+        expired_token = mint_test_jwt(self.private_pem, exp_offset_seconds=-120)
+        slash_jti_token = mint_test_jwt(self.private_pem, jti="bad/jti")
+
+        # 1. ConnectError talking to login -> 502 AUTH_UPSTREAM_ERROR
+        def connect_err_handler(request: Any) -> Any:
+            raise httpx.ConnectError("login down", request=request)
+
+        app_conn, settings_conn = self._build_app(connect_err_handler)
+        with TestClient(app_conn) as client:
+            r_conn = client.get("/api/v1/collection", headers={"Authorization": f"Bearer {token}"})
+            r_exp = client.get(
+                "/api/v1/collection",
+                headers={"Authorization": f"Bearer {expired_token}"},
+            )
+            r_basic = client.get(
+                "/api/v1/collection",
+                headers={"Authorization": "Basic dXNlcjpwYXNz"},
+            )
+            r_slash = client.get(
+                "/api/v1/collection",
+                headers={"Authorization": f"Bearer {slash_jti_token}"},
+            )
+            logs_conn = client.get(
+                "/internal/logs",
+                headers={"X-Internal-Service-Token": settings_conn.internal_service_token},
+            )
+
+        self.assertEqual(r_conn.status_code, 502)
+        self.assertEqual(r_conn.json()["error"]["code"], "AUTH_UPSTREAM_ERROR")
+        self.assertEqual(r_exp.status_code, 401)
+        self.assertEqual(r_exp.json()["error"]["code"], "TOKEN_EXPIRED")
+        self.assertEqual(r_basic.status_code, 401)
+        self.assertEqual(r_basic.json()["error"]["code"], "INVALID_AUTH_HEADER")
+        self.assertEqual(r_slash.status_code, 401)
+        self.assertEqual(r_slash.json()["error"]["code"], "INVALID_TOKEN")
+        ev_types = [ev["event_type"] for ev in logs_conn.json()["events"]]
+        self.assertIn("GATEWAY_UPSTREAM_ERROR", ev_types)
+        self.assertIn("GATEWAY_AUTH_REJECTED", ev_types)
+
+        # 2. Non-JSON HTML and mismatched jti from login -> 502 AUTH_UPSTREAM_ERROR
+        mode = {"step": "html"}
+
+        def bad_login_payload_handler(request: Any) -> Any:
+            if mode["step"] == "html":
+                return httpx.Response(200, text="<html>broken proxy</html>")
+            return httpx.Response(
+                200,
+                json={"jti": "mismatched-other-jti", "active": True, "revoked": False},
+            )
+
+        app_bad, settings_bad = self._build_app(bad_login_payload_handler)
+        with TestClient(app_bad) as client:
+            r_html = client.get("/api/v1/collection", headers={"Authorization": f"Bearer {token}"})
+            mode["step"] = "mismatch"
+            r_mismatch = client.get(
+                "/api/v1/collection",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            logs_bad = client.get(
+                "/internal/logs",
+                headers={"X-Internal-Service-Token": settings_bad.internal_service_token},
+            )
+
+        self.assertEqual(r_html.status_code, 502)
+        self.assertEqual(r_html.json()["error"]["code"], "AUTH_UPSTREAM_ERROR")
+        self.assertEqual(r_mismatch.status_code, 502)
+        self.assertEqual(r_mismatch.json()["error"]["code"], "AUTH_UPSTREAM_ERROR")
+        self.assertEqual(len(logs_bad.json()["events"]), 2)
+
+    def test_upstream_500_html_204_no_content_and_binary_headers_passthrough(self) -> None:
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(self.private_pem, jti=jti)
+        scenario_mode = {"kind": "html500"}
+
+        def handler(request: Any) -> Any:
+            if request.url.host == "login":
+                return httpx.Response(
+                    200,
+                    json={"jti": jti, "active": True, "revoked": False},
+                )
+            match scenario_mode["kind"]:
+                case "html500":
+                    return httpx.Response(
+                        500,
+                        text="<html>Internal Server Error</html>",
+                        headers={"content-type": "text/html"},
+                    )
+                case "no_content":
+                    return httpx.Response(204)
+                case "broken_json":
+                    return httpx.Response(
+                        200,
+                        content=b"{not-valid-json",
+                        headers={"content-type": "application/json"},
+                    )
+                case "plain_text":
+                    return httpx.Response(
+                        200,
+                        content=b"plain-ok",
+                        headers={"content-type": "text/plain"},
+                    )
+                case _:
+                    return httpx.Response(
+                        200,
+                        content=FAKE_PNG_BYTES,
+                        headers={
+                            "content-type": "image/png",
+                            "cache-control": "private, max-age=60",
+                            "content-disposition": 'inline; filename="avatar.png"',
+                        },
+                    )
+
+        app, settings = self._build_app(handler)
+        auth = {"Authorization": f"Bearer {token}"}
+        with TestClient(app) as client:
+            r_500 = client.get("/api/v1/cards")
+            scenario_mode["kind"] = "no_content"
+            r_204 = client.get("/api/v1/cards")
+            scenario_mode["kind"] = "broken_json"
+            r_bad_json = client.get("/api/v1/cards")
+            scenario_mode["kind"] = "plain_text"
+            r_text = client.get("/api/v1/cards")
+            scenario_mode["kind"] = "binary_headers"
+            r_bin = client.get("/api/v1/player/avatar", headers=auth)
+            logs_resp = client.get(
+                "/internal/logs",
+                headers={"X-Internal-Service-Token": settings.internal_service_token},
+            )
+
+        self.assertEqual(r_500.status_code, 500)
+        self.assertEqual(r_500.json()["error"]["code"], "UPSTREAM_ERROR")
+        self.assertEqual(r_204.status_code, 204)
+        self.assertEqual(r_204.content, b"")
+        self.assertEqual(r_bad_json.status_code, 200)
+        self.assertEqual(r_bad_json.content, b"{not-valid-json")
+        self.assertEqual(r_text.status_code, 200)
+        self.assertEqual(r_text.content, b"plain-ok")
+        self.assertEqual(r_bin.status_code, 200)
+        self.assertEqual(r_bin.headers.get("cache-control"), "private, max-age=60")
+        self.assertEqual(r_bin.headers.get("content-disposition"), 'inline; filename="avatar.png"')
+        self.assertIn(
+            "GATEWAY_UPSTREAM_ERROR",
+            [ev["event_type"] for ev in logs_resp.json()["events"]],
+        )
+
+    def test_production_lifespan_loads_env_and_closes_managed_http_client(self) -> None:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        import datetime
+
+        ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        subject = issuer = x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, "mesa-test-ca")])
+        now = datetime.datetime.now(datetime.timezone.utc)
+        ca_cert = (
+            x509.CertificateBuilder()
+            .subject_name(subject)
+            .issuer_name(issuer)
+            .public_key(ca_key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(minutes=5))
+            .not_valid_after(now + datetime.timedelta(days=1))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(ca_key, hashes.SHA256())
+        )
+        ca_pem = ca_cert.public_bytes(serialization.Encoding.PEM).decode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path = Path(tmpdir) / "ca.crt"
+            jwt_pub_path = Path(tmpdir) / "jwt_public.pem"
+            ca_path.write_text(ca_pem, encoding="utf-8")
+            jwt_pub_path.write_text(self.public_pem, encoding="utf-8")
+
+            env_overrides = {
+                "CA_CERT_PATH": str(ca_path),
+                "JWT_PUBLIC_KEY_PATH": str(jwt_pub_path),
+                "INTERNAL_SERVICE_TOKEN": "prod-lifespan-token-123456",
+                "ALLOWED_ORIGINS": "https://localhost:4173,http://localhost:4173",
+            }
+            with patch.dict(os.environ, env_overrides, clear=False):
+                prod_app = create_app()
+                with TestClient(prod_app) as client:
+                    health_resp = client.get("/health")
+                    managed_client = prod_app.state.http_client
+                    self.assertFalse(managed_client.is_closed)
+
+                self.assertEqual(health_resp.status_code, 200)
+                self.assertEqual(health_resp.json()["service"], "gateway")
+                self.assertTrue(managed_client.is_closed)
 
 
 @unittest.skipUnless(

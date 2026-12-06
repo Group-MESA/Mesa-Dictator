@@ -235,9 +235,8 @@ def decode_and_verify_jwt(raw_token: str, public_key_pem: str) -> VerifiedTokenC
     except (jwt.PyJWTError, ValueError, TypeError) as exc:
         raise GatewayError(401, "INVALID_TOKEN", "Invalid access token.") from exc
 
-    # [PLACEHOLDER:JWT_CLAIMS_CONTRACT]
-    # Allineare con Simone (`login:8002`) i claim emessi in POST /token:
-    # sub (UUID player), jti (UUID sessione), exp, iat, token_type="access", username opzionale.
+    # Aligned with login:8002 (`JWTManager.issue_access_token`):
+    # sub (UUID player), jti (UUID session), exp, iat, token_type="access", username (optional here).
     match claims:
         case {
             "sub": str(user_id),
@@ -272,21 +271,42 @@ def decode_and_verify_jwt(raw_token: str, public_key_pem: str) -> VerifiedTokenC
             )
 
 
-def evaluate_session_status(status_code: int, payload: Any) -> None:
+def evaluate_session_status(
+    status_code: int,
+    payload: Any,
+    *,
+    expected_jti: str | None = None,
+) -> None:
     """Evaluate GET /internal/sessions/{jti} response from login service (US-05)."""
-    # [PLACEHOLDER:LOGIN_SESSION_CONTRACT]
-    # Contratto atteso da Simone (`login:8002` GET /internal/sessions/{jti}):
-    # 200 OK {"jti": str, "active": bool, "revoked": bool}.
-    # Confermare in integrazione la risposta per jti scaduto/non presente su login-redis.
+    # Aligned with login:8002 (`GET /internal/sessions/{jti}` -> InternalSessionStatusResponse):
+    # always returns 200 OK {"jti": str, "active": bool, "revoked": bool}, including
+    # {"active": False, "revoked": False} when a session key expired or was evicted in login-redis.
+    # Any non-200 status (including 401/403/404/422/5xx) or mismatched jti fails closed with 502.
     match (status_code, payload):
-        case (200, {"active": True, "revoked": False}):
-            return
-        case (200, {"revoked": True}) | (200, {"active": False}) | (401, _) | (404, _):
-            raise GatewayError(
-                401,
-                "SESSION_REVOKED",
-                "Session has been revoked or is no longer active.",
-            )
+        case (200, {"active": bool(active), "revoked": bool(revoked), **rest}):
+            match rest.get("jti"):
+                case None:
+                    pass
+                case str(resp_jti) if resp_jti.strip() and (
+                    expected_jti is None or resp_jti.strip() == expected_jti
+                ):
+                    pass
+                case _:
+                    raise GatewayError(
+                        502,
+                        "AUTH_UPSTREAM_ERROR",
+                        "Invalid or mismatched jti in session verification response.",
+                        details={"upstream_status": status_code},
+                    )
+            match (active, revoked):
+                case (True, False):
+                    return
+                case _:
+                    raise GatewayError(
+                        401,
+                        "SESSION_REVOKED",
+                        "Session has been revoked or is no longer active.",
+                    )
         case _:
             raise GatewayError(
                 502,
