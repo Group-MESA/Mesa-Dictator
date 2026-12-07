@@ -21,9 +21,9 @@
 - [ ] **Gateway (Antonio)**: [src/backend/gateway/TODO.md](./src/backend/gateway/TODO.md)
 - [ ] **Registration (Simone)**: [src/backend/registration/TODO.md](./src/backend/registration/TODO.md)
 - [ ] **Login (Simone)**: [src/backend/login/TODO.md](./src/backend/login/TODO.md)
-- [ ] **Cards & Team (Enrico)**: [src/backend/cards_team/TODO.md](./src/backend/cards_team/TODO.md)
-- [ ] **Duels (Enrico)**: [src/backend/duels/TODO.md](./src/backend/duels/TODO.md)
-- [ ] **Logger (Mario)**: [src/backend/logger/TODO.md](./src/backend/logger/TODO.md)
+- [x] **Cards & Team (Enrico)**: [src/backend/cards_team/TODO.md](./src/backend/cards_team/TODO.md)
+- [x] **Duels (Enrico)**: [src/backend/duels/TODO.md](./src/backend/duels/TODO.md)
+- [x] **Logger (Mario)**: [src/backend/logger/TODO.md](./src/backend/logger/TODO.md)
 - [ ] **Frontend Standalone (Enrico + team)**: [src/frontend/TODO.md](./src/frontend/TODO.md)
 
 ## 3. User Stories da Implementare & Verificare End-to-End
@@ -31,32 +31,32 @@
 ### RED — Obbligatorie
 - [ ] **US-01**: Creazione account (`POST /api/v1/auth/register`) con Argon2id + pepper, cifratura DEK/KEK e aggiornamento Bloom Filter.
 - [ ] **US-02**: Login OAuth2 Password Grant (`POST /api/v1/auth/token`) con Bloom Filter check + JWT `RS256`.
-- [ ] **US-03**: Ripristino stato e progressi al rientro (`GET /api/v1/player/profile`, `GET /api/v1/duels/active`).
-- [ ] **US-09**: Visualizzazione carte possedute (`GET /api/v1/collection`).
-- [ ] **US-10**: Consultazione catalogo completo carte (`GET /api/v1/cards`).
-- [ ] **US-11**: Dettagli e immagine singola carta (`GET /api/v1/cards/{card_id}`, `GET /api/v1/cards/{card_id}/image`).
-- [ ] **US-12**: Assegnazione carta reward a fine vittoria (`duels -> cards_team`, stage ripetibili, Boss `gabibbo` escluso dai drop).
-- [ ] **US-14**: Creazione team da 5 carte possedute (`PUT /api/v1/team`).
-- [ ] **US-15**: Sostituzione/rimozione carte nel team (`PUT /api/v1/team`, `PATCH /api/v1/team/swap`).
-- [ ] **US-16**: Validazione regole team con motivo esplicito (`POST /api/v1/team/validate`, `PUT /api/v1/team`).
-- [ ] **US-17**: Lista encounter lineare (`stage_1`..`stage_8` Boss Gabibbo) con difficoltà, team nemico, reward rate, `escape_probability: 1.0`, stato sblocco (`GET /api/v1/encounters`).
-- [ ] **US-18**: Avvio encounter con 3 carte in campo + 2 in riserva (`POST /api/v1/duels`).
-- [ ] **US-19**: Risoluzione scontro secondo regole (danno, Carisma, Faction Bonus solo su tavolo omogeneo `DX`/`SX`, passive Lv.3 + Boss Gabibbo).
-- [ ] **US-20**: Visualizzazione risultato finale encounter e team usato (`GET /api/v1/duels/{duel_id}`).
-- [ ] **US-23**: Lista encounter completati (`GET /api/v1/duels/history`).
-- [ ] **US-24**: Dettagli e statistiche singolo encounter passato (`GET /api/v1/duels/history/{duel_id}`).
+- [x] **US-03**: Ripristino stato e progressi al rientro (`GET /api/v1/player/profile`, `GET /api/v1/duels/active`).
+- [x] **US-09**: Visualizzazione carte possedute (`GET /api/v1/collection`).
+- [x] **US-10**: Consultazione catalogo completo carte (`GET /api/v1/cards`).
+- [x] **US-11**: Dettagli e immagine singola carta (`GET /api/v1/cards/{card_id}`, `GET /api/v1/cards/{card_id}/image`).
+- [x] **US-12**: Assegnazione carta reward a fine vittoria (`duels -> cards_team`, stage ripetibili, Boss `gabibbo` escluso dai drop).
+- [x] **US-14**: Creazione team da 5 carte possedute (`PUT /api/v1/team`).
+- [x] **US-15**: Sostituzione/rimozione carte nel team (`PUT /api/v1/team`, `PATCH /api/v1/team/swap`).
+- [x] **US-16**: Validazione regole team con motivo esplicito (`POST /api/v1/team/validate`, `PUT /api/v1/team`).
+- [x] **US-17**: Lista encounter lineare (`stage_1`..`stage_8` Boss Gabibbo) con difficoltà, team nemico, reward rate, `escape_probability: 1.0`, stato sblocco (`GET /api/v1/encounters`).
+- [x] **US-18**: Avvio encounter con 3 carte in campo + 2 in riserva (`POST /api/v1/duels`).
+- [x] **US-19**: Risoluzione scontro secondo regole (danno, Carisma, Faction Bonus solo su tavolo omogeneo `DX`/`SX`, passive Lv.3 + Boss Gabibbo).
+- [x] **US-20**: Visualizzazione risultato finale encounter e team usato (`GET /api/v1/duels/{duel_id}`).
+- [x] **US-23**: Lista encounter completati (`GET /api/v1/duels/history`).
+- [x] **US-24**: Dettagli e statistiche singolo encounter passato (`GET /api/v1/duels/history/{duel_id}`).
 - [ ] **US-28**: Interfaccia utente SvelteKit standalone utilizzabile senza tool tecnici.
 
 ### YELLOW — Obbligatorie
 - [ ] **US-05**: Protezione sessione/account: token scaduto, invalido o revocato via logout $\rightarrow$ `401 Unauthorized` su tutte le rotte protette.
-- [ ] **US-06**: Ricezione automatica di 5 carte starter Lv.1 all'inizializzazione (`POST /api/v1/player/initialize`).
-- [ ] **US-25**: Persistenza crash-safe su `duels-redis` (AOF) + checkpoint `duels.db` per riprendere il duello esatto dalla FSM (`GET /api/v1/duels/active`).
+- [x] **US-06**: Ricezione automatica di 5 carte starter Lv.1 all'inizializzazione (`POST /api/v1/player/initialize`).
+- [x] **US-25**: Persistenza crash-safe su `duels-redis` (AOF) + checkpoint `duels.db` per riprendere il duello esatto dalla FSM (`GET /api/v1/duels/active`).
 
 ### GREEN — Opzionali Implementate (Bonus Points)
-- [ ] **US-04**: Upload/visualizzazione avatar giocatore con controllo magic bytes e size max 2 MiB (`PUT/GET /api/v1/player/avatar`).
-- [ ] **US-08**: Scelta fazione iniziale `DX` / `SX` con bonus attivo su tavolo omogeneo.
-- [ ] **US-21**: Fuga volontaria `ESCAPE` assicurata al 100% senza tiro probabilistico (`POST /api/v1/duels/{duel_id}/action`).
-- [ ] **US-22**: Azioni tattiche a turno (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`) via `match ... case` e pacchetti JSON `DuelStateSnapshot`.
+- [x] **US-04**: Upload/visualizzazione avatar giocatore con controllo magic bytes e size max 2 MiB (`PUT/GET /api/v1/player/avatar`).
+- [x] **US-08**: Scelta fazione iniziale `DX` / `SX` con bonus attivo su tavolo omogeneo.
+- [x] **US-21**: Fuga volontaria `ESCAPE` assicurata al 100% senza tiro probabilistico (`POST /api/v1/duels/{duel_id}/action`).
+- [x] **US-22**: Azioni tattiche a turno (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`) via `match ... case` e pacchetti JSON `DuelStateSnapshot`.
 
 ### GREEN — Dichiarate Not Supported
 - `US-07`, `US-13`, `US-26`, `US-27` (già marcate *NOT SUPPORTED* in [docs_blob/acceptance-criteria.pdf](./docs_blob/acceptance-criteria.pdf)).
