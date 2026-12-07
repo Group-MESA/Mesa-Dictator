@@ -17,6 +17,13 @@ from .service import (
 )
 
 HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains"
+_PRIVATE_NO_STORE_PREFIXES: tuple[str, ...] = (
+    "/api/v1/player/",
+    "/api/v1/collection",
+    "/api/v1/team",
+    "/api/v1/encounters",
+    "/api/v1/duels",
+)
 
 
 def _apply_security_headers(response: Response, *, request_id: str, path: str) -> None:
@@ -27,6 +34,8 @@ def _apply_security_headers(response: Response, *, request_id: str, path: str) -
     response.headers["X-Request-ID"] = request_id
     if path.startswith("/api/v1/auth/") or path.startswith("/internal/"):
         response.headers["Cache-Control"] = "no-store"
+    elif path.startswith(_PRIVATE_NO_STORE_PREFIXES):
+        response.headers.setdefault("Cache-Control", "no-store")
 
 
 def _resolve_rate_limit_bucket(method: str, path: str) -> str | None:
@@ -88,7 +97,32 @@ class RequestContextAndSecurityMiddleware(BaseHTTPMiddleware):
                 _apply_security_headers(response, request_id=request_id, path=path)
                 return response
 
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            log_buffer_err: AuditLogBuffer | None = getattr(
+                request.app.state, "log_buffer", None
+            )
+            if log_buffer_err is not None:
+                await log_buffer_err.record(
+                    "GATEWAY_INTERNAL_ERROR",
+                    level="ERROR",
+                    request_id=request_id,
+                    message="Unhandled exception inside API Gateway",
+                    metadata={
+                        "error_type": type(exc).__name__,
+                        "method": request.method,
+                        "path": path,
+                    },
+                )
+            response = JSONResponse(
+                status_code=500,
+                content=build_error_payload(
+                    "INTERNAL_SERVER_ERROR",
+                    "An unexpected internal server error occurred.",
+                    request_id=request_id,
+                ),
+            )
         _apply_security_headers(response, request_id=request_id, path=path)
         return response
 

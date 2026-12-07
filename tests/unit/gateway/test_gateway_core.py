@@ -67,7 +67,7 @@ class TestGatewayConfig(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        _, cls.public_pem = generate_rsa_keypair_pem()
+        cls.private_pem, cls.public_pem = generate_rsa_keypair_pem()
 
     def _create_temp_secrets(self, tmpdir: str) -> tuple[Path, Path]:
         ca_path = Path(tmpdir) / "ca.crt"
@@ -206,11 +206,13 @@ class TestGatewayConfig(unittest.TestCase):
                 "ALLOWED_ORIGIN": "https://localhost:4173,http://localhost:4173",
                 "AUTH_RATE_LIMIT_REQUESTS": "30",
                 "AUTH_RATE_LIMIT_WINDOW_SECONDS": "120",
+                "MAX_REQUEST_BODY_BYTES": "524288",
             }
             settings = load_settings(env)
             self.assertIsInstance(settings, GatewaySettings)
             self.assertEqual(settings.service_name, "gateway")
             self.assertEqual(settings.port, 8443)
+            self.assertEqual(settings.max_request_body_bytes, 524288)
             self.assertEqual(str(settings.ca_cert_path), str(ca_path))
             self.assertEqual(str(settings.jwt_public_key_path), str(jwt_pub_path))
             self.assertEqual(settings.jwt_public_key_pem.strip(), self.public_pem.strip())
@@ -277,6 +279,36 @@ class TestGatewayConfig(unittest.TestCase):
                 with self.subTest(bad_env=bad_env):
                     with self.assertRaises(ConfigError):
                         load_settings(bad_env)
+
+    def test_load_settings_rejects_corrupted_or_non_rsa_jwt_public_key(self) -> None:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        ec_key = ec.generate_private_key(ec.SECP256R1())
+        ec_pub_pem = ec_key.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, _ = self._create_temp_secrets(tmpdir)
+            for label, bad_pem in (
+                ("plain_text", "NOT A VALID RSA KEY AT ALL"),
+                ("truncated_pem", "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"),
+                ("private_key_by_mistake", self.private_pem),
+                ("ec_non_rsa_key", ec_pub_pem),
+            ):
+                with self.subTest(case=label):
+                    bad_key_path = Path(tmpdir) / f"{label}.pem"
+                    bad_key_path.write_text(bad_pem, encoding="utf-8")
+                    with self.assertRaises(ConfigError):
+                        load_settings(
+                            {
+                                "CA_CERT_PATH": str(ca_path),
+                                "JWT_PUBLIC_KEY_PATH": str(bad_key_path),
+                                "INTERNAL_SERVICE_TOKEN": "strong-internal-token-12345",
+                            }
+                        )
 
 
 class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
@@ -768,6 +800,31 @@ class TestSlidingWindowRateLimiter(unittest.TestCase):
             SlidingWindowRateLimiter(max_requests=0, window_seconds=60)
         with self.assertRaises(ValueError):
             SlidingWindowRateLimiter(max_requests=10, window_seconds=0)
+        with self.assertRaises(ValueError):
+            SlidingWindowRateLimiter(max_requests=10, window_seconds=60, max_buckets=0)
+
+    def test_prunes_expired_buckets_and_enforces_max_buckets_bound(self) -> None:
+        now = [1000.0]
+        limiter = SlidingWindowRateLimiter(
+            max_requests=2,
+            window_seconds=60,
+            clock=lambda: now[0],
+            max_buckets=3,
+        )
+        for ip in ("10.0.0.1", "10.0.0.2", "10.0.0.3"):
+            self.assertTrue(limiter.check(ip, route_bucket="auth_token")[0])
+        self.assertEqual(len(limiter._buckets), 3)
+
+        # Advance past window: stale buckets must be pruned before inserting a new IP
+        now[0] = 1070.0
+        self.assertTrue(limiter.check("10.0.0.4", route_bucket="auth_token")[0])
+        self.assertEqual(len(limiter._buckets), 1)
+
+        # Fill all 3 buckets within the active window, then add a 4th live IP -> strictly <= 3
+        self.assertTrue(limiter.check("10.0.0.5", route_bucket="auth_token")[0])
+        self.assertTrue(limiter.check("10.0.0.6", route_bucket="auth_token")[0])
+        self.assertTrue(limiter.check("10.0.0.7", route_bucket="auth_token")[0])
+        self.assertLessEqual(len(limiter._buckets), 3)
 
 
 class TestRoutingAndPathValidation(unittest.TestCase):
@@ -938,6 +995,9 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
             "X-Internal-Service-Token": "spoofed-client-token",
             "x-internal-foo": "spoofed-extra",
             "X-INTERNAL-DEBUG": "true",
+            "X-Custom-Latin1": "caffè",
+            "X-CRLF-Inject": "ok\r\nX-Evil: 1",
+            "Bad Name": "value",
             "Authorization": "Bearer header.payload.signature",
             "Content-Type": "application/json",
             "Accept": "application/json",
@@ -948,6 +1008,9 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
         self.assertNotIn("x-internal-service-token", lowered)
         self.assertNotIn("x-internal-foo", lowered)
         self.assertNotIn("x-internal-debug", lowered)
+        self.assertNotIn("x-custom-latin1", lowered)
+        self.assertNotIn("x-crlf-inject", lowered)
+        self.assertNotIn("bad name", lowered)
         self.assertEqual(lowered.get("authorization"), "Bearer header.payload.signature")
         self.assertEqual(lowered.get("content-type"), "application/json")
         self.assertEqual(lowered.get("x-request-id"), "req-fixed-123")
@@ -1035,12 +1098,19 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
         self.assertTrue(bool(normalized_list["error"].get("details")))
 
     def test_normalize_upstream_error_handles_plain_string_and_non_json(self) -> None:
-        for raw_body in ("<html>502 Bad Gateway</html>", "", None, 500):
+        for raw_body in (
+            "<html>502 Bad Gateway</html>",
+            "",
+            None,
+            500,
+            {"error": {"code": "", "message": "   "}},
+            {"detail": "   "},
+        ):
             with self.subTest(raw_body=raw_body):
                 normalized = normalize_upstream_error(502, raw_body, request_id="req-502")
                 self.assertIn("error", normalized)
-                self.assertTrue(bool(normalized["error"]["code"]))
-                self.assertTrue(bool(normalized["error"]["message"]))
+                self.assertTrue(bool(normalized["error"]["code"].strip()))
+                self.assertTrue(bool(normalized["error"]["message"].strip()))
                 self.assertEqual(normalized["error"]["request_id"], "req-502")
 
     def test_normalize_upstream_error_dict_detail_and_all_default_codes(self) -> None:
@@ -1058,8 +1128,10 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
             (401, "UNAUTHORIZED"),
             (403, "FORBIDDEN"),
             (404, "NOT_FOUND"),
+            (405, "METHOD_NOT_ALLOWED"),
             (409, "CONFLICT"),
             (413, "PAYLOAD_TOO_LARGE"),
+            (415, "UNSUPPORTED_MEDIA_TYPE"),
             (422, "VALIDATION_ERROR"),
             (429, "RATE_LIMIT_EXCEEDED"),
             (502, "UPSTREAM_BAD_GATEWAY"),

@@ -91,12 +91,14 @@ class TestGatewayApp(unittest.TestCase):
         rate_limit_requests: int = 20,
         rate_limit_window: int = 60,
         max_avatar_bytes: int = 2_621_440,
+        max_request_body_bytes: int = 1_048_576,
     ) -> tuple[Any, Any]:
         settings = make_test_settings(
             self.public_pem,
             rate_limit_requests=rate_limit_requests,
             rate_limit_window=rate_limit_window,
             max_avatar_bytes=max_avatar_bytes,
+            max_request_body_bytes=max_request_body_bytes,
         )
         mock_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
         app = create_app(settings=settings, http_client=mock_client)
@@ -601,6 +603,7 @@ class TestGatewayApp(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         schema = resp.json()
+        self.assertEqual(schema["info"]["version"], "1.0.0")
         paths = schema.get("paths", {})
         expected_operations = {
             ("get", "/health"),
@@ -647,7 +650,7 @@ class TestGatewayApp(unittest.TestCase):
         with TestClient(app) as client:
             resp = client.get(
                 "/internal/logs",
-                params={"limit": 999},
+                params={"limit": "<script>alert(1)</script>"},
                 headers={
                     "X-Internal-Service-Token": settings.internal_service_token,
                     "X-Request-ID": "req-validation-422",
@@ -658,7 +661,11 @@ class TestGatewayApp(unittest.TestCase):
         body = resp.json()
         self.assertEqual(body["error"]["code"], "VALIDATION_ERROR")
         self.assertEqual(body["error"]["request_id"], "req-validation-422")
-        self.assertIn("errors", body["error"]["details"])
+        errors = body["error"]["details"]["errors"]
+        self.assertTrue(len(errors) >= 1)
+        for err_item in errors:
+            self.assertNotIn("input", err_item)
+        self.assertNotIn("<script>", resp.text)
 
     def test_upstream_read_timeout_returns_504_on_session_and_proxy(self) -> None:
         jti = str(uuid.uuid4())
@@ -1144,6 +1151,205 @@ class TestGatewayApp(unittest.TestCase):
                 self.assertEqual(health_resp.status_code, 200)
                 self.assertEqual(health_resp.json()["service"], "gateway")
                 self.assertTrue(managed_client.is_closed)
+
+    def test_unhandled_exception_returns_uniform_500_json_with_security_headers_and_cors(self) -> None:
+        def boom_handler(request: Any) -> Any:
+            raise RuntimeError("secret-internal-stack-detail")
+
+        app, settings = self._build_app(boom_handler)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.get(
+                "/api/v1/cards",
+                headers={
+                    "X-Request-ID": "req-500-boom",
+                    "Origin": "http://localhost:4173",
+                },
+            )
+            logs_resp = client.get(
+                "/internal/logs",
+                headers={"X-Internal-Service-Token": settings.internal_service_token},
+            )
+
+        self.assertEqual(resp.status_code, 500)
+        body = resp.json()
+        self.assertEqual(body["error"]["code"], "INTERNAL_SERVER_ERROR")
+        self.assertEqual(body["error"]["request_id"], "req-500-boom")
+        self.assertNotIn("secret-internal-stack-detail", resp.text)
+        self.assertEqual(resp.headers.get("x-request-id"), "req-500-boom")
+        self.assertIn("strict-transport-security", resp.headers)
+        self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(resp.headers.get("x-frame-options"), "DENY")
+        self.assertEqual(resp.headers.get("access-control-allow-origin"), "http://localhost:4173")
+        self.assertIn(
+            "GATEWAY_INTERNAL_ERROR",
+            [ev["event_type"] for ev in logs_resp.json()["events"]],
+        )
+        self.assertNotIn("secret-internal-stack-detail", logs_resp.text)
+
+    def test_non_avatar_routes_enforce_default_max_request_body_bytes(self) -> None:
+        registration_called = False
+
+        def handler(request: Any) -> Any:
+            nonlocal registration_called
+            registration_called = True
+            return httpx.Response(201, json={"ok": True})
+
+        app, _ = self._build_app(handler, max_request_body_bytes=256)
+        with TestClient(app) as client:
+            resp = client.post(
+                "/api/v1/auth/register",
+                headers={"Content-Type": "application/json"},
+                content=b"{" + (b"a" * 512) + b"}",
+            )
+
+        self.assertEqual(resp.status_code, 413)
+        self.assertEqual(resp.json()["error"]["code"], "PAYLOAD_TOO_LARGE")
+        self.assertFalse(registration_called)
+
+    def test_binary_304_not_modified_etag_and_private_no_store_headers(self) -> None:
+        jti = str(uuid.uuid4())
+        token = mint_test_jwt(self.private_pem, jti=jti)
+        step = {"mode": "image_200"}
+
+        def handler(request: Any) -> Any:
+            if request.url.host == "login":
+                return httpx.Response(
+                    200,
+                    json={"jti": jti, "active": True, "revoked": False},
+                )
+            match (request.url.host, request.url.path, step["mode"]):
+                case ("cards_team", "/cards/pinochet/image", "image_200"):
+                    return httpx.Response(
+                        200,
+                        content=FAKE_JPEG_BYTES,
+                        headers={
+                            "content-type": "image/jpeg",
+                            "etag": '"card-etag-1"',
+                            "last-modified": "Fri, 04 Dec 2026 13:36:43 GMT",
+                        },
+                    )
+                case ("cards_team", "/cards/pinochet/image", "image_304"):
+                    return httpx.Response(
+                        304,
+                        headers={
+                            "etag": '"card-etag-1"',
+                            "last-modified": "Fri, 04 Dec 2026 13:36:43 GMT",
+                        },
+                    )
+                case ("cards_team", "/collection", _):
+                    return httpx.Response(200, json={"count": 0, "cards": []})
+                case _:
+                    return httpx.Response(404, json={"detail": "Not found"})
+
+        app, _ = self._build_app(handler)
+        with TestClient(app) as client:
+            r_200 = client.get("/api/v1/cards/pinochet/image")
+            step["mode"] = "image_304"
+            r_304 = client.get(
+                "/api/v1/cards/pinochet/image",
+                headers={"If-None-Match": '"card-etag-1"'},
+            )
+            r_priv = client.get(
+                "/api/v1/collection",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        self.assertEqual(r_200.status_code, 200)
+        self.assertEqual(r_200.headers.get("etag"), '"card-etag-1"')
+        self.assertEqual(r_200.headers.get("last-modified"), "Fri, 04 Dec 2026 13:36:43 GMT")
+
+        self.assertEqual(r_304.status_code, 304)
+        self.assertEqual(r_304.content, b"")
+        self.assertNotIn("content-type", r_304.headers)
+        self.assertEqual(r_304.headers.get("etag"), '"card-etag-1"')
+
+        self.assertEqual(r_priv.status_code, 200)
+        self.assertEqual(r_priv.headers.get("cache-control"), "no-store")
+
+    def test_method_not_allowed_returns_405_and_error_headers_preserved(self) -> None:
+        def handler(request: Any) -> Any:
+            match (request.method, request.url.host, request.url.path):
+                case ("POST", "registration", "/register"):
+                    return httpx.Response(
+                        429,
+                        json={"error": {"code": "UPSTREAM_RATE_LIMIT", "message": "Slow down"}},
+                        headers={"Retry-After": "42"},
+                    )
+                case ("POST", "login", "/token"):
+                    return httpx.Response(
+                        401,
+                        json={"error": {"code": "INVALID_CREDENTIALS", "message": "Bad creds"}},
+                        headers={"WWW-Authenticate": "Bearer"},
+                    )
+                case _:
+                    return httpx.Response(404, json={"detail": "Not found"})
+
+        app, _ = self._build_app(handler)
+        with TestClient(app) as client:
+            r_405 = client.delete("/api/v1/cards", headers={"X-Request-ID": "req-405-del"})
+            r_429 = client.post("/api/v1/auth/register", json={"username": "a", "password": "b"})
+            r_401 = client.post("/api/v1/auth/token", data={"username": "a", "password": "b"})
+
+        self.assertEqual(r_405.status_code, 405)
+        self.assertEqual(r_405.json()["error"]["code"], "METHOD_NOT_ALLOWED")
+        self.assertEqual(r_405.json()["error"]["request_id"], "req-405-del")
+        self.assertIn("GET", r_405.headers.get("allow", ""))
+
+        self.assertEqual(r_429.status_code, 429)
+        self.assertEqual(r_429.headers.get("retry-after"), "42")
+
+        self.assertEqual(r_401.status_code, 401)
+        self.assertEqual(r_401.headers.get("www-authenticate"), "Bearer")
+
+    def test_non_ascii_latin1_header_is_dropped_without_500_crash(self) -> None:
+        captured_headers: list[dict[str, str]] = []
+
+        def handler(request: Any) -> Any:
+            captured_headers.append(dict(request.headers))
+            return httpx.Response(200, json={"cards": []})
+
+        gw_app, _ = self._build_app(handler)
+
+        async def run_asgi() -> tuple[int, bytes]:
+            sent: list[dict[str, Any]] = []
+
+            async def receive() -> dict[str, Any]:
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(message: dict[str, Any]) -> None:
+                sent.append(message)
+
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "https",
+                "path": "/api/v1/cards",
+                "raw_path": b"/api/v1/cards",
+                "query_string": b"",
+                "headers": [
+                    (b"host", b"localhost:8443"),
+                    (b"accept", b"application/json"),
+                    (b"x-custom-note", b"caff\xe8"),
+                ],
+                "client": ("127.0.0.1", 55555),
+                "server": ("localhost", 8443),
+            }
+            async with gw_app.router.lifespan_context(gw_app):
+                await gw_app(scope, receive, send)
+
+            start = next(m for m in sent if m["type"] == "http.response.start")
+            body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+            return start["status"], body
+
+        status_code, raw_body = asyncio.run(run_asgi())
+        self.assertEqual(status_code, 200)
+        self.assertIn(b'"cards"', raw_body)
+        self.assertEqual(len(captured_headers), 1)
+        lowered = {k.lower(): v for k, v in captured_headers[0].items()}
+        self.assertNotIn("x-custom-note", lowered)
+        self.assertEqual(lowered.get("accept"), "application/json")
 
 
 @unittest.skipUnless(

@@ -101,6 +101,7 @@ def make_test_settings(
     rate_limit_requests: int = 20,
     rate_limit_window: int = 60,
     max_avatar_bytes: int = 2_621_440,
+    max_request_body_bytes: int = 1_048_576,
 ) -> GatewaySettings:
     """Build an isolated ``GatewaySettings`` instance using in-memory secrets."""
     ensure_gateway_on_syspath()
@@ -124,5 +125,6 @@ def make_test_settings(
         auth_rate_limit_window_seconds=rate_limit_window,
         upstream_timeout_seconds=10.0,
         max_avatar_upload_bytes=max_avatar_bytes,
+        max_request_body_bytes=max_request_body_bytes,
         log_buffer_maxlen=1000,
     )

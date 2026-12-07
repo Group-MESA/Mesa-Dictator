@@ -6,10 +6,10 @@ import os
 import ssl
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -17,7 +17,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__
 from .config import GatewaySettings, load_settings
 from .log_buffer import AuditLogBuffer
-from .middleware import RequestContextAndSecurityMiddleware, configure_cors
+from .middleware import (
+    RequestContextAndSecurityMiddleware,
+    _apply_security_headers,
+    configure_cors,
+)
 from .routes import router
 from .service import (
     GatewayError,
@@ -49,6 +53,20 @@ def _extract_request_id(request: Request) -> str:
     if isinstance(existing, str) and existing:
         return existing
     return resolve_request_id(request.headers.get("X-Request-ID"))
+
+
+def _sanitize_validation_errors(raw_errors: Any) -> list[dict[str, Any]]:
+    """Strip echoed raw user inputs from Pydantic validation errors."""
+    cleaned: list[dict[str, Any]] = []
+    if not isinstance(raw_errors, (list, tuple)):
+        return cleaned
+    for err in raw_errors:
+        match err:
+            case {"loc": loc, "msg": str(msg), "type": str(err_type)}:
+                cleaned.append({"loc": list(loc), "msg": msg, "type": err_type})
+            case _:
+                cleaned.append({"msg": "Invalid input."})
+    return cleaned
 
 
 def create_app(
@@ -161,7 +179,7 @@ def create_app(
                 "VALIDATION_ERROR",
                 "Request validation failed.",
                 request_id=request_id,
-                details={"errors": jsonable_encoder(exc.errors())},
+                details={"errors": _sanitize_validation_errors(exc.errors())},
             ),
         )
 
@@ -181,6 +199,23 @@ def create_app(
             content=payload,
             headers=exc.headers or None,
         )
+
+    @gateway_app.exception_handler(Exception)
+    async def handle_unhandled_exception(
+        request: Request,
+        exc: Exception,
+    ) -> JSONResponse:
+        request_id = _extract_request_id(request)
+        response = JSONResponse(
+            status_code=500,
+            content=build_error_payload(
+                "INTERNAL_SERVER_ERROR",
+                "An unexpected internal server error occurred.",
+                request_id=request_id,
+            ),
+        )
+        _apply_security_headers(response, request_id=request_id, path=request.url.path)
+        return response
 
     gateway_app.include_router(router)
     return gateway_app
