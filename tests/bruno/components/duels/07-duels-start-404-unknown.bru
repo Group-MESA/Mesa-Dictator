@@ -1,0 +1,40 @@
+meta {
+  name: 07-duels-start-404-unknown
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/duels
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "encounter_id": "stage_99",
+    "active_instance_ids": [
+      "{{card_1}}",
+      "{{card_2}}",
+      "{{card_3}}"
+    ],
+    "reserve_instance_ids": [
+      "{{card_4}}",
+      "{{card_5}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("error code is ENCOUNTER_NOT_FOUND", function () {
+    expect(res.getBody().error.code).to.equal("ENCOUNTER_NOT_FOUND");
+  });
+}

@@ -1,0 +1,40 @@
+meta {
+  name: 06-duels-start-403-locked
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/duels
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "encounter_id": "stage_2",
+    "active_instance_ids": [
+      "{{card_1}}",
+      "{{card_2}}",
+      "{{card_3}}"
+    ],
+    "reserve_instance_ids": [
+      "{{card_4}}",
+      "{{card_5}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+
+  test("error code is ENCOUNTER_LOCKED", function () {
+    expect(res.getBody().error.code).to.equal("ENCOUNTER_LOCKED");
+  });
+}

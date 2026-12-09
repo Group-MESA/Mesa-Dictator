@@ -1,0 +1,40 @@
+meta {
+  name: 08-duels-start-422-invalid-deploy
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/duels
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "encounter_id": "stage_1",
+    "active_instance_ids": [
+      "{{card_1}}",
+      "{{card_2}}",
+      "99999999-9999-4999-8999-999999999999"
+    ],
+    "reserve_instance_ids": [
+      "{{card_4}}",
+      "{{card_5}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error code is INVALID_DEPLOYMENT", function () {
+    expect(res.getBody().error.code).to.equal("INVALID_DEPLOYMENT");
+  });
+}

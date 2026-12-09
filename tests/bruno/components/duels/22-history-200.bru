@@ -1,0 +1,28 @@
+meta {
+  name: 22-history-200
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{base_url}}/duels/history
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("lists completed encounter in history", function () {
+    const body = res.getBody();
+    expect(body.count).to.be.at.least(1);
+    expect(body.history[0].duel_id).to.equal(bru.getVar("duel_id"));
+    expect(body.history[0].outcome).to.equal("escaped");
+  });
+}

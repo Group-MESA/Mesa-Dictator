@@ -1,0 +1,30 @@
+meta {
+  name: 27-internal-logs-200
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{base_url}}/internal/logs?since_id=0&limit=50
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns cursor and buffered duel audit events", function () {
+    const body = res.getBody();
+    expect(body.next_cursor).to.be.a("number").and.at.least(1);
+    const types = body.events.map((ev) => ev.event_type);
+    expect(types).to.include("DUEL_STARTED");
+    expect(types).to.include("DUEL_TURN_ACTION");
+    expect(types).to.include("DUEL_ESCAPED");
+  });
+}
