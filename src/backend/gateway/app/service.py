@@ -108,10 +108,14 @@ def _default_error_code(status_code: int) -> str:
             return "FORBIDDEN"
         case 404:
             return "NOT_FOUND"
+        case 405:
+            return "METHOD_NOT_ALLOWED"
         case 409:
             return "CONFLICT"
         case 413:
             return "PAYLOAD_TOO_LARGE"
+        case 415:
+            return "UNSUPPORTED_MEDIA_TYPE"
         case 422:
             return "VALIDATION_ERROR"
         case 429:
@@ -134,7 +138,9 @@ def normalize_upstream_error(
 ) -> dict[str, Any]:
     """Normalize an upstream error response into the uniform MESA error format."""
     match payload:
-        case {"error": {"code": str(code), "message": str(msg), **rest}}:
+        case {"error": {"code": str(code), "message": str(msg), **rest}} if (
+            code.strip() and msg.strip()
+        ):
             raw_details = rest.get("details")
             details = (
                 raw_details
@@ -148,15 +154,15 @@ def normalize_upstream_error(
                 else request_id
             )
             return build_error_payload(
-                code,
-                msg,
+                code.strip(),
+                msg.strip(),
                 request_id=effective_req_id,
                 details=details,
             )
-        case {"detail": str(detail)}:
+        case {"detail": str(detail)} if detail.strip():
             return build_error_payload(
                 _default_error_code(status_code),
-                detail,
+                detail.strip(),
                 request_id=request_id,
             )
         case {"detail": list(items)}:
@@ -235,9 +241,8 @@ def decode_and_verify_jwt(raw_token: str, public_key_pem: str) -> VerifiedTokenC
     except (jwt.PyJWTError, ValueError, TypeError) as exc:
         raise GatewayError(401, "INVALID_TOKEN", "Invalid access token.") from exc
 
-    # [PLACEHOLDER:JWT_CLAIMS_CONTRACT]
-    # Allineare con Simone (`login:8002`) i claim emessi in POST /token:
-    # sub (UUID player), jti (UUID sessione), exp, iat, token_type="access", username opzionale.
+    # Aligned with login:8002 (`JWTManager.issue_access_token`):
+    # sub (UUID player), jti (UUID session), exp, iat, token_type="access", username (optional here).
     match claims:
         case {
             "sub": str(user_id),
@@ -272,21 +277,42 @@ def decode_and_verify_jwt(raw_token: str, public_key_pem: str) -> VerifiedTokenC
             )
 
 
-def evaluate_session_status(status_code: int, payload: Any) -> None:
+def evaluate_session_status(
+    status_code: int,
+    payload: Any,
+    *,
+    expected_jti: str | None = None,
+) -> None:
     """Evaluate GET /internal/sessions/{jti} response from login service (US-05)."""
-    # [PLACEHOLDER:LOGIN_SESSION_CONTRACT]
-    # Contratto atteso da Simone (`login:8002` GET /internal/sessions/{jti}):
-    # 200 OK {"jti": str, "active": bool, "revoked": bool}.
-    # Confermare in integrazione la risposta per jti scaduto/non presente su login-redis.
+    # Aligned with login:8002 (`GET /internal/sessions/{jti}` -> InternalSessionStatusResponse):
+    # always returns 200 OK {"jti": str, "active": bool, "revoked": bool}, including
+    # {"active": False, "revoked": False} when a session key expired or was evicted in login-redis.
+    # Any non-200 status (including 401/403/404/422/5xx) or mismatched jti fails closed with 502.
     match (status_code, payload):
-        case (200, {"active": True, "revoked": False}):
-            return
-        case (200, {"revoked": True}) | (200, {"active": False}) | (401, _) | (404, _):
-            raise GatewayError(
-                401,
-                "SESSION_REVOKED",
-                "Session has been revoked or is no longer active.",
-            )
+        case (200, {"active": bool(active), "revoked": bool(revoked), **rest}):
+            match rest.get("jti"):
+                case None:
+                    pass
+                case str(resp_jti) if resp_jti.strip() and (
+                    expected_jti is None or resp_jti.strip() == expected_jti
+                ):
+                    pass
+                case _:
+                    raise GatewayError(
+                        502,
+                        "AUTH_UPSTREAM_ERROR",
+                        "Invalid or mismatched jti in session verification response.",
+                        details={"upstream_status": status_code},
+                    )
+            match (active, revoked):
+                case (True, False):
+                    return
+                case _:
+                    raise GatewayError(
+                        401,
+                        "SESSION_REVOKED",
+                        "Session has been revoked or is no longer active.",
+                    )
         case _:
             raise GatewayError(
                 502,
@@ -297,23 +323,37 @@ def evaluate_session_status(status_code: int, payload: Any) -> None:
 
 
 class SlidingWindowRateLimiter:
-    """In-memory per-IP sliding window rate limiter for public auth endpoints."""
+    """Bounded in-memory per-IP sliding window rate limiter for public auth endpoints."""
 
     def __init__(
         self,
         max_requests: int = 20,
         window_seconds: int = 60,
         clock: Callable[[], float] = time.monotonic,
+        max_buckets: int = 10_000,
     ) -> None:
         if max_requests <= 0:
             raise ValueError("max_requests must be greater than 0.")
         if window_seconds <= 0:
             raise ValueError("window_seconds must be greater than 0.")
+        if max_buckets <= 0:
+            raise ValueError("max_buckets must be greater than 0.")
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self.max_buckets = max_buckets
         self._clock = clock
         self._buckets: dict[tuple[str, str], deque[float]] = {}
         self._lock = threading.Lock()
+
+    def _prune_expired_locked(self, now: float) -> None:
+        """Evict buckets whose timestamps have all fallen outside the active window."""
+        stale_keys = [
+            bucket_key
+            for bucket_key, dq in self._buckets.items()
+            if not dq or (now - dq[-1]) >= self.window_seconds
+        ]
+        for stale_key in stale_keys:
+            del self._buckets[stale_key]
 
     def check(self, client_ip: str, route_bucket: str = "auth") -> tuple[bool, int]:
         """Check whether a request is allowed; returns (allowed, retry_after_seconds)."""
@@ -323,6 +363,11 @@ class SlidingWindowRateLimiter:
         with self._lock:
             timestamps = self._buckets.get(key)
             if timestamps is None:
+                if len(self._buckets) >= self.max_buckets:
+                    self._prune_expired_locked(now)
+                if len(self._buckets) >= self.max_buckets:
+                    oldest_key = next(iter(self._buckets))
+                    del self._buckets[oldest_key]
                 timestamps = deque()
                 self._buckets[key] = timestamps
 
@@ -383,12 +428,21 @@ def resolve_request_id(incoming_request_id: str | None) -> str:
     return str(uuid.uuid4())
 
 
+def _is_safe_ascii_header(name: str, value: str) -> bool:
+    """Return True only when header name and value are safe printable ASCII for httpx."""
+    if not name or not name.isascii() or not value.isascii():
+        return False
+    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in name):
+        return False
+    return not any((ord(ch) < 0x20 and ch != "\t") or ord(ch) == 0x7F for ch in value)
+
+
 def sanitize_forward_headers(
     incoming_headers: Mapping[str, str],
     *,
     request_id: str,
 ) -> dict[str, str]:
-    """Filter client headers before proxying upstream, stripping hop-by-hop and x-internal-*."""
+    """Filter client headers before proxying upstream, stripping hop-by-hop, non-ASCII, and x-internal-*."""
     connection_tokens: set[str] = set()
     for raw_name, raw_val in incoming_headers.items():
         if raw_name.lower() == "connection":
@@ -405,6 +459,8 @@ def sanitize_forward_headers(
         if lower_name.startswith("x-internal-"):
             continue
         if lower_name == "x-request-id":
+            continue
+        if not _is_safe_ascii_header(raw_name, raw_val):
             continue
         forwarded[raw_name] = raw_val
 

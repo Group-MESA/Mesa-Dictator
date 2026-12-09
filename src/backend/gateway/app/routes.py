@@ -92,7 +92,12 @@ async def _forward_to_upstream(
     user_claims: VerifiedTokenClaims | None = getattr(request.state, "user_claims", None)
     user_id = user_claims.user_id if user_claims is not None else None
 
-    body = await _read_request_body(request, max_body_bytes=target.max_body_bytes)
+    effective_max_body = (
+        target.max_body_bytes
+        if target.max_body_bytes is not None
+        else settings.max_request_body_bytes
+    )
+    body = await _read_request_body(request, max_body_bytes=effective_max_body)
 
     base_url = settings.upstream_base_url(target.service)
     upstream_url = f"{base_url}{target.upstream_path}"
@@ -177,16 +182,31 @@ async def _forward_to_upstream(
                 error_payload,
                 request_id=request_id,
             )
-            return JSONResponse(status_code=status_code, content=normalized)
+            error_headers: dict[str, str] = {}
+            for header_name in ("Retry-After", "WWW-Authenticate", "Allow"):
+                header_val = upstream_response.headers.get(header_name.lower())
+                if header_val:
+                    error_headers[header_name] = header_val
+            return JSONResponse(
+                status_code=status_code,
+                content=normalized,
+                headers=error_headers or None,
+            )
+
+        case (False, _) if status_code in (204, 304):
+            no_body_headers: dict[str, str] = {}
+            for header_name in ("Cache-Control", "ETag", "Last-Modified"):
+                header_val = upstream_response.headers.get(header_name.lower())
+                if header_val:
+                    no_body_headers[header_name] = header_val
+            return Response(status_code=status_code, headers=no_body_headers)
 
         case (False, True):
             passthrough_headers: dict[str, str] = {}
-            cache_control = upstream_response.headers.get("cache-control")
-            if cache_control:
-                passthrough_headers["Cache-Control"] = cache_control
-            content_disposition = upstream_response.headers.get("content-disposition")
-            if content_disposition:
-                passthrough_headers["Content-Disposition"] = content_disposition
+            for header_name in ("Cache-Control", "Content-Disposition", "ETag", "Last-Modified"):
+                header_val = upstream_response.headers.get(header_name.lower())
+                if header_val:
+                    passthrough_headers[header_name] = header_val
             return Response(
                 content=upstream_response.content,
                 status_code=status_code,
@@ -195,8 +215,12 @@ async def _forward_to_upstream(
             )
 
         case (False, False):
-            if status_code == 204 or not upstream_response.content:
-                return Response(status_code=status_code)
+            json_headers: dict[str, str] = {}
+            cache_control = upstream_response.headers.get("cache-control")
+            if cache_control:
+                json_headers["Cache-Control"] = cache_control
+            if not upstream_response.content:
+                return Response(status_code=status_code, headers=json_headers)
             if "json" in media_type:
                 try:
                     parsed_json = upstream_response.json()
@@ -205,12 +229,18 @@ async def _forward_to_upstream(
                         content=upstream_response.content,
                         status_code=status_code,
                         media_type=media_type or "application/json",
+                        headers=json_headers,
                     )
-                return JSONResponse(status_code=status_code, content=parsed_json)
+                return JSONResponse(
+                    status_code=status_code,
+                    content=parsed_json,
+                    headers=json_headers or None,
+                )
             return Response(
                 content=upstream_response.content,
                 status_code=status_code,
                 media_type=media_type or "application/octet-stream",
+                headers=json_headers,
             )
 
 

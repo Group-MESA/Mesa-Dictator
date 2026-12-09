@@ -92,8 +92,8 @@ components:
       required: [username, password]
       properties:
         grant_type: { type: string, default: password }
-        username: { type: string }
-        password: { type: string }
+        username: { type: string, minLength: 3, maxLength: 24 }
+        password: { type: string, minLength: 8, maxLength: 128 }
     InitializeRequest:
       type: object
       additionalProperties: false
@@ -240,6 +240,11 @@ paths:
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimitError' }
         '502': { $ref: '#/components/responses/BadGatewayError' }
+        '503':
+          description: Upstream registration unavailable (from login service)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '504': { $ref: '#/components/responses/GatewayTimeoutError' }
   /api/v1/auth/logout:
     post:

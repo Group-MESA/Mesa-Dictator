@@ -46,6 +46,8 @@ class GatewaySettings:
     # Anti-DoS cap on raw multipart/form-data upload body (2.5 MiB = 2 MiB file limit
     # enforced by cards_team:DEFAULT_AVATAR_MAX_BYTES + 512 KiB multipart framing headroom).
     max_avatar_upload_bytes: int = 2_621_440
+    # Default anti-DoS cap on non-avatar JSON/form request bodies (1 MiB).
+    max_request_body_bytes: int = 1_048_576
     log_buffer_maxlen: int = 1000
 
     def upstream_base_url(self, service: str) -> str:
@@ -146,6 +148,30 @@ def _load_internal_credential(source: Mapping[str, str]) -> str:
     )
 
 
+def _validate_jwt_public_key_pem(pem_text: str) -> str:
+    """Validate that JWT public key material is a syntactically valid RSA public PEM."""
+    if (
+        "-----BEGIN PUBLIC KEY-----" not in pem_text
+        and "-----BEGIN RSA PUBLIC KEY-----" not in pem_text
+    ):
+        raise ConfigError(
+            "Invalid JWT public key PEM: expected a PEM-encoded RSA public key."
+        )
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+    except ImportError:  # pragma: no cover - cryptography is pinned in requirements.txt
+        return pem_text
+
+    try:
+        loaded_key = serialization.load_pem_public_key(pem_text.encode("utf-8"))
+    except (ValueError, TypeError) as exc:
+        raise ConfigError("Invalid or corrupted JWT public key PEM.") from exc
+    if not isinstance(loaded_key, rsa.RSAPublicKey):
+        raise ConfigError("JWT public key must be an RSA key for RS256 verification.")
+    return pem_text
+
+
 def _load_jwt_public_key(
     source: Mapping[str, str],
     *,
@@ -153,14 +179,13 @@ def _load_jwt_public_key(
 ) -> str:
     raw_pem = source.get("JWT_PUBLIC_KEY_PEM", "").strip()
     if raw_pem:
-        if "\\n" in raw_pem and "\n" not in raw_pem:
-            return raw_pem.replace("\\n", "\n")
-        return raw_pem
+        normalized_pem = raw_pem.replace("\\n", "\n") if "\\n" in raw_pem and "\n" not in raw_pem else raw_pem
+        return _validate_jwt_public_key_pem(normalized_pem)
 
     if jwt_public_key_path.is_file():
         file_pem = jwt_public_key_path.read_text(encoding="utf-8").strip()
         if file_pem:
-            return file_pem
+            return _validate_jwt_public_key_pem(file_pem)
 
     raise ConfigError(
         "JWT public key missing: provide JWT_PUBLIC_KEY_PEM or an existing "
@@ -231,6 +256,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> GatewaySettings:
         default=defaults.max_avatar_upload_bytes,
         env_name="MAX_AVATAR_UPLOAD_BYTES",
     )
+    max_request_body_bytes = _parse_positive_int(
+        source.get("MAX_REQUEST_BODY_BYTES"),
+        default=defaults.max_request_body_bytes,
+        env_name="MAX_REQUEST_BODY_BYTES",
+    )
     log_buffer_maxlen = _parse_positive_int(
         source.get("LOG_BUFFER_MAXLEN"),
         default=defaults.log_buffer_maxlen,
@@ -267,5 +297,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> GatewaySettings:
         auth_rate_limit_window_seconds=auth_rate_limit_window_seconds,
         upstream_timeout_seconds=upstream_timeout_seconds,
         max_avatar_upload_bytes=max_avatar_upload_bytes,
+        max_request_body_bytes=max_request_body_bytes,
         log_buffer_maxlen=log_buffer_maxlen,
     )

@@ -89,7 +89,12 @@ async def require_authenticated_user(
         )
         raise
 
-    if "/" in claims.jti or "\\" in claims.jti or ".." in claims.jti:
+    if (
+        len(claims.jti) > 128
+        or "/" in claims.jti
+        or "\\" in claims.jti
+        or ".." in claims.jti
+    ):
         await log_buffer.record(
             "GATEWAY_AUTH_REJECTED",
             level="WARNING",
@@ -158,7 +163,11 @@ async def require_authenticated_user(
         session_payload = None
 
     try:
-        evaluate_session_status(response.status_code, session_payload)
+        evaluate_session_status(
+            response.status_code,
+            session_payload,
+            expected_jti=claims.jti,
+        )
     except GatewayError as exc:
         match exc.code:
             case "SESSION_REVOKED":

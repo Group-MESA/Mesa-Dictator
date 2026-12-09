@@ -51,6 +51,7 @@ from app.service import (  # noqa: E402
     build_error_payload,
     decode_and_verify_jwt,
     evaluate_session_status,
+    extract_bearer_token,
     normalize_upstream_error,
     resolve_gateway_route,
     resolve_request_id,
@@ -66,7 +67,7 @@ class TestGatewayConfig(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        _, cls.public_pem = generate_rsa_keypair_pem()
+        cls.private_pem, cls.public_pem = generate_rsa_keypair_pem()
 
     def _create_temp_secrets(self, tmpdir: str) -> tuple[Path, Path]:
         ca_path = Path(tmpdir) / "ca.crt"
@@ -205,11 +206,13 @@ class TestGatewayConfig(unittest.TestCase):
                 "ALLOWED_ORIGIN": "https://localhost:4173,http://localhost:4173",
                 "AUTH_RATE_LIMIT_REQUESTS": "30",
                 "AUTH_RATE_LIMIT_WINDOW_SECONDS": "120",
+                "MAX_REQUEST_BODY_BYTES": "524288",
             }
             settings = load_settings(env)
             self.assertIsInstance(settings, GatewaySettings)
             self.assertEqual(settings.service_name, "gateway")
             self.assertEqual(settings.port, 8443)
+            self.assertEqual(settings.max_request_body_bytes, 524288)
             self.assertEqual(str(settings.ca_cert_path), str(ca_path))
             self.assertEqual(str(settings.jwt_public_key_path), str(jwt_pub_path))
             self.assertEqual(settings.jwt_public_key_pem.strip(), self.public_pem.strip())
@@ -221,6 +224,91 @@ class TestGatewayConfig(unittest.TestCase):
             self.assertEqual(settings.auth_rate_limit_window_seconds, 120)
             self.assertIn("http://localhost:4173", settings.allowed_origins)
             self.assertIn("https://localhost:4173", settings.allowed_origins)
+
+    def test_upstream_base_url_rejects_logger_and_unknown_service(self) -> None:
+        settings = GatewaySettings()
+        for bad_service in ("logger", "unknown", ""):
+            with self.subTest(service=bad_service):
+                with self.assertRaises(ConfigError):
+                    settings.upstream_base_url(bad_service)
+
+    def test_load_settings_supports_token_file_and_inline_escaped_jwt_pem(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, _ = self._create_temp_secrets(tmpdir)
+            token_file = Path(tmpdir) / "internal_token.txt"
+            token_file.write_text("  token-from-secret-file-12345  \n", encoding="utf-8")
+            escaped_pem = self.public_pem.strip().replace("\n", "\\n")
+
+            settings = load_settings(
+                {
+                    "CA_CERT_PATH": str(ca_path),
+                    "INTERNAL_SERVICE_TOKEN_FILE": str(token_file),
+                    "JWT_PUBLIC_KEY_PEM": escaped_pem,
+                }
+            )
+            self.assertEqual(settings.internal_service_token, "token-from-secret-file-12345")
+            self.assertEqual(settings.jwt_public_key_pem.strip(), self.public_pem.strip())
+
+            # Empty token file, empty CA_CERT_PATH, empty ALLOWED_ORIGIN, non-float timeout
+            empty_token_file = Path(tmpdir) / "empty_token.txt"
+            empty_token_file.write_text("   \n", encoding="utf-8")
+            for bad_env in (
+                {
+                    "CA_CERT_PATH": str(ca_path),
+                    "INTERNAL_SERVICE_TOKEN_FILE": str(empty_token_file),
+                    "JWT_PUBLIC_KEY_PEM": self.public_pem,
+                },
+                {
+                    "CA_CERT_PATH": "   ",
+                    "INTERNAL_SERVICE_TOKEN": "tok",
+                    "JWT_PUBLIC_KEY_PEM": self.public_pem,
+                },
+                {
+                    "CA_CERT_PATH": str(ca_path),
+                    "INTERNAL_SERVICE_TOKEN": "tok",
+                    "JWT_PUBLIC_KEY_PEM": self.public_pem,
+                    "ALLOWED_ORIGIN": " , ",
+                },
+                {
+                    "CA_CERT_PATH": str(ca_path),
+                    "INTERNAL_SERVICE_TOKEN": "tok",
+                    "JWT_PUBLIC_KEY_PEM": self.public_pem,
+                    "UPSTREAM_TIMEOUT_SECONDS": "not-a-float",
+                },
+            ):
+                with self.subTest(bad_env=bad_env):
+                    with self.assertRaises(ConfigError):
+                        load_settings(bad_env)
+
+    def test_load_settings_rejects_corrupted_or_non_rsa_jwt_public_key(self) -> None:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        ec_key = ec.generate_private_key(ec.SECP256R1())
+        ec_pub_pem = ec_key.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ca_path, _ = self._create_temp_secrets(tmpdir)
+            for label, bad_pem in (
+                ("plain_text", "NOT A VALID RSA KEY AT ALL"),
+                ("truncated_pem", "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"),
+                ("private_key_by_mistake", self.private_pem),
+                ("ec_non_rsa_key", ec_pub_pem),
+            ):
+                with self.subTest(case=label):
+                    bad_key_path = Path(tmpdir) / f"{label}.pem"
+                    bad_key_path.write_text(bad_pem, encoding="utf-8")
+                    with self.assertRaises(ConfigError):
+                        load_settings(
+                            {
+                                "CA_CERT_PATH": str(ca_path),
+                                "JWT_PUBLIC_KEY_PATH": str(bad_key_path),
+                                "INTERNAL_SERVICE_TOKEN": "strong-internal-token-12345",
+                            }
+                        )
 
 
 class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
@@ -382,6 +470,27 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(page["next_cursor"], 0)
         self.assertEqual(page["events"], [])
 
+    def test_sanitize_log_data_truncates_deep_nesting_and_validates_maxlen(self) -> None:
+        with self.assertRaises(ValueError):
+            AuditLogBuffer(maxlen=0)
+
+        nested: Any = {"leaf": "ok"}
+        for _ in range(20):
+            nested = {"child": nested}
+        sanitized_deep = sanitize_log_data(nested)
+        self.assertIn("[TRUNCATED]", json.dumps(sanitized_deep))
+
+        compound = sanitize_log_data(
+            {
+                "   ": "blank-symbol-key",
+                "service_private_key_pem": "SECRET_PEM_DATA",
+                "custom_obj": complex(1, 2),
+            }
+        )
+        self.assertEqual(compound["   "], "blank-symbol-key")
+        self.assertEqual(compound["service_private_key_pem"], "***")
+        self.assertEqual(compound["custom_obj"], "(1+2j)")
+
     async def test_events_ingest_cleanly_into_logger_normalizer(self) -> None:
         repo_root = str(Path(__file__).resolve().parents[3])
         if repo_root not in sys.path:
@@ -524,6 +633,37 @@ class TestJwtVerification(unittest.TestCase):
             decode_and_verify_jwt(forged, self.public_pem)
         self.assertEqual(ctx.exception.status_code, 401)
 
+    def test_extract_bearer_token_valid_and_malformed_headers(self) -> None:
+        self.assertEqual(extract_bearer_token("Bearer abc.def.ghi"), "abc.def.ghi")
+        self.assertEqual(extract_bearer_token("  bearer   tok123  "), "tok123")
+
+        for missing in (None, "", "   "):
+            with self.subTest(missing=missing):
+                with self.assertRaises(GatewayError) as ctx:
+                    extract_bearer_token(missing)
+                self.assertEqual(ctx.exception.status_code, 401)
+                self.assertEqual(ctx.exception.code, "MISSING_TOKEN")
+
+        for malformed in ("Basic dXNlcjpwYXNz", "Bearer", "Bearer tok1 tok2"):
+            with self.subTest(malformed=malformed):
+                with self.assertRaises(GatewayError) as ctx:
+                    extract_bearer_token(malformed)
+                self.assertEqual(ctx.exception.status_code, 401)
+                self.assertEqual(ctx.exception.code, "INVALID_AUTH_HEADER")
+
+    def test_decode_rejects_empty_public_key_and_boolean_timestamps(self) -> None:
+        valid_token = mint_test_jwt(self.private_pem)
+        with self.assertRaises(GatewayError) as key_ctx:
+            decode_and_verify_jwt(valid_token, "   ")
+        self.assertEqual(key_ctx.exception.status_code, 401)
+        self.assertEqual(key_ctx.exception.code, "INVALID_TOKEN")
+
+        bool_iat_token = mint_test_jwt(self.private_pem, extra_claims={"iat": True})
+        with self.assertRaises(GatewayError) as bool_ctx:
+            decode_and_verify_jwt(bool_iat_token, self.public_pem)
+        self.assertEqual(bool_ctx.exception.status_code, 401)
+        self.assertEqual(bool_ctx.exception.code, "INVALID_TOKEN")
+
 
 class TestSessionStatusEvaluation(unittest.TestCase):
     """Pattern-matching evaluation of ``login`` ``GET /internal/sessions/{jti}``."""
@@ -553,21 +693,34 @@ class TestSessionStatusEvaluation(unittest.TestCase):
             )
         self.assertEqual(ctx.exception.status_code, 401)
 
-    def test_not_found_session_raises_401(self) -> None:
-        with self.assertRaises(GatewayError) as ctx:
-            evaluate_session_status(
-                404,
-                {"error": {"code": "SESSION_NOT_FOUND", "message": "Unknown session"}},
-            )
-        self.assertEqual(ctx.exception.status_code, 401)
+    def test_non_200_login_status_raises_502_fail_closed(self) -> None:
+        for bad_status in (401, 403, 404, 422, 500, 503):
+            with self.subTest(status_code=bad_status):
+                with self.assertRaises(GatewayError) as ctx:
+                    evaluate_session_status(
+                        bad_status,
+                        {"error": {"code": "UPSTREAM_ERR", "message": "Unexpected status"}},
+                    )
+                self.assertEqual(ctx.exception.status_code, 502)
+                self.assertEqual(ctx.exception.code, "AUTH_UPSTREAM_ERROR")
 
-    def test_upstream_500_raises_502(self) -> None:
-        with self.assertRaises(GatewayError) as ctx:
-            evaluate_session_status(
-                500,
-                {"error": {"code": "INTERNAL_ERROR", "message": "Redis unavailable"}},
-            )
-        self.assertEqual(ctx.exception.status_code, 502)
+    def test_mismatched_or_invalid_jti_in_session_payload_raises_502(self) -> None:
+        evaluate_session_status(
+            200,
+            {"jti": "jti-expected", "active": True, "revoked": False},
+            expected_jti="jti-expected",
+        )
+        for bad_payload in (
+            {"jti": "jti-someone-else", "active": True, "revoked": False},
+            {"jti": "   ", "active": True, "revoked": False},
+            {"jti": 12345, "active": True, "revoked": False},
+            {"jti": "jti-expected", "active": 1, "revoked": 0},
+        ):
+            with self.subTest(payload=bad_payload):
+                with self.assertRaises(GatewayError) as ctx:
+                    evaluate_session_status(200, bad_payload, expected_jti="jti-expected")
+                self.assertEqual(ctx.exception.status_code, 502)
+                self.assertEqual(ctx.exception.code, "AUTH_UPSTREAM_ERROR")
 
     def test_malformed_session_payload_raises_502(self) -> None:
         for bad_payload in (
@@ -641,6 +794,37 @@ class TestSlidingWindowRateLimiter(unittest.TestCase):
         self.assertTrue(limiter.check("10.0.0.5", route_bucket="auth_register")[0])
         self.assertFalse(limiter.check("10.0.0.5", route_bucket="auth_register")[0])
         self.assertTrue(limiter.check("10.0.0.5", route_bucket="auth_token")[0])
+
+    def test_invalid_constructor_arguments_raise_value_error(self) -> None:
+        with self.assertRaises(ValueError):
+            SlidingWindowRateLimiter(max_requests=0, window_seconds=60)
+        with self.assertRaises(ValueError):
+            SlidingWindowRateLimiter(max_requests=10, window_seconds=0)
+        with self.assertRaises(ValueError):
+            SlidingWindowRateLimiter(max_requests=10, window_seconds=60, max_buckets=0)
+
+    def test_prunes_expired_buckets_and_enforces_max_buckets_bound(self) -> None:
+        now = [1000.0]
+        limiter = SlidingWindowRateLimiter(
+            max_requests=2,
+            window_seconds=60,
+            clock=lambda: now[0],
+            max_buckets=3,
+        )
+        for ip in ("10.0.0.1", "10.0.0.2", "10.0.0.3"):
+            self.assertTrue(limiter.check(ip, route_bucket="auth_token")[0])
+        self.assertEqual(len(limiter._buckets), 3)
+
+        # Advance past window: stale buckets must be pruned before inserting a new IP
+        now[0] = 1070.0
+        self.assertTrue(limiter.check("10.0.0.4", route_bucket="auth_token")[0])
+        self.assertEqual(len(limiter._buckets), 1)
+
+        # Fill all 3 buckets within the active window, then add a 4th live IP -> strictly <= 3
+        self.assertTrue(limiter.check("10.0.0.5", route_bucket="auth_token")[0])
+        self.assertTrue(limiter.check("10.0.0.6", route_bucket="auth_token")[0])
+        self.assertTrue(limiter.check("10.0.0.7", route_bucket="auth_token")[0])
+        self.assertLessEqual(len(limiter._buckets), 3)
 
 
 class TestRoutingAndPathValidation(unittest.TestCase):
@@ -727,7 +911,8 @@ class TestRoutingAndPathValidation(unittest.TestCase):
             with self.subTest(invalid_id=invalid_id):
                 with self.assertRaises(GatewayError) as ctx:
                     validate_card_id(invalid_id)
-                self.assertIn(ctx.exception.status_code, (400, 422))
+                self.assertEqual(ctx.exception.status_code, 422)
+                self.assertEqual(ctx.exception.code, "INVALID_CARD_ID")
 
     def test_validate_duel_id_accepts_uuid_and_rejects_traversal(self) -> None:
         self.assertEqual(validate_duel_id(self.SAMPLE_DUEL_ID), self.SAMPLE_DUEL_ID)
@@ -743,37 +928,40 @@ class TestRoutingAndPathValidation(unittest.TestCase):
             with self.subTest(invalid_id=invalid_id):
                 with self.assertRaises(GatewayError) as ctx:
                     validate_duel_id(invalid_id)
-                self.assertIn(ctx.exception.status_code, (400, 422))
+                self.assertEqual(ctx.exception.status_code, 422)
+                self.assertEqual(ctx.exception.code, "INVALID_DUEL_ID")
 
     def test_resolve_gateway_route_blocks_card_id_path_traversal(self) -> None:
-        traversal_paths = (
-            ("GET", "/api/v1/cards/../internal/logs"),
-            ("GET", "/api/v1/cards/..%2Finternal%2Flogs"),
-            ("GET", "/api/v1/cards/../internal/logs/image"),
-            ("GET", "/api/v1/cards/.."),
-            ("GET", "/api/v1/cards/..%2Finternal%2Flogs/image"),
+        exact_cases = (
+            ("GET", "/api/v1/cards/../internal/logs", 404, "ROUTE_NOT_FOUND"),
+            ("GET", "/api/v1/cards/..%2Finternal%2Flogs", 422, "INVALID_CARD_ID"),
+            ("GET", "/api/v1/cards/../internal/logs/image", 404, "ROUTE_NOT_FOUND"),
+            ("GET", "/api/v1/cards/..", 422, "INVALID_CARD_ID"),
+            ("GET", "/api/v1/cards/..%2Finternal%2Flogs/image", 422, "INVALID_CARD_ID"),
         )
-        for method, path in traversal_paths:
+        for method, path, exp_status, exp_code in exact_cases:
             with self.subTest(method=method, path=path):
                 with self.assertRaises(GatewayError) as ctx:
                     resolve_gateway_route(method, path)
-                self.assertIn(ctx.exception.status_code, (400, 404, 422))
+                self.assertEqual(ctx.exception.status_code, exp_status)
+                self.assertEqual(ctx.exception.code, exp_code)
 
     def test_resolve_gateway_route_blocks_duel_id_path_traversal(self) -> None:
-        traversal_paths = (
-            ("GET", "/api/v1/duels/../internal/logs"),
-            ("GET", "/api/v1/duels/..%2Finternal%2Flogs"),
-            ("GET", "/api/v1/duels/history/../internal/logs"),
-            ("GET", "/api/v1/duels/history/..%2Finternal%2Flogs"),
-            ("POST", "/api/v1/duels/../internal/logs/action"),
-            ("POST", "/api/v1/duels/..%2Finternal%2Flogs/action"),
-            ("GET", "/api/v1/duels/not-a-uuid"),
+        exact_cases = (
+            ("GET", "/api/v1/duels/../internal/logs", 404, "ROUTE_NOT_FOUND"),
+            ("GET", "/api/v1/duels/..%2Finternal%2Flogs", 422, "INVALID_DUEL_ID"),
+            ("GET", "/api/v1/duels/history/../internal/logs", 404, "ROUTE_NOT_FOUND"),
+            ("GET", "/api/v1/duels/history/..%2Finternal%2Flogs", 422, "INVALID_DUEL_ID"),
+            ("POST", "/api/v1/duels/../internal/logs/action", 404, "ROUTE_NOT_FOUND"),
+            ("POST", "/api/v1/duels/..%2Finternal%2Flogs/action", 422, "INVALID_DUEL_ID"),
+            ("GET", "/api/v1/duels/not-a-uuid", 422, "INVALID_DUEL_ID"),
         )
-        for method, path in traversal_paths:
+        for method, path, exp_status, exp_code in exact_cases:
             with self.subTest(method=method, path=path):
                 with self.assertRaises(GatewayError) as ctx:
                     resolve_gateway_route(method, path)
-                self.assertIn(ctx.exception.status_code, (400, 404, 422))
+                self.assertEqual(ctx.exception.status_code, exp_status)
+                self.assertEqual(ctx.exception.code, exp_code)
 
     def test_resolve_gateway_route_blocks_logger_and_unknown_routes(self) -> None:
         blocked_routes = (
@@ -788,13 +976,15 @@ class TestRoutingAndPathValidation(unittest.TestCase):
                 with self.assertRaises(GatewayError) as ctx:
                     resolve_gateway_route(method, path)
                 self.assertEqual(ctx.exception.status_code, 404)
+                self.assertEqual(ctx.exception.code, "ROUTE_NOT_FOUND")
 
     def test_resolve_gateway_route_rejects_disallowed_method(self) -> None:
         for method, path in (("DELETE", "/api/v1/cards"), ("PUT", "/api/v1/auth/register")):
             with self.subTest(method=method, path=path):
                 with self.assertRaises(GatewayError) as ctx:
                     resolve_gateway_route(method, path)
-                self.assertIn(ctx.exception.status_code, (404, 405))
+                self.assertEqual(ctx.exception.status_code, 404)
+                self.assertEqual(ctx.exception.code, "ROUTE_NOT_FOUND")
 
 
 class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
@@ -805,6 +995,9 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
             "X-Internal-Service-Token": "spoofed-client-token",
             "x-internal-foo": "spoofed-extra",
             "X-INTERNAL-DEBUG": "true",
+            "X-Custom-Latin1": "caffè",
+            "X-CRLF-Inject": "ok\r\nX-Evil: 1",
+            "Bad Name": "value",
             "Authorization": "Bearer header.payload.signature",
             "Content-Type": "application/json",
             "Accept": "application/json",
@@ -815,6 +1008,9 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
         self.assertNotIn("x-internal-service-token", lowered)
         self.assertNotIn("x-internal-foo", lowered)
         self.assertNotIn("x-internal-debug", lowered)
+        self.assertNotIn("x-custom-latin1", lowered)
+        self.assertNotIn("x-crlf-inject", lowered)
+        self.assertNotIn("bad name", lowered)
         self.assertEqual(lowered.get("authorization"), "Bearer header.payload.signature")
         self.assertEqual(lowered.get("content-type"), "application/json")
         self.assertEqual(lowered.get("x-request-id"), "req-fixed-123")
@@ -902,13 +1098,65 @@ class TestHeadersRequestIdAndErrorNormalization(unittest.TestCase):
         self.assertTrue(bool(normalized_list["error"].get("details")))
 
     def test_normalize_upstream_error_handles_plain_string_and_non_json(self) -> None:
-        for raw_body in ("<html>502 Bad Gateway</html>", "", None, 500):
+        for raw_body in (
+            "<html>502 Bad Gateway</html>",
+            "",
+            None,
+            500,
+            {"error": {"code": "", "message": "   "}},
+            {"detail": "   "},
+        ):
             with self.subTest(raw_body=raw_body):
                 normalized = normalize_upstream_error(502, raw_body, request_id="req-502")
                 self.assertIn("error", normalized)
-                self.assertTrue(bool(normalized["error"]["code"]))
-                self.assertTrue(bool(normalized["error"]["message"]))
+                self.assertTrue(bool(normalized["error"]["code"].strip()))
+                self.assertTrue(bool(normalized["error"]["message"].strip()))
                 self.assertEqual(normalized["error"]["request_id"], "req-502")
+
+    def test_normalize_upstream_error_dict_detail_and_all_default_codes(self) -> None:
+        detail_dict = normalize_upstream_error(
+            409,
+            {"detail": {"code": "DUPLICATE_USER", "message": "Already exists", "field": "username"}},
+            request_id="req-dict",
+        )
+        self.assertEqual(detail_dict["error"]["code"], "DUPLICATE_USER")
+        self.assertEqual(detail_dict["error"]["message"], "Already exists")
+        self.assertEqual(detail_dict["error"]["details"]["field"], "username")
+
+        expected_defaults = (
+            (400, "BAD_REQUEST"),
+            (401, "UNAUTHORIZED"),
+            (403, "FORBIDDEN"),
+            (404, "NOT_FOUND"),
+            (405, "METHOD_NOT_ALLOWED"),
+            (409, "CONFLICT"),
+            (413, "PAYLOAD_TOO_LARGE"),
+            (415, "UNSUPPORTED_MEDIA_TYPE"),
+            (422, "VALIDATION_ERROR"),
+            (429, "RATE_LIMIT_EXCEEDED"),
+            (502, "UPSTREAM_BAD_GATEWAY"),
+            (503, "SERVICE_UNAVAILABLE"),
+            (504, "UPSTREAM_TIMEOUT"),
+            (599, "UPSTREAM_ERROR"),
+        )
+        for status_code, expected_code in expected_defaults:
+            with self.subTest(status_code=status_code):
+                out = normalize_upstream_error(status_code, None, request_id="req-def")
+                self.assertEqual(out["error"]["code"], expected_code)
+
+        # Connection header token stripping
+        forwarded = sanitize_forward_headers(
+            {
+                "Connection": "keep-alive, X-Hop-Secret",
+                "X-Hop-Secret": "must-not-forward",
+                "Accept": "application/json",
+            },
+            request_id="req-conn",
+        )
+        lowered = {k.lower(): v for k, v in forwarded.items()}
+        self.assertNotIn("connection", lowered)
+        self.assertNotIn("x-hop-secret", lowered)
+        self.assertEqual(lowered["x-request-id"], "req-conn")
 
 
 class TestCardsTeamAlignment(unittest.TestCase):
@@ -970,6 +1218,67 @@ class TestCardsTeamAlignment(unittest.TestCase):
         self.assertEqual(gw_claims.user_id, ct_user.user_id)
         self.assertEqual(gw_claims.jti, ct_user.jti)
         self.assertEqual(gw_claims.username, ct_user.username)
+
+
+class TestLoginContractAlignment(unittest.TestCase):
+    """Contract checks aligned with login:8002 (JWT claims and /internal/sessions/{jti})."""
+
+    def test_accepts_login_rs256_token_with_kid_header_and_all_claims(self) -> None:
+        import time
+
+        import jwt as pyjwt
+
+        private_pem, public_pem = generate_rsa_keypair_pem()
+        now = int(time.time())
+        user_id = str(uuid.uuid4())
+        jti = str(uuid.uuid4())
+        token = pyjwt.encode(
+            {
+                "sub": user_id,
+                "username": "simone_tamer",
+                "jti": jti,
+                "iat": now,
+                "exp": now + 1800,
+                "token_type": "access",
+            },
+            private_pem,
+            algorithm="RS256",
+            headers={"kid": "mesa-jwt-v1"},
+        )
+        claims = decode_and_verify_jwt(token, public_pem)
+        self.assertEqual(claims.user_id, user_id)
+        self.assertEqual(claims.username, "simone_tamer")
+        self.assertEqual(claims.jti, jti)
+        self.assertEqual(claims.iat, now)
+        self.assertEqual(claims.exp, now + 1800)
+
+    def test_evaluate_session_status_matches_all_three_login_redis_states(self) -> None:
+        jti = str(uuid.uuid4())
+        # 1. Active session in login-redis
+        evaluate_session_status(200, {"jti": jti, "active": True, "revoked": False})
+
+        # 2. Explicitly revoked session (after POST /logout)
+        with self.assertRaises(GatewayError) as revoked_ctx:
+            evaluate_session_status(200, {"jti": jti, "active": False, "revoked": True})
+        self.assertEqual(revoked_ctx.exception.status_code, 401)
+        self.assertEqual(revoked_ctx.exception.code, "SESSION_REVOKED")
+
+        # 3. Expired / evicted / unknown session key in login-redis
+        with self.assertRaises(GatewayError) as evicted_ctx:
+            evaluate_session_status(200, {"jti": jti, "active": False, "revoked": False})
+        self.assertEqual(evicted_ctx.exception.status_code, 401)
+        self.assertEqual(evicted_ctx.exception.code, "SESSION_REVOKED")
+
+        # 4. Internal auth / validation failure from login maps to 502 fail-closed
+        for bad_status in (403, 422):
+            with self.subTest(bad_status=bad_status):
+                with self.assertRaises(GatewayError) as err_ctx:
+                    evaluate_session_status(
+                        bad_status,
+                        {"error": {"code": "INVALID_INTERNAL_TOKEN", "message": "Denied"}},
+                    )
+                self.assertEqual(err_ctx.exception.status_code, 502)
+                self.assertEqual(err_ctx.exception.code, "AUTH_UPSTREAM_ERROR")
 
 
 if __name__ == "__main__":
