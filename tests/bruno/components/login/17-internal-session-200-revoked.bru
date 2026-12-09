@@ -1,0 +1,28 @@
+meta {
+  name: 17-internal-session-200-revoked
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{base_url}}/internal/sessions/{{session_jti}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("reports session as inactive and revoked", function () {
+    const body = res.getBody();
+    expect(body.jti).to.equal(bru.getVar("session_jti"));
+    expect(body.active).to.equal(false);
+    expect(body.revoked).to.equal(true);
+  });
+}

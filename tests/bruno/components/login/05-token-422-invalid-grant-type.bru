@@ -1,0 +1,29 @@
+meta {
+  name: 05-token-422-invalid-grant-type
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/token
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  grant_type: client_credentials
+  username: {{test_username}}
+  password: {{test_password}}
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error code is VALIDATION_ERROR without password echo", function () {
+    const body = res.getBody();
+    expect(body.error.code).to.equal("VALIDATION_ERROR");
+    expect(JSON.stringify(body)).to.not.include(bru.getEnvVar("test_password"));
+  });
+}

@@ -19,39 +19,102 @@ components:
       in: header
       name: X-Internal-Service-Token
   schemas:
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object, nullable: true }
+        request_id: { type: string, nullable: true }
     ErrorResponse:
       type: object
+      additionalProperties: false
       required: [error]
       properties:
         error:
-          type: object
-          required: [code, message]
-          properties:
-            code: { type: string }
-            message: { type: string }
-            details: { type: object, nullable: true }
+          $ref: '#/components/schemas/ErrorDetail'
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [ok], default: ok }
+        service: { type: string, enum: [login], default: login }
     TokenResponse:
       type: object
-      required: [access_token, token_type, expires_in]
+      additionalProperties: false
+      required: [access_token, expires_in]
       properties:
         access_token: { type: string }
-        token_type: { type: string, example: bearer }
-        expires_in: { type: integer, example: 1800 }
+        token_type: { type: string, enum: [bearer], default: bearer, example: bearer }
+        expires_in: { type: integer, minimum: 1, example: 1800 }
+    LogoutResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        message: { type: string, default: Session revoked successfully. }
     SessionInfoResponse:
       type: object
+      additionalProperties: false
       required: [user_id, username, jti, expires_at]
       properties:
         user_id: { type: string, format: uuid }
         username: { type: string }
         jti: { type: string, format: uuid }
         expires_at: { type: string, format: date-time }
-    InternalSessionStatus:
+    JWKItem:
       type: object
+      additionalProperties: false
+      required: [kty, use, alg, kid, n, e]
+      properties:
+        kty: { type: string, enum: [RSA] }
+        use: { type: string, enum: [sig] }
+        alg: { type: string, enum: [RS256] }
+        kid: { type: string }
+        n: { type: string }
+        e: { type: string }
+    JWKSResponse:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/JWKItem'
+    InternalSessionStatusResponse:
+      type: object
+      additionalProperties: false
       required: [jti, active, revoked]
       properties:
         jti: { type: string }
         active: { type: boolean }
         revoked: { type: boolean }
+    AuditLogEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, service, event_type, timestamp, level]
+      properties:
+        event_id: { type: integer, minimum: 1 }
+        service: { type: string }
+        event_type: { type: string }
+        timestamp: { type: string, format: date-time }
+        level: { type: string }
+        user_id: { type: string, nullable: true }
+        request_id: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+        metadata: { type: object, additionalProperties: true }
+    InternalLogsResponse:
+      type: object
+      additionalProperties: false
+      required: [next_cursor, events]
+      properties:
+        next_cursor: { type: integer, minimum: 0 }
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEvent'
 paths:
   /health:
     get:
@@ -59,6 +122,10 @@ paths:
       responses:
         '200':
           description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /token:
     post:
       summary: OAuth2 Password Grant login (US-02)
@@ -71,8 +138,8 @@ paths:
               required: [username, password]
               properties:
                 grant_type: { type: string, default: password }
-                username: { type: string }
-                password: { type: string }
+                username: { type: string, minLength: 3, maxLength: 24 }
+                password: { type: string, minLength: 8, maxLength: 128 }
       responses:
         '200':
           description: Access token issued
@@ -88,6 +155,16 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Upstream registration unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /logout:
     post:
       summary: Revoke current JWT session on Redis (US-05)
@@ -96,8 +173,16 @@ paths:
       responses:
         '200':
           description: Session revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
         '401':
           description: Missing, expired or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /session:
     get:
       summary: Inspect current active JWT session
@@ -112,12 +197,20 @@ paths:
                 $ref: '#/components/schemas/SessionInfoResponse'
         '401':
           description: Invalid or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /.well-known/jwks.json:
     get:
       summary: Public RSA JWKS for distributed JWT verification
       responses:
         '200':
           description: JWKS JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JWKSResponse'
   /internal/sessions/{jti}:
     get:
       summary: Check whether a JWT ID is active or revoked
@@ -127,16 +220,26 @@ paths:
         - name: jti
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, minLength: 1, maxLength: 128 }
       responses:
         '200':
           description: Session status
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InternalSessionStatus'
+                $ref: '#/components/schemas/InternalSessionStatusResponse'
         '403':
           description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /internal/logs:
     get:
       summary: Internal endpoint polled periodically by logger
@@ -150,5 +253,21 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
       responses:
-        '200': { description: Buffered audit events }
-        '403': { description: Invalid internal token }
+        '200':
+          description: Buffered audit events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalLogsResponse'
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

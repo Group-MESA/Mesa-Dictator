@@ -1,0 +1,47 @@
+meta {
+  name: 20-internal-logs-200
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{base_url}}/internal/logs?since_id=0&limit=100
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns audit events without leaking passwords, JWTs, or internal tokens", function () {
+    const body = res.getBody();
+    expect(body.next_cursor).to.be.a("number").and.at.least(6);
+    expect(body.events).to.be.an("array").and.not.empty;
+
+    const types = body.events.map((ev) => ev.event_type);
+    expect(types).to.include("BF_REFRESHED");
+    expect(types).to.include("LOGIN_BF_MISS");
+    expect(types).to.include("LOGIN_FAILED_CREDENTIALS");
+    expect(types).to.include("LOGIN_SUCCESS");
+    expect(types).to.include("LOGOUT");
+    expect(types).to.include("INTERNAL_AUTH_REJECTED");
+
+    const serialized = JSON.stringify(body);
+    const pwd = bru.getEnvVar("test_password");
+    const internalTok = bru.getEnvVar("internal_token");
+    const jwtTok = bru.getVar("access_token");
+    expect(pwd).to.be.a("string").and.not.empty;
+    expect(internalTok).to.be.a("string").and.not.empty;
+    expect(jwtTok).to.be.a("string").and.not.empty;
+
+    expect(serialized).to.not.include(pwd);
+    expect(serialized).to.not.include(internalTok);
+    expect(serialized).to.not.include(jwtTok);
+  });
+}

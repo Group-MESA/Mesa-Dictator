@@ -1,0 +1,31 @@
+meta {
+  name: 08-bloom-filter-200
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{base_url}}/internal/bloom-filter
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns updated Bloom filter snapshot", function () {
+    const body = res.getBody();
+    expect(body.version).to.be.a("number").and.at.least(3);
+    expect(body.bit_size).to.equal(8192);
+    expect(body.hash_count).to.equal(5);
+    expect(body.salt).to.be.a("string").and.not.empty;
+    expect(body.bitset_b64).to.be.a("string").and.not.empty;
+    expect(body.bitset_b64).to.not.match(/^A+={0,2}$/);
+  });
+}

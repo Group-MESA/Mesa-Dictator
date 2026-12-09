@@ -1,0 +1,29 @@
+meta {
+  name: 01-health-200
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("health returns ok for login service", function () {
+    const body = res.getBody();
+    expect(body.status).to.equal("ok");
+    expect(body.service).to.equal("login");
+  });
+
+  test("security headers and X-Request-ID are present", function () {
+    expect(res.getHeader("x-content-type-options")).to.equal("nosniff");
+    expect(res.getHeader("x-frame-options")).to.equal("DENY");
+    expect(res.getHeader("x-request-id")).to.be.a("string").and.not.empty;
+  });
+}

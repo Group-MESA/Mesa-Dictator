@@ -1,0 +1,35 @@
+meta {
+  name: 09-token-200-login
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url}}/token
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  username: {{test_username}}
+  password: {{test_password}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("access_token", res.getBody().access_token);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns bearer RS256 JWT access_token and expires_in", function () {
+    const body = res.getBody();
+    expect(body.token_type).to.equal("bearer");
+    expect(body.expires_in).to.equal(1800);
+    expect(body.access_token).to.be.a("string").and.include(".");
+  });
+}

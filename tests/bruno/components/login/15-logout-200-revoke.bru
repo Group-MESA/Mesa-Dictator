@@ -1,0 +1,25 @@
+meta {
+  name: 15-logout-200-revoke
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{base_url}}/logout
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("confirms session revocation", function () {
+    expect(res.getBody().message).to.equal("Session revoked successfully.");
+  });
+}

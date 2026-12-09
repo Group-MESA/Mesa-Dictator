@@ -1,0 +1,30 @@
+meta {
+  name: 05-register-201-without-email
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{test_username_no_email}}",
+    "password": "{{test_password}}"
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("registers user without email", function () {
+    const body = res.getBody();
+    expect(body.user_id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    expect(body.username).to.equal(bru.getEnvVar("test_username_no_email"));
+  });
+}
