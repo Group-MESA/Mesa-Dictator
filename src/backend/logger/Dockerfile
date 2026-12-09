@@ -3,7 +3,11 @@ FROM python:3.12.8-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-RUN groupadd --gid 10001 appuser \
+# Upgrade Debian base packages to patch OS CVEs before creating the non-root app user.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --create-home appuser
 
 WORKDIR /app
