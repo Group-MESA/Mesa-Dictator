@@ -1,0 +1,28 @@
+meta {
+  name: 14-player-profile-200
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{base_url}}/api/v1/player/profile
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns initialized player profile with chosen faction", function () {
+    const body = res.getBody();
+    expect(body.user_id).to.equal(bru.getVar("user_id"));
+    expect(body.faction).to.equal("DX");
+    expect(body.stats).to.be.an("object");
+  });
+}

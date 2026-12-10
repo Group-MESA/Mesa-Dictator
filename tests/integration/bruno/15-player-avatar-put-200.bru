@@ -1,0 +1,32 @@
+meta {
+  name: 15-player-avatar-put-200
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{base_url}}/api/v1/player/avatar
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:multipart-form {
+  file: @file(fixtures/avatar.png)
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("uploads verified PNG avatar through gateway", function () {
+    const body = res.getBody();
+    expect(body.content_type).to.equal("image/png");
+    expect(body.avatar_url).to.equal("/api/v1/player/avatar");
+    expect(body.size_bytes).to.be.greaterThan(0);
+  });
+}

@@ -1,0 +1,25 @@
+meta {
+  name: 29-auth-session-401-revoked
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{base_url}}/api/v1/auth/session
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("gateway rejects revoked token on /auth/session", function () {
+    expect(res.getBody().error).to.be.an("object");
+  });
+}

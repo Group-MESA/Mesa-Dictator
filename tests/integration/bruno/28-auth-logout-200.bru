@@ -1,0 +1,25 @@
+meta {
+  name: 28-auth-logout-200
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{base_url}}/api/v1/auth/logout
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("revokes active JWT session", function () {
+    expect(res.getBody().message).to.equal("Session revoked successfully.");
+  });
+}

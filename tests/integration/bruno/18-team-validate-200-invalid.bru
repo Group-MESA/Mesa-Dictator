@@ -1,0 +1,38 @@
+meta {
+  name: 18-team-validate-200-invalid
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{base_url}}/api/v1/team/validate
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "card_instance_ids": [
+      "{{starter_1}}",
+      "{{starter_2}}",
+      "{{starter_3}}",
+      "{{starter_4}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("reports INVALID_TEAM_SIZE for 4-card team", function () {
+    const body = res.getBody();
+    expect(body.valid).to.equal(false);
+    expect(body.code).to.equal("INVALID_TEAM_SIZE");
+  });
+}

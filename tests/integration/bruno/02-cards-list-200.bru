@@ -1,0 +1,23 @@
+meta {
+  name: 02-cards-list-200
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/api/v1/cards
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns full 21-card official catalog through gateway", function () {
+    const body = res.getBody();
+    expect(body.count).to.equal(21);
+    expect(body.cards).to.be.an("array").with.lengthOf(21);
+  });
+}

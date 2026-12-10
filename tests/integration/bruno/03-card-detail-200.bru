@@ -1,0 +1,25 @@
+meta {
+  name: 03-card-detail-200
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/api/v1/cards/gabibbo
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns Final Boss Gabibbo stats and flags", function () {
+    const body = res.getBody();
+    expect(body.card_id).to.equal("gabibbo");
+    expect(body.is_boss).to.equal(true);
+    expect(body.obtainable).to.equal(false);
+    expect(body.level).to.equal(4);
+  });
+}

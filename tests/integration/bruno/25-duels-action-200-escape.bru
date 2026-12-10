@@ -1,0 +1,35 @@
+meta {
+  name: 25-duels-action-200-escape
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{base_url}}/api/v1/duels/{{duel_id}}/action
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "action": "ESCAPE"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("ESCAPE succeeds 100% without reward", function () {
+    const body = res.getBody();
+    expect(body.fsm_state).to.equal("GameOver");
+    expect(body.outcome).to.equal("escaped");
+    expect(body.reward_card).to.equal(null);
+    expect(body.unlocked_stage).to.equal(null);
+  });
+}

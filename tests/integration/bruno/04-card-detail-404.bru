@@ -1,0 +1,21 @@
+meta {
+  name: 04-card-detail-404
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/api/v1/cards/nonexistent_card
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("returns CARD_NOT_FOUND error code", function () {
+    expect(res.getBody().error.code).to.equal("CARD_NOT_FOUND");
+  });
+}

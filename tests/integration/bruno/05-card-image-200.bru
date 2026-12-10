@@ -1,0 +1,21 @@
+meta {
+  name: 05-card-image-200
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/api/v1/cards/gabibbo/image
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("serves JPEG card artwork", function () {
+    expect(res.getHeader("content-type")).to.include("image/jpeg");
+  });
+}

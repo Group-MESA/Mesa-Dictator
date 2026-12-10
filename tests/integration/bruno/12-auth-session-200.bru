@@ -1,0 +1,28 @@
+meta {
+  name: 12-auth-session-200
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{base_url}}/api/v1/auth/session
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns active session matching registered user", function () {
+    const body = res.getBody();
+    expect(body.user_id).to.equal(bru.getVar("user_id"));
+    expect(body.username).to.equal(bru.getVar("test_username"));
+    expect(body.jti).to.be.a("string").and.not.empty;
+  });
+}

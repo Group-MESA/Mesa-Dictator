@@ -1,0 +1,25 @@
+meta {
+  name: 30-duels-401-revoked
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{base_url}}/api/v1/encounters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("gateway blocks revoked token for downstream services", function () {
+    expect(res.getBody().error).to.be.an("object");
+  });
+}

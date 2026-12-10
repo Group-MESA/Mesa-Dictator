@@ -1,0 +1,25 @@
+meta {
+  name: 16-player-avatar-get-200
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{base_url}}/api/v1/player/avatar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("downloads uploaded PNG avatar", function () {
+    expect(res.getHeader("content-type")).to.include("image/png");
+  });
+}

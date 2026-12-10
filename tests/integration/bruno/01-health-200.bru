@@ -1,0 +1,36 @@
+meta {
+  name: 01-health-200
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/health
+  body: none
+  auth: none
+}
+
+headers {
+  X-Request-ID: req-int-001
+}
+
+script:pre-request {
+  const uniqueSuffix = Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+  bru.setVar("test_username", `int_${uniqueSuffix.slice(-12)}`);
+  bru.setVar("test_password", "IntTest!Pass2026");
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("gateway health and security headers are present", function () {
+    const body = res.getBody();
+    expect(body.status).to.equal("ok");
+    expect(body.service).to.equal("gateway");
+    expect(res.getHeader("x-request-id")).to.equal("req-int-001");
+    expect(res.getHeader("x-content-type-options")).to.equal("nosniff");
+    expect(res.getHeader("x-frame-options")).to.equal("DENY");
+  });
+}

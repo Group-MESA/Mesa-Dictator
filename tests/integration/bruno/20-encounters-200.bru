@@ -1,0 +1,34 @@
+meta {
+  name: 20-encounters-200
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{base_url}}/api/v1/encounters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns linear 8-stage campaign ending in Boss Gabibbo", function () {
+    const body = res.getBody();
+    expect(body.highest_unlocked_stage).to.equal(1);
+    expect(body.encounters).to.be.an("array").with.lengthOf(8);
+    expect(body.encounters[0].unlocked).to.equal(true);
+    expect(body.encounters[1].unlocked).to.equal(false);
+    expect(body.encounters[7].is_boss).to.equal(true);
+    expect(body.encounters[7].enemy_team[0].card_id).to.equal("gabibbo");
+    for (const enc of body.encounters) {
+      expect(enc.escape_probability).to.equal(1);
+    }
+  });
+}

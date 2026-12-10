@@ -1,0 +1,22 @@
+meta {
+  name: 06-protected-401-no-token
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/api/v1/player/profile
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("gateway rejects missing bearer token", function () {
+    expect(res.getBody().error).to.be.an("object");
+    expect(res.getBody().error.code).to.be.a("string");
+  });
+}
