@@ -19,21 +19,22 @@ jobs:
 
       - name: Install Python stack & test tooling
         run: |
-          uv pip install --system -r requirements-common.txt pytest==9.2.0 ruff==0.17.6
+          uv venv --python 3.12
+          uv pip install -r requirements-common.txt pytest==9.2.0 ruff==0.17.6
 
       - name: Run Ruff lint and format checks
         run: |
-          ruff check .
-          ruff format --check .
+          uv run ruff check .
+          uv run ruff format --check .
 
       - name: Run unit tests per service & system tests
         run: |
           for svc in gateway registration login cards_team duels logger; do
             echo "=== Unit tests: ${svc} ==="
-            pytest "src/backend/${svc}/tests/unit"
+            uv run pytest "src/backend/${svc}/tests/unit"
           done
           echo "=== System tests ==="
-          pytest tests/system
+          uv run pytest tests/system
 
   security-checks:
     name: Security Checks (Bandit & pip-audit)
@@ -48,18 +49,19 @@ jobs:
 
       - name: Install security tooling
         run: |
-          uv pip install --system bandit==1.9.4 pip-audit==2.10.1
+          uv venv --python 3.12
+          uv pip install bandit==1.9.4 pip-audit==2.10.1
 
       - name: Run Bandit static security analysis
         run: |
-          bandit -r src/backend/*/app -ll -ii
+          uv run bandit -r src/backend/*/app -ll -ii
 
       - name: Run pip-audit on pinned service requirements
         run: |
           for req in src/backend/*/requirements.txt; do
             if [ -f "$req" ]; then
               echo "Auditing $req"
-              pip-audit -r "$req"
+              uv run pip-audit -r "$req"
             fi
           done
 
