@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiError, cardsApi, teamApi } from '#lib/api/client';
+	import { cardsApi, formatFriendlyError, teamApi } from '#lib/api/client';
 	import CardTile from '#lib/components/CardTile.svelte';
 	import { authStore } from '#lib/stores/auth.svelte';
 	import type { OwnedCardItem, TeamResponse, TeamValidationResponse } from '#lib/types/api';
@@ -29,7 +29,7 @@
 				validation = await teamApi.validate(selectedIds);
 			}
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? err.message : 'Errore caricamento team';
+			errorMsg = formatFriendlyError(err, 'Could not load your team.');
 		} finally {
 			loading = false;
 		}
@@ -42,7 +42,7 @@
 			selectedIds = selectedIds.filter((id) => id !== instanceId);
 		} else {
 			if (selectedIds.length >= 5) {
-				errorMsg = 'Puoi selezionare al massimo 5 carte nel team.';
+				errorMsg = 'You can select up to 5 cards for your battle squad.';
 				return;
 			}
 			selectedIds = [...selectedIds, instanceId];
@@ -54,12 +54,12 @@
 			} catch (err) {
 				validation = {
 					valid: false,
-					reason: err instanceof ApiError ? err.message : 'Errore validazione team',
+					reason: formatFriendlyError(err, 'Could not validate this squad.'),
 					code: null
 				};
 			}
 		} else {
-			validation = { valid: false, reason: 'Seleziona 5 carte.', code: 'EMPTY_TEAM' };
+			validation = { valid: false, reason: 'Please select 5 cards for your squad.', code: null };
 		}
 	}
 
@@ -72,9 +72,9 @@
 			currentTeam = updated;
 			selectedIds = [...updated.card_instance_ids];
 			validation = { valid: updated.valid, reason: updated.reason, code: null };
-			successMsg = 'Team salvato con successo!';
+			successMsg = 'Your squad has been saved!';
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? `${err.message} (${err.code})` : 'Errore salvataggio team';
+			errorMsg = formatFriendlyError(err, 'Could not save your squad.');
 		} finally {
 			saving = false;
 		}
@@ -84,15 +84,15 @@
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
 		<div>
-			<h1 class="text-2xl font-black text-white">Team Builder (5 Carte)</h1>
+			<h1 class="text-2xl font-black text-white">Team Builder (5 Cards)</h1>
 			<p class="text-sm text-slate-400">
-				Seleziona 5 carte dalla tua collezione. La validità viene verificata dal backend in tempo reale.
+				Choose 5 fighters from your collection to bring into the campaign.
 			</p>
 		</div>
 
 		<div class="flex items-center gap-3">
 			<span class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200">
-				Selezionate: {selectedIds.length}/5
+				Selected: {selectedIds.length}/5
 			</span>
 			<button
 				type="button"
@@ -100,7 +100,7 @@
 				onclick={handleSaveTeam}
 				class="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 transition-colors cursor-pointer"
 			>
-				{saving ? 'Salvataggio...' : 'Salva Team'}
+				{saving ? 'Saving...' : 'Save Team'}
 			</button>
 		</div>
 	</div>
@@ -113,7 +113,7 @@
 					: 'border-amber-500/40 bg-amber-950/40 text-amber-200'
 			}`}
 		>
-			{validation.valid ? 'Team valido e pronto per la campagna!' : (validation.reason ?? 'Team non valido')}
+			{validation.valid ? 'Your team is valid and ready for battle!' : (validation.reason ?? 'Please select 5 valid cards.')}
 		</div>
 	{/if}
 
@@ -127,11 +127,11 @@
 	{/if}
 
 	{#if loading}
-		<div class="py-12 text-center text-slate-400">Caricamento team e collezione...</div>
+		<div class="py-12 text-center text-slate-400">Loading your team and collection...</div>
 	{:else}
 		{#if currentTeam && currentTeam.cards.length > 0}
 			<div class="space-y-2">
-				<h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Team Attualmente Salvato</h2>
+				<h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Currently Saved Squad</h2>
 				<div class="grid gap-3 grid-cols-2 sm:grid-cols-5">
 					{#each currentTeam.cards as card}
 						<CardTile
@@ -153,7 +153,7 @@
 
 		<div class="space-y-3">
 			<h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">
-				Seleziona dalla Collezione ({collection.length} carte)
+				Select from Collection ({collection.length} cards)
 			</h2>
 			<div class="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 				{#each collection as card}

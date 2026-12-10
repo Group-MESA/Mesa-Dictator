@@ -118,6 +118,43 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 	return (await response.blob()) as unknown as T;
 }
 
+export function formatFriendlyError(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+	if (err instanceof ApiError) {
+		switch (err.code) {
+			case 'INVALID_CREDENTIALS':
+				return 'Incorrect username or password.';
+			case 'USERNAME_TAKEN':
+			case 'USER_ALREADY_EXISTS':
+				return 'This username is already taken. Please choose another one.';
+			case 'ALREADY_INITIALIZED':
+				return 'Your faction has already been chosen.';
+			case 'CARD_NOT_OWNED':
+				return 'You can only select cards from your own collection.';
+			case 'ACTIVE_DUEL_EXISTS':
+				return 'You already have an active battle in progress. Finish it before starting a new one.';
+			case 'STAGE_LOCKED':
+				return 'Complete the previous stage first to unlock this battle.';
+			case 'DUEL_ALREADY_FINISHED':
+				return 'This battle has already ended.';
+			case 'RATE_LIMIT_EXCEEDED':
+				return 'Too many attempts. Please wait a moment and try again.';
+			case 'PAYLOAD_TOO_LARGE':
+				return 'The selected image is too large. Please choose a file under 2 MB.';
+			case 'INVALID_IMAGE':
+				return 'Unsupported image format. Please upload a PNG or JPEG file.';
+			case 'VALIDATION_ERROR':
+				return 'Please check the entered information and try again.';
+			default:
+				if (err.status === 401) return 'Your session has expired. Please sign in again.';
+				if (err.status === 403) return 'You do not have permission to perform this action.';
+				if (err.status === 404) return 'The requested item could not be found.';
+				if (err.status >= 500) return 'The game server is temporarily unavailable. Please try again shortly.';
+				return err.message || fallback;
+		}
+	}
+	return 'Unable to reach the game server. Please check your connection and try again.';
+}
+
 export function cardImageUrl(cardId: string): string {
 	return `${getApiBaseUrl()}/cards/${encodeURIComponent(cardId)}/image`;
 }

@@ -48,11 +48,11 @@
 </script>
 
 {#snippet cardBody()}
-	<div class={`relative w-full overflow-hidden bg-slate-950 ${compact ? 'h-28' : 'h-40'}`}>
+	<div class={`relative w-full overflow-hidden bg-slate-950 ${compact ? 'h-28' : 'h-44'}`}>
 		<img
 			src={cardImageUrl(cardId)}
 			alt={name}
-			class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+			class="h-full w-full object-contain object-top transition-transform duration-300 group-hover:scale-105"
 			loading="lazy"
 		/>
 		<div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent"></div>
@@ -112,7 +112,7 @@
 
 		{#if passiveName}
 			<div class="rounded-md bg-violet-950/50 border border-violet-700/40 px-2 py-1 text-[11px] text-violet-200 truncate">
-				Passiva: {passiveName}
+				Passive: {passiveName}
 			</div>
 		{/if}
 	</div>

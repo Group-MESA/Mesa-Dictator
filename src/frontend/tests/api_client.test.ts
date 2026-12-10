@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiFetch, authApi, cardImageUrl, duelsApi, teamApi } from '../src/lib/api/client';
+import { ApiError, apiFetch, authApi, cardImageUrl, duelsApi, formatFriendlyError, teamApi } from '../src/lib/api/client';
 import { authStore } from '../src/lib/stores/auth.svelte';
 
 describe('API client & US-05 401 interception', () => {
@@ -107,5 +107,16 @@ describe('API client & US-05 401 interception', () => {
 		expect(JSON.parse(init.body)).toEqual({
 			card_instance_ids: ['id1', 'id2', 'id3', 'id4', 'id5']
 		});
+	});
+
+	it('maps backend error codes and network failures to natural-language messages', () => {
+		const credErr = new ApiError(401, 'INVALID_CREDENTIALS', 'Bad credentials');
+		expect(formatFriendlyError(credErr)).toBe('Incorrect username or password.');
+		expect(formatFriendlyError(credErr)).not.toContain('INVALID_CREDENTIALS');
+
+		const netErr = new TypeError('Failed to fetch');
+		expect(formatFriendlyError(netErr)).toBe(
+			'Unable to reach the game server. Please check your connection and try again.'
+		);
 	});
 });

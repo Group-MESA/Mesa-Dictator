@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { ApiError, cardImageUrl, duelsApi } from '#lib/api/client';
+	import { cardImageUrl, duelsApi, formatFriendlyError } from '#lib/api/client';
 	import { authStore } from '#lib/stores/auth.svelte';
 	import type { CardBattleState, DuelStateSnapshot } from '#lib/types/api';
 
@@ -10,7 +10,7 @@
 	let acting = $state(false);
 	let errorMsg = $state<string | null>(null);
 
-	// PlayerTurn selection state
+	// PlayerTurn selection state (remembers last attacker and target if still alive)
 	let selectedAttackerId = $state<string | null>(null);
 	let selectedTargetSlot = $state<number | null>(null);
 	let swapMode = $state(false);
@@ -23,11 +23,21 @@
 
 	let duelId = $derived(page.params.id ?? '');
 
-	function syncDefaultSelections(snapshot: DuelStateSnapshot) {
-		const firstAlivePlayer = snapshot.player_active.find((c) => c.alive);
-		const firstAliveEnemy = snapshot.enemy_active.find((c) => c.alive);
-		selectedAttackerId = firstAlivePlayer?.instance_id ?? null;
-		selectedTargetSlot = firstAliveEnemy?.slot ?? null;
+	function syncSelections(snapshot: DuelStateSnapshot) {
+		const attackerStillAlive = snapshot.player_active.some(
+			(c) => c.alive && c.instance_id === selectedAttackerId
+		);
+		if (!attackerStillAlive) {
+			selectedAttackerId = snapshot.player_active.find((c) => c.alive)?.instance_id ?? null;
+		}
+
+		const targetStillAlive = snapshot.enemy_active.some(
+			(c) => c.alive && c.slot === selectedTargetSlot
+		);
+		if (!targetStillAlive) {
+			selectedTargetSlot = snapshot.enemy_active.find((c) => c.alive)?.slot ?? null;
+		}
+
 		swapMode = false;
 		swapOutId = null;
 		swapInId = null;
@@ -51,9 +61,9 @@
 		try {
 			const snap = await duelsApi.get(duelId);
 			duel = snap;
-			syncDefaultSelections(snap);
+			syncSelections(snap);
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? err.message : 'Errore caricamento duello';
+			errorMsg = formatFriendlyError(err, 'Could not load this battle.');
 		} finally {
 			loading = false;
 		}
@@ -70,9 +80,9 @@
 				target_slot: selectedTargetSlot
 			});
 			duel = snap;
-			syncDefaultSelections(snap);
+			syncSelections(snap);
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? `${err.message} (${err.code})` : 'Errore durante attacco';
+			errorMsg = formatFriendlyError(err, 'Could not complete your attack.');
 		} finally {
 			acting = false;
 		}
@@ -89,9 +99,10 @@
 				in_instance_id: swapInId
 			});
 			duel = snap;
-			syncDefaultSelections(snap);
+			selectedAttackerId = swapInId;
+			syncSelections(snap);
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? `${err.message} (${err.code})` : 'Errore durante scambio';
+			errorMsg = formatFriendlyError(err, 'Could not swap cards.');
 		} finally {
 			acting = false;
 		}
@@ -108,9 +119,10 @@
 				in_instance_id: replaceInId
 			});
 			duel = snap;
-			syncDefaultSelections(snap);
+			selectedAttackerId = replaceInId;
+			syncSelections(snap);
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? `${err.message} (${err.code})` : 'Errore sostituzione';
+			errorMsg = formatFriendlyError(err, 'Could not deploy replacement card.');
 		} finally {
 			acting = false;
 		}
@@ -123,9 +135,9 @@
 		try {
 			const snap = await duelsApi.action(duel.duel_id, { action: 'ESCAPE' });
 			duel = snap;
-			syncDefaultSelections(snap);
+			syncSelections(snap);
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? `${err.message} (${err.code})` : 'Errore durante fuga';
+			errorMsg = formatFriendlyError(err, 'Could not retreat from battle.');
 		} finally {
 			acting = false;
 		}
@@ -135,10 +147,23 @@
 		if (card.max_hp <= 0) return 0;
 		return Math.max(0, Math.min(100, Math.round((card.hp / card.max_hp) * 100)));
 	}
+
+	function statusLabel(fsmState: string): string {
+		switch (fsmState) {
+			case 'PlayerTurn':
+				return 'Your Turn';
+			case 'WaitReplacement':
+				return 'Choose Replacement';
+			case 'GameOver':
+				return 'Battle Ended';
+			default:
+				return 'Preparing';
+		}
+	}
 </script>
 
 {#if loading}
-	<div class="py-12 text-center text-slate-400">Caricamento arena di combattimento...</div>
+	<div class="py-12 text-center text-slate-400">Entering battle arena...</div>
 {:else if duel}
 	<div class="space-y-5">
 		<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
@@ -147,10 +172,10 @@
 					Stage {duel.stage_number} {duel.is_boss ? '· BOSS' : ''}
 				</span>
 				<span class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1 text-xs font-bold text-amber-300">
-					Turno {duel.turn}
+					Turn {duel.turn}
 				</span>
 				<span class="rounded-lg bg-indigo-500/20 border border-indigo-500/40 px-3 py-1 text-xs font-bold text-indigo-200">
-					FSM: {duel.fsm_state}
+					{statusLabel(duel.fsm_state)}
 				</span>
 			</div>
 
@@ -161,7 +186,7 @@
 					onclick={performEscape}
 					class="rounded-xl border border-rose-500/60 bg-rose-950/60 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-900/70 disabled:opacity-40 cursor-pointer transition-colors"
 				>
-					ESCAPE (Fuga 100%)
+					Retreat (100% Safe)
 				</button>
 			{/if}
 		</div>
@@ -182,27 +207,27 @@
 			>
 				<h2 class="text-2xl font-black uppercase text-white">
 					{duel.outcome === 'win'
-						? 'Vittoria!'
+						? 'Victory!'
 						: duel.outcome === 'escaped'
-							? 'Fuga Riuscita!'
-							: 'Sconfitta'}
+							? 'Retreated Safely!'
+							: 'Defeat'}
 				</h2>
 				{#if duel.unlocked_stage}
 					<p class="text-sm text-emerald-300 font-semibold">
-						Hai sbloccato lo Stage {duel.unlocked_stage}!
+						You unlocked Stage {duel.unlocked_stage}!
 					</p>
 				{/if}
 				{#if duel.reward_card}
 					<p class="text-sm text-amber-300 font-semibold">
-						Nuova carta ottenuta: {String(duel.reward_card.name ?? duel.reward_card.card_id ?? 'Reward')}
+						New card earned: {String(duel.reward_card.name ?? 'Reward Card')}
 					</p>
 				{/if}
 				<div class="flex justify-center gap-3 pt-2">
 					<a href="/encounters" class="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950">
-						Torna alla Campagna
+						Back to Campaign
 					</a>
 					<a href={`/history/${duel.duel_id}`} class="rounded-xl border border-slate-700 px-5 py-2 text-sm font-semibold text-slate-200">
-						Statistiche Incontro
+						Battle Summary
 					</a>
 				</div>
 			</div>
@@ -212,15 +237,15 @@
 		<section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-2">
-					<h2 class="text-sm font-bold uppercase tracking-wider text-rose-300">Campo Avversario</h2>
+					<h2 class="text-sm font-bold uppercase tracking-wider text-rose-300">Opponent Field</h2>
 					{#if duel.enemy_faction_bonus_active}
 						<span class="rounded bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-200">
-							Bonus Fazione Attivo
+							Faction Bonus Active
 						</span>
 					{/if}
 				</div>
 				<span class="text-xs text-slate-400">
-					Riserva nemica viva: {duel.enemy_reserve.filter((c) => c.alive).length}/{duel.enemy_reserve.length}
+					Enemy Reserves Ready: {duel.enemy_reserve.filter((c) => c.alive).length}/{duel.enemy_reserve.length}
 				</span>
 			</div>
 
@@ -240,11 +265,17 @@
 						}`}
 					>
 						<div class="flex items-center gap-3">
-							<img src={cardImageUrl(enemy.card_id)} alt={enemy.name} class="h-14 w-14 rounded-lg object-cover shrink-0" />
+							<img
+								src={cardImageUrl(enemy.card_id)}
+								alt={enemy.name}
+								class="h-16 w-16 rounded-lg bg-slate-950 object-contain object-top shrink-0"
+							/>
 							<div class="min-w-0 flex-1">
 								<div class="flex items-center justify-between gap-1">
 									<span class="font-bold text-sm text-white truncate">{enemy.name}</span>
-									<span class="text-[11px] font-bold text-slate-400">{enemy.faction} Lv.{enemy.level}</span>
+									<span class="text-[11px] font-bold text-slate-400">
+										{enemy.alive ? `${enemy.faction} Lv.${enemy.level}` : 'KO'}
+									</span>
 								</div>
 								<div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
 									<div class="h-full bg-rose-500 transition-all" style={`width: ${hpPercent(enemy)}%`}></div>
@@ -264,10 +295,10 @@
 		<section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2">
-					<h2 class="text-sm font-bold uppercase tracking-wider text-emerald-300">Il Tuo Campo</h2>
+					<h2 class="text-sm font-bold uppercase tracking-wider text-emerald-300">Your Field</h2>
 					{#if duel.player_faction_bonus_active}
 						<span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-200">
-							Bonus Fazione Attivo
+							Faction Bonus Active
 						</span>
 					{/if}
 				</div>
@@ -279,7 +310,7 @@
 							onclick={() => (swapMode = !swapMode)}
 							class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-400 cursor-pointer"
 						>
-							{swapMode ? 'Torna ad Attacco' : 'Scambia con Riserva'}
+							{swapMode ? 'Back to Attack' : 'Swap with Reserve'}
 						</button>
 						{#if !swapMode}
 							<button
@@ -288,7 +319,7 @@
 								onclick={performAttack}
 								class="rounded-xl bg-amber-500 px-5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 cursor-pointer"
 							>
-								{acting ? 'Esecuzione...' : 'ATTACK!'}
+								{acting ? 'Attacking...' : 'Attack!'}
 							</button>
 						{:else}
 							<button
@@ -297,7 +328,7 @@
 								onclick={performSwap}
 								class="rounded-xl bg-sky-500 px-5 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40 cursor-pointer"
 							>
-								{acting ? 'Scambio...' : 'Conferma SWAP_CARD'}
+								{acting ? 'Swapping...' : 'Confirm Swap'}
 							</button>
 						{/if}
 					</div>
@@ -308,7 +339,7 @@
 						onclick={performChooseReplacement}
 						class="rounded-xl bg-amber-500 px-5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 cursor-pointer"
 					>
-						{acting ? 'Schieramento...' : 'CHOOSE_CARD (Sostituisci KO)'}
+						{acting ? 'Deploying...' : 'Deploy Replacement'}
 					</button>
 				{/if}
 			</div>
@@ -339,7 +370,11 @@
 						}`}
 					>
 						<div class="flex items-center gap-3">
-							<img src={cardImageUrl(card.card_id)} alt={card.name} class="h-14 w-14 rounded-lg object-cover shrink-0" />
+							<img
+								src={cardImageUrl(card.card_id)}
+								alt={card.name}
+								class="h-16 w-16 rounded-lg bg-slate-950 object-contain object-top shrink-0"
+							/>
 							<div class="min-w-0 flex-1">
 								<div class="flex items-center justify-between gap-1">
 									<span class="font-bold text-sm text-white truncate">{card.name}</span>
@@ -361,7 +396,7 @@
 			</div>
 
 			<div class="pt-2 border-t border-slate-800 space-y-2">
-				<h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">La Tua Riserva</h3>
+				<h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Your Reserves</h3>
 				<div class="grid gap-3 sm:grid-cols-2">
 					{#each duel.player_reserve as res}
 						{@const selectedIn =
@@ -388,18 +423,6 @@
 						</button>
 					{/each}
 				</div>
-			</div>
-		</section>
-
-		<!-- Combat Log -->
-		<section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 space-y-2">
-			<h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Combat Log ({duel.combat_log.length})</h2>
-			<div class="max-h-48 overflow-y-auto space-y-1.5 text-xs font-mono text-slate-300">
-				{#each duel.combat_log.slice().reverse() as entry}
-					<div class="rounded bg-slate-950/80 px-2.5 py-1.5 border border-slate-800/80">
-						{JSON.stringify(entry)}
-					</div>
-				{/each}
 			</div>
 		</section>
 	</div>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiError, duelsApi } from '#lib/api/client';
+	import { duelsApi, formatFriendlyError } from '#lib/api/client';
 	import { authStore } from '#lib/stores/auth.svelte';
 	import type { DuelHistoryItem } from '#lib/types/api';
 
@@ -17,7 +17,7 @@
 			const res = await duelsApi.history();
 			history = res.history;
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? err.message : 'Errore caricamento storico';
+			errorMsg = formatFriendlyError(err, 'Could not load your battle history.');
 		} finally {
 			loading = false;
 		}
@@ -26,8 +26,8 @@
 
 <div class="space-y-6">
 	<div>
-		<h1 class="text-2xl font-black text-white">Storico Incontri ({history.length})</h1>
-		<p class="text-sm text-slate-400">Resoconto dei duelli completati e statistiche di combattimento.</p>
+		<h1 class="text-2xl font-black text-white">Battle History ({history.length})</h1>
+		<p class="text-sm text-slate-400">Summary of your completed encounters and combat statistics.</p>
 	</div>
 
 	{#if errorMsg}
@@ -35,10 +35,10 @@
 	{/if}
 
 	{#if loading}
-		<div class="py-12 text-center text-slate-400">Caricamento storico...</div>
+		<div class="py-12 text-center text-slate-400">Loading battle history...</div>
 	{:else if history.length === 0}
 		<div class="rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center text-slate-400">
-			Nessun duello completato finora.
+			No completed battles yet.
 		</div>
 	{:else}
 		<div class="space-y-3">
@@ -66,10 +66,10 @@
 					</div>
 
 					<div class="flex items-center gap-5 text-xs text-slate-300">
-						<span>Turni: <strong>{item.turns}</strong></span>
-						<span>Danni inflitti: <strong class="text-emerald-300">{item.total_damage_dealt}</strong></span>
-						<span>Danni subiti: <strong class="text-rose-300">{item.total_damage_taken}</strong></span>
-						<span class="text-amber-300 font-semibold">Dettagli →</span>
+						<span>Turns: <strong>{item.turns}</strong></span>
+						<span>Damage Dealt: <strong class="text-emerald-300">{item.total_damage_dealt}</strong></span>
+						<span>Damage Taken: <strong class="text-rose-300">{item.total_damage_taken}</strong></span>
+						<span class="text-amber-300 font-semibold">Details →</span>
 					</div>
 				</a>
 			{/each}

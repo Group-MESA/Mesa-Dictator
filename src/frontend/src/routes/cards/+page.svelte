@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiError, cardImageUrl, cardsApi } from '#lib/api/client';
+	import { cardImageUrl, cardsApi, formatFriendlyError } from '#lib/api/client';
 	import CardTile from '#lib/components/CardTile.svelte';
 	import type { CardCatalogItem, Faction } from '#lib/types/api';
 
@@ -22,7 +22,7 @@
 			});
 			cards = res.cards;
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? err.message : 'Errore caricamento catalogo';
+			errorMsg = formatFriendlyError(err, 'Could not load the card catalog.');
 		} finally {
 			loading = false;
 		}
@@ -34,8 +34,8 @@
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
-			<h1 class="text-2xl font-black text-white">Catalogo Ufficiale Carte</h1>
-			<p class="text-sm text-slate-400">Tutte le carte collezionabili e la carta Boss Gabibbo.</p>
+			<h1 class="text-2xl font-black text-white">Official Card Catalog</h1>
+			<p class="text-sm text-slate-400">Browse all collectible fighters and the Final Boss Gabibbo.</p>
 		</div>
 
 		<div class="flex flex-wrap items-center gap-3">
@@ -44,11 +44,11 @@
 				onchange={loadCatalog}
 				class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-400 focus:outline-none"
 			>
-				<option value="">Tutti i livelli</option>
-				<option value={1}>Livello 1</option>
-				<option value={2}>Livello 2</option>
-				<option value={3}>Livello 3</option>
-				<option value={4}>Livello 4 (Boss)</option>
+				<option value="">All Levels</option>
+				<option value={1}>Level 1</option>
+				<option value={2}>Level 2</option>
+				<option value={3}>Level 3</option>
+				<option value={4}>Level 4 (Boss)</option>
 			</select>
 
 			<select
@@ -56,9 +56,9 @@
 				onchange={loadCatalog}
 				class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-400 focus:outline-none"
 			>
-				<option value="">Tutte le fazioni</option>
-				<option value="DX">Fazione DX</option>
-				<option value="SX">Fazione SX</option>
+				<option value="">All Factions</option>
+				<option value="DX">Faction DX</option>
+				<option value="SX">Faction SX</option>
 			</select>
 		</div>
 	</div>
@@ -68,10 +68,10 @@
 	{/if}
 
 	{#if loading}
-		<div class="py-12 text-center text-slate-400">Caricamento catalogo...</div>
+		<div class="py-12 text-center text-slate-400">Loading catalog...</div>
 	{:else if cards.length === 0}
 		<div class="rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center text-slate-400">
-			Nessuna carta trovata con i filtri selezionati.
+			No cards match your current filters.
 		</div>
 	{:else}
 		<div class="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -102,21 +102,25 @@
 		aria-modal="true"
 	>
 		<div class="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-			<div class="relative h-56 bg-slate-950">
-				<img src={cardImageUrl(selectedCard.card_id)} alt={selectedCard.name} class="h-full w-full object-cover" />
+			<div class="relative h-64 bg-slate-950">
+				<img
+					src={cardImageUrl(selectedCard.card_id)}
+					alt={selectedCard.name}
+					class="h-full w-full object-contain object-top"
+				/>
 				<button
 					type="button"
 					onclick={() => (selectedCard = null)}
 					class="absolute top-3 right-3 rounded-lg bg-slate-950/85 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-slate-800 cursor-pointer"
 				>
-					Chiudi ✕
+					Close ✕
 				</button>
 			</div>
 			<div class="p-6 space-y-4">
 				<div class="flex items-start justify-between gap-2">
 					<div>
 						<h2 class="text-xl font-black text-white">{selectedCard.name}</h2>
-						<p class="text-xs text-slate-400">{selectedCard.country} · ID: {selectedCard.card_id}</p>
+						<p class="text-xs text-slate-400">{selectedCard.country}</p>
 					</div>
 					<div class="flex gap-1.5">
 						<span
@@ -153,14 +157,14 @@
 
 				{#if selectedCard.passive_skill}
 					<div class="rounded-xl border border-violet-700/40 bg-violet-950/40 p-3 text-xs space-y-1">
-						<div class="font-bold text-violet-200">Passiva: {selectedCard.passive_skill.name}</div>
+						<div class="font-bold text-violet-200">Passive: {selectedCard.passive_skill.name}</div>
 						<p class="text-violet-300/90">{selectedCard.passive_skill.description}</p>
 					</div>
 				{/if}
 
 				{#if !selectedCard.obtainable}
 					<p class="text-xs text-rose-300 font-semibold">
-						Carta Boss esclusiva: non ottenibile come reward collezionabile.
+						Exclusive Boss Card: cannot be collected as a battle reward.
 					</p>
 				{/if}
 			</div>

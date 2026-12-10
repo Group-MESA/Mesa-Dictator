@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiError, cardImageUrl, duelsApi, teamApi } from '#lib/api/client';
+	import { cardImageUrl, duelsApi, formatFriendlyError, teamApi } from '#lib/api/client';
 	import { authStore } from '#lib/stores/auth.svelte';
 	import type {
 		DuelStateSnapshot,
@@ -8,6 +8,8 @@
 		OwnedCardItem,
 		TeamResponse
 	} from '#lib/types/api';
+
+	const LAST_DEPLOYMENT_KEY = 'mesa_last_deployment';
 
 	let encounters = $state<EncounterSummary[]>([]);
 	let highestUnlocked = $state(1);
@@ -39,21 +41,59 @@
 				activeDuel = null;
 			}
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? err.message : 'Errore caricamento campagna';
+			errorMsg = formatFriendlyError(err, 'Could not load the campaign map.');
 		} finally {
 			loading = false;
 		}
 	});
 
+	function loadSavedDeployment(cards: OwnedCardItem[]): { active: string[]; reserve: string[] } | null {
+		if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return null;
+		try {
+			const raw = window.localStorage.getItem(LAST_DEPLOYMENT_KEY);
+			if (!raw) return null;
+			const parsed = JSON.parse(raw) as { active?: string[]; reserve?: string[] };
+			const teamIds = new Set(cards.map((c) => c.instance_id));
+			if (
+				Array.isArray(parsed.active) &&
+				Array.isArray(parsed.reserve) &&
+				parsed.active.length === 3 &&
+				parsed.reserve.length === 2 &&
+				parsed.active.every((id) => teamIds.has(id)) &&
+				parsed.reserve.every((id) => teamIds.has(id))
+			) {
+				return { active: parsed.active, reserve: parsed.reserve };
+			}
+		} catch {
+			// Ignore malformed storage entry.
+		}
+		return null;
+	}
+
+	function saveDeployment(active: string[], reserve: string[]) {
+		if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return;
+		try {
+			window.localStorage.setItem(LAST_DEPLOYMENT_KEY, JSON.stringify({ active, reserve }));
+		} catch {
+			// Ignore storage quota errors.
+		}
+	}
+
 	function openDeployModal(enc: EncounterSummary) {
 		errorMsg = null;
 		if (!team || !team.valid || team.cards.length !== 5) {
-			errorMsg = 'Devi prima configurare un team valido da 5 carte nella sezione Team.';
+			errorMsg = 'Please build a valid 5-card team first before entering a battle.';
 			return;
 		}
 		deployEncounter = enc;
-		activeIds = team.cards.slice(0, 3).map((c) => c.instance_id);
-		reserveIds = team.cards.slice(3, 5).map((c) => c.instance_id);
+		const saved = loadSavedDeployment(team.cards);
+		if (saved) {
+			activeIds = saved.active;
+			reserveIds = saved.reserve;
+		} else {
+			activeIds = team.cards.slice(0, 3).map((c) => c.instance_id);
+			reserveIds = team.cards.slice(3, 5).map((c) => c.instance_id);
+		}
 	}
 
 	function toggleActiveRole(card: OwnedCardItem) {
@@ -72,10 +112,11 @@
 		starting = true;
 		errorMsg = null;
 		try {
+			saveDeployment(activeIds, reserveIds);
 			const snapshot = await duelsApi.start(deployEncounter.encounter_id, activeIds, reserveIds);
 			window.location.assign(`/duel/${snapshot.duel_id}`);
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? `${err.message} (${err.code})` : 'Errore avvio duello';
+			errorMsg = formatFriendlyError(err, 'Could not start the battle. Please try again.');
 		} finally {
 			starting = false;
 		}
@@ -92,9 +133,9 @@
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
-			<h1 class="text-2xl font-black text-white">Campagna Lineare (Stage sbloccato: {highestUnlocked}/8)</h1>
+			<h1 class="text-2xl font-black text-white">Campaign Map (Unlocked Stage: {highestUnlocked}/8)</h1>
 			<p class="text-sm text-slate-400">
-				Sconfiggi gli stage in ordine fino al Boss Gabibbo. Gli stage sbloccati sono ripetibili per ottenere nuove carte.
+				Defeat each stage in order to reach Final Boss Gabibbo. Replay any unlocked stage to earn new cards.
 			</p>
 		</div>
 	</div>
@@ -102,16 +143,16 @@
 	{#if activeDuel}
 		<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-500/50 bg-emerald-950/40 p-5">
 			<div>
-				<p class="text-xs font-bold uppercase tracking-wider text-emerald-300">Duello Sospeso Rilevato (US-25)</p>
+				<p class="text-xs font-bold uppercase tracking-wider text-emerald-300">Battle in Progress</p>
 				<p class="text-sm text-slate-200 mt-1">
-					Hai un duello attivo allo <strong>Stage {activeDuel.stage_number}</strong> (Turno {activeDuel.turn}, stato <code>{activeDuel.fsm_state}</code>).
+					You have an ongoing battle at <strong>Stage {activeDuel.stage_number}</strong> (Turn {activeDuel.turn}).
 				</p>
 			</div>
 			<a
 				href={`/duel/${activeDuel.duel_id}`}
 				class="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-400 transition-colors"
 			>
-				Riprendi Duello →
+				Resume Battle →
 			</a>
 		</div>
 	{/if}
@@ -121,7 +162,7 @@
 	{/if}
 
 	{#if loading}
-		<div class="py-12 text-center text-slate-400">Caricamento mappa campagna...</div>
+		<div class="py-12 text-center text-slate-400">Loading campaign map...</div>
 	{:else}
 		<div class="grid gap-4 md:grid-cols-2">
 			{#each encounters as enc}
@@ -143,7 +184,7 @@
 									</span>
 									{#if enc.completed}
 										<span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
-											Completato
+											Completed
 										</span>
 									{/if}
 								</div>
@@ -157,7 +198,11 @@
 						<div class="flex flex-wrap gap-2">
 							{#each enc.enemy_team as enemy}
 								<div class="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/80 px-2 py-1 text-xs">
-									<img src={cardImageUrl(enemy.card_id)} alt={enemy.name} class="h-6 w-6 rounded object-cover" />
+									<img
+										src={cardImageUrl(enemy.card_id)}
+										alt={enemy.name}
+										class="h-6 w-6 rounded bg-slate-950 object-contain object-top"
+									/>
 									<span class="font-medium text-slate-200">{enemy.name}</span>
 									<span class="text-slate-400">Lv.{enemy.level}</span>
 								</div>
@@ -165,9 +210,9 @@
 						</div>
 
 						<div class="flex flex-wrap gap-3 text-xs text-slate-400">
-							<span>Fuga: <strong class="text-emerald-300">{Math.round(enc.escape_probability * 100)}%</strong></span>
+							<span>Retreat: <strong class="text-emerald-300">{Math.round(enc.escape_probability * 100)}%</strong></span>
 							<span>
-								Drop Reward:
+								Reward Drop:
 								{#each Object.entries(enc.reward_drop_rates) as [lvl, rate], idx}
 									<strong class="text-amber-300">{idx > 0 ? ', ' : ''}{lvl}: {Math.round(rate * 100)}%</strong>
 								{/each}
@@ -187,10 +232,10 @@
 										: 'bg-amber-500 text-slate-950 hover:bg-amber-400'
 								}`}
 							>
-								{activeDuel ? 'Completa prima il duello attivo' : enc.completed ? 'Ripeti Stage' : 'Sfida Stage'}
+								{activeDuel ? 'Finish active battle first' : enc.completed ? 'Replay Stage' : 'Battle Stage'}
 							</button>
 						{:else}
-							<span class="text-xs font-semibold text-slate-500">🔒 Sconfiggi lo stage precedente</span>
+							<span class="text-xs font-semibold text-slate-500">🔒 Defeat the previous stage to unlock</span>
 						{/if}
 					</div>
 				</div>
@@ -204,9 +249,9 @@
 		<div class="w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-5 shadow-2xl">
 			<div class="flex items-start justify-between">
 				<div>
-					<h2 class="text-xl font-black text-white">Schieramento — {deployEncounter.name}</h2>
+					<h2 class="text-xl font-black text-white">Squad Deployment — {deployEncounter.name}</h2>
 					<p class="text-xs text-slate-400 mt-1">
-						Seleziona <strong>3 carte in Campo</strong> e <strong>2 in Riserva</strong> (clicca una carta per cambiare ruolo).
+						Choose <strong>3 Active</strong> fighters and <strong>2 Reserves</strong> (click any card to switch its role).
 					</p>
 				</div>
 				<button
@@ -230,7 +275,11 @@
 								: 'border-slate-700 bg-slate-950/70'
 						}`}
 					>
-						<img src={cardImageUrl(card.card_id)} alt={card.name} class="h-16 w-full rounded object-cover" />
+						<img
+							src={cardImageUrl(card.card_id)}
+							alt={card.name}
+							class="h-20 w-full rounded bg-slate-950 object-contain object-top"
+						/>
 						<span class="mt-2 text-xs font-bold text-white truncate w-full">{card.name}</span>
 						<span class="text-[11px] text-slate-400">Lv.{card.level} · {card.faction}</span>
 						<span
@@ -238,7 +287,7 @@
 								isActive ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'
 							}`}
 						>
-							{isActive ? 'Campo' : 'Riserva'}
+							{isActive ? 'Active' : 'Reserve'}
 						</span>
 					</button>
 				{/each}
@@ -246,7 +295,7 @@
 
 			<div class="flex items-center justify-between pt-2 border-t border-slate-800">
 				<span class="text-xs text-slate-300">
-					Campo: <strong>{activeIds.length}/3</strong> · Riserva: <strong>{reserveIds.length}/2</strong>
+					Active: <strong>{activeIds.length}/3</strong> · Reserve: <strong>{reserveIds.length}/2</strong>
 				</span>
 				<div class="flex gap-3">
 					<button
@@ -254,7 +303,7 @@
 						onclick={() => (deployEncounter = null)}
 						class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 cursor-pointer"
 					>
-						Annulla
+						Cancel
 					</button>
 					<button
 						type="button"
@@ -262,7 +311,7 @@
 						onclick={handleStartDuel}
 						class="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 cursor-pointer"
 					>
-						{starting ? 'Avvio...' : 'Inizia Duello!'}
+						{starting ? 'Starting...' : 'Start Battle!'}
 					</button>
 				</div>
 			</div>

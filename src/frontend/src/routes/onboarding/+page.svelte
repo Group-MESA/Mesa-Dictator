@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiError, playerApi } from '#lib/api/client';
+	import { formatFriendlyError, playerApi } from '#lib/api/client';
 	import CardTile from '#lib/components/CardTile.svelte';
 	import { authStore } from '#lib/stores/auth.svelte';
 	import type { Faction, InitializeResponse } from '#lib/types/api';
@@ -32,11 +32,7 @@
 		try {
 			result = await playerApi.initialize(selectedFaction);
 		} catch (err) {
-			if (err instanceof ApiError) {
-				errorMsg = `${err.message} (${err.code})`;
-			} else {
-				errorMsg = 'Errore durante la scelta della fazione.';
-			}
+			errorMsg = formatFriendlyError(err, 'Could not complete faction selection.');
 		} finally {
 			loading = false;
 		}
@@ -46,9 +42,9 @@
 <div class="mx-auto max-w-4xl py-6 space-y-6">
 	{#if !result}
 		<div class="text-center space-y-2">
-			<h1 class="text-3xl font-black text-white">Scegli la tua Fazione</h1>
+			<h1 class="text-3xl font-black text-white">Choose Your Faction</h1>
 			<p class="text-sm text-slate-400">
-				La scelta è permanente e ti assegna 5 carte starter Lv.1. Il bonus si attiva in battaglia quando tutte le tue carte vive sul tavolo sono della stessa fazione.
+				Your allegiance is permanent and grants 5 Level 1 starter cards. The faction bonus activates in battle whenever all living cards on your field share the same faction.
 			</p>
 		</div>
 
@@ -69,11 +65,11 @@
 				}`}
 			>
 				<span class="inline-block rounded-lg bg-orange-500 px-3 py-1 text-xs font-black text-slate-950">
-					FAZIONE DX
+					FACTION DX
 				</span>
-				<h2 class="mt-3 text-xl font-bold text-white">Offensiva (+5% ATK)</h2>
+				<h2 class="mt-3 text-xl font-bold text-white">Offensive (+5% ATK)</h2>
 				<p class="mt-2 text-sm text-slate-300">
-					Ideale per chi punta a chiudere rapidamente gli scontri potenziando l'attacco di tutte le carte sul campo quando schieramento è omogeneo DX.
+					Built for aggressive tamers who want to overwhelm enemies quickly with boosted attack power on a pure DX lineup.
 				</p>
 			</button>
 
@@ -87,11 +83,11 @@
 				}`}
 			>
 				<span class="inline-block rounded-lg bg-sky-500 px-3 py-1 text-xs font-black text-slate-950">
-					FAZIONE SX
+					FACTION SX
 				</span>
-				<h2 class="mt-3 text-xl font-bold text-white">Difensiva (+5% DEF)</h2>
+				<h2 class="mt-3 text-xl font-bold text-white">Defensive (+5% DEF)</h2>
 				<p class="mt-2 text-sm text-slate-300">
-					Perfetta per resistere agli attacchi dei Boss potenziando la difesa delle carte vive sul tavolo quando tutte appartengono alla fazione SX.
+					Ideal for outlasting tough Boss encounters by fortifying the defense of every living SX card on the field.
 				</p>
 			</button>
 		</div>
@@ -103,16 +99,16 @@
 				onclick={handleInitialize}
 				class="rounded-xl bg-amber-500 px-8 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 transition-colors cursor-pointer"
 			>
-				{loading ? 'Inizializzazione...' : 'Conferma Fazione e Ricevi Starter'}
+				{loading ? 'Preparing your squad...' : 'Confirm Faction & Claim Starters'}
 			</button>
 		</div>
 	{:else}
 		<div class="rounded-2xl border border-emerald-500/40 bg-emerald-950/30 p-6 text-center space-y-2">
 			<h1 class="text-2xl font-black text-emerald-200">
-				Benvenuto nella Fazione {result.faction}!
+				Welcome to Faction {result.faction}!
 			</h1>
 			<p class="text-sm text-slate-300">
-				Ecco le tue 5 carte starter Lv.1, già pronte nel tuo team iniziale.
+				Here are your 5 Level 1 starter cards, already assigned to your active squad.
 			</p>
 		</div>
 
@@ -138,13 +134,13 @@
 				href="/encounters"
 				class="rounded-xl bg-amber-500 px-6 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
 			>
-				Inizia la Campagna →
+				Start Campaign →
 			</a>
 			<a
 				href="/team"
 				class="rounded-xl border border-slate-700 bg-slate-900 px-6 py-2.5 text-sm font-semibold text-slate-200 hover:border-slate-500"
 			>
-				Vai al Team Builder
+				Open Team Builder
 			</a>
 		</div>
 	{/if}

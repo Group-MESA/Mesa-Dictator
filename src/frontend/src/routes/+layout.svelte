@@ -10,12 +10,12 @@
 	let mobileMenuOpen = $state(false);
 
 	const navLinks = [
-		{ href: '/encounters', label: 'Campagna' },
+		{ href: '/encounters', label: 'Campaign' },
 		{ href: '/team', label: 'Team' },
-		{ href: '/collection', label: 'Collezione' },
-		{ href: '/cards', label: 'Catalogo' },
-		{ href: '/history', label: 'Storico' },
-		{ href: '/profile', label: 'Profilo' }
+		{ href: '/collection', label: 'Collection' },
+		{ href: '/cards', label: 'Catalog' },
+		{ href: '/history', label: 'History' },
+		{ href: '/profile', label: 'Profile' }
 	];
 
 	async function handleLogout() {
@@ -33,7 +33,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>Monster Tamers — Gruppo MESA</title>
+	<title>Monster Tamers</title>
 </svelte:head>
 
 <div class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
@@ -67,27 +67,27 @@
 			<div class="hidden md:flex items-center gap-3">
 				{#if authStore.isAuthenticated}
 					<span class="text-xs text-slate-400">
-						Tamer: <strong class="text-slate-200">{authStore.username ?? 'Giocatore'}</strong>
+						Tamer: <strong class="text-slate-200">{authStore.username ?? 'Player'}</strong>
 					</span>
 					<button
 						type="button"
 						onclick={handleLogout}
 						class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-rose-500/60 hover:text-rose-300 transition-colors cursor-pointer"
 					>
-						Esci
+						Sign Out
 					</button>
 				{:else}
 					<a
 						href="/login"
 						class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-300 hover:text-white transition-colors"
 					>
-						Accedi
+						Sign In
 					</a>
 					<a
 						href="/register"
 						class="rounded-lg bg-amber-500 px-3.5 py-1.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
 					>
-						Registrati
+						Register
 					</a>
 				{/if}
 			</div>
@@ -121,18 +121,18 @@
 							onclick={handleLogout}
 							class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-rose-300"
 						>
-							Esci
+							Sign Out
 						</button>
 					{:else}
 						<a href="/login" onclick={() => (mobileMenuOpen = false)} class="text-sm text-slate-300">
-							Accedi
+							Sign In
 						</a>
 						<a
 							href="/register"
 							onclick={() => (mobileMenuOpen = false)}
 							class="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-slate-950"
 						>
-							Registrati
+							Register
 						</a>
 					{/if}
 				</div>
@@ -145,6 +145,6 @@
 	</main>
 
 	<footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-500">
-		Monster Tamers · ASE 2026/2027 · Gruppo MESA · Gateway HTTPS: <code class="text-slate-400">localhost:8443</code>
+		Monster Tamers · Collect, Strategize &amp; Conquer the Arena
 	</footer>
 </div>

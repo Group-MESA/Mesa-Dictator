@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { ApiError, playerApi } from '#lib/api/client';
+	import { formatFriendlyError, playerApi } from '#lib/api/client';
 	import CardTile from '#lib/components/CardTile.svelte';
 	import { authStore } from '#lib/stores/auth.svelte';
 	import type { PlayerProfileResponse } from '#lib/types/api';
@@ -33,7 +33,7 @@
 				await loadAvatar();
 			}
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? err.message : 'Errore caricamento profilo';
+			errorMsg = formatFriendlyError(err, 'Could not load your profile.');
 		} finally {
 			loading = false;
 		}
@@ -52,13 +52,13 @@
 		uploading = true;
 		try {
 			const res = await playerApi.uploadAvatar(file);
-			uploadSuccess = `Avatar aggiornato (${Math.round(res.size_bytes / 1024)} KB).`;
+			uploadSuccess = `Avatar updated (${Math.round(res.size_bytes / 1024)} KB).`;
 			await loadAvatar();
 			if (profile) {
 				profile = { ...profile, has_avatar: true };
 			}
 		} catch (err) {
-			errorMsg = err instanceof ApiError ? `${err.message} (${err.code})` : 'Errore upload avatar';
+			errorMsg = formatFriendlyError(err, 'Could not upload your avatar.');
 		} finally {
 			uploading = false;
 			input.value = '';
@@ -67,7 +67,7 @@
 </script>
 
 {#if loading}
-	<div class="py-12 text-center text-slate-400">Caricamento profilo...</div>
+	<div class="py-12 text-center text-slate-400">Loading profile...</div>
 {:else if profile}
 	<div class="space-y-6">
 		{#if errorMsg}
@@ -83,7 +83,7 @@
 			<div class="flex items-center gap-5">
 				<div class="h-20 w-20 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 flex items-center justify-center shrink-0">
 					{#if avatarObjectUrl}
-						<img src={avatarObjectUrl} alt="Avatar" class="h-full w-full object-cover" />
+						<img src={avatarObjectUrl} alt="Trainer Avatar" class="h-full w-full object-cover" />
 					{:else}
 						<span class="text-2xl font-black text-slate-600">
 							{(profile.username ?? authStore.username ?? 'T').slice(0, 2).toUpperCase()}
@@ -92,7 +92,6 @@
 				</div>
 				<div>
 					<h1 class="text-2xl font-black text-white">{profile.username ?? authStore.username}</h1>
-					<p class="text-xs text-slate-400 mt-0.5">ID: {profile.user_id}</p>
 					<div class="mt-2 flex flex-wrap gap-2">
 						{#if profile.faction}
 							<span
@@ -100,11 +99,11 @@
 									profile.faction === 'DX' ? 'bg-orange-500 text-slate-950' : 'bg-sky-500 text-slate-950'
 								}`}
 							>
-								Fazione {profile.faction}
+								Faction {profile.faction}
 							</span>
 						{:else}
 							<a href="/onboarding" class="rounded-md bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-slate-950">
-								Completa Onboarding
+								Choose Faction
 							</a>
 						{/if}
 					</div>
@@ -112,7 +111,7 @@
 			</div>
 
 			<label class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-amber-400 cursor-pointer transition-colors">
-				<span>{uploading ? 'Caricamento...' : 'Carica Avatar (PNG/JPEG, max 2MiB)'}</span>
+				<span>{uploading ? 'Uploading...' : 'Upload Avatar (PNG/JPEG, max 2 MB)'}</span>
 				<input
 					type="file"
 					accept="image/png,image/jpeg"
@@ -125,25 +124,25 @@
 
 		<div class="grid gap-4 grid-cols-2 sm:grid-cols-4">
 			<div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-				<p class="text-xs text-slate-400">Incontri Totali</p>
+				<p class="text-xs text-slate-400">Total Battles</p>
 				<p class="mt-1 text-2xl font-black text-white">{profile.stats.total_encounters}</p>
 			</div>
 			<div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-				<p class="text-xs text-slate-400">Vittorie</p>
+				<p class="text-xs text-slate-400">Wins</p>
 				<p class="mt-1 text-2xl font-black text-emerald-400">{profile.stats.wins}</p>
 			</div>
 			<div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-				<p class="text-xs text-slate-400">Sconfitte</p>
+				<p class="text-xs text-slate-400">Losses</p>
 				<p class="mt-1 text-2xl font-black text-rose-400">{profile.stats.losses}</p>
 			</div>
 			<div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-				<p class="text-xs text-slate-400">Fughe</p>
+				<p class="text-xs text-slate-400">Retreats</p>
 				<p class="mt-1 text-2xl font-black text-amber-300">{profile.stats.escapes}</p>
 			</div>
 		</div>
 
 		<div class="space-y-3">
-			<h2 class="text-lg font-bold text-white">Cronologia Carte Ottenute ({profile.card_history.length})</h2>
+			<h2 class="text-lg font-bold text-white">Card Acquisition History ({profile.card_history.length})</h2>
 			<div class="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
 				{#each profile.card_history as card}
 					<CardTile

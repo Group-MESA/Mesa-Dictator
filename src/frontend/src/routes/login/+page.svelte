@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { ApiError, authApi, playerApi } from '#lib/api/client';
+	import { authApi, formatFriendlyError, playerApi } from '#lib/api/client';
 	import { authStore } from '#lib/stores/auth.svelte';
 
 	let username = $state('');
 	let password = $state('');
+	let showPassword = $state(false);
 	let loading = $state(false);
 	let errorMsg = $state<string | null>(null);
 
@@ -17,12 +18,7 @@
 			const profile = await playerApi.profile();
 			window.location.assign(profile.initialized ? '/encounters' : '/onboarding');
 		} catch (err) {
-			if (err instanceof ApiError) {
-				errorMsg = `${err.message} (${err.code})`;
-			} else {
-				const detail = err instanceof Error ? err.message : String(err);
-				errorMsg = `Impossibile contattare il Gateway (${detail}). Apri https://localhost:8443/health nel browser e accetta il certificato TLS self-signed.`;
-			}
+			errorMsg = formatFriendlyError(err, 'Unable to sign in right now. Please try again.');
 		} finally {
 			loading = false;
 		}
@@ -31,8 +27,8 @@
 
 <div class="mx-auto max-w-md py-10">
 	<div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 sm:p-8 shadow-xl">
-		<h1 class="text-2xl font-black text-white">Accedi a Monster Tamers</h1>
-		<p class="mt-1 text-sm text-slate-400">Inserisci le tue credenziali per iniziare a giocare.</p>
+		<h1 class="text-2xl font-black text-white">Sign In to Monster Tamers</h1>
+		<p class="mt-1 text-sm text-slate-400">Enter your trainer credentials to continue your adventure.</p>
 
 		{#if errorMsg}
 			<div class="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/50 p-3 text-sm text-rose-200">
@@ -62,17 +58,27 @@
 				<label for="password" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">
 					Password
 				</label>
-				<input
-					id="password"
-					type="password"
-					bind:value={password}
-					required
-					minlength={8}
-					maxlength={128}
-					autocomplete="current-password"
-					class="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-					placeholder="••••••••"
-				/>
+				<div class="relative mt-1.5">
+					<input
+						id="password"
+						type={showPassword ? 'text' : 'password'}
+						bind:value={password}
+						required
+						minlength={8}
+						maxlength={128}
+						autocomplete="current-password"
+						class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 pr-16 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+						placeholder="••••••••"
+					/>
+					<button
+						type="button"
+						onclick={() => (showPassword = !showPassword)}
+						class="absolute inset-y-0 right-2 flex items-center px-2 text-xs font-semibold text-slate-400 hover:text-amber-300 cursor-pointer"
+						aria-label={showPassword ? 'Hide password' : 'Show password'}
+					>
+						{showPassword ? 'Hide' : 'Show'}
+					</button>
+				</div>
 			</div>
 
 			<button
@@ -80,13 +86,13 @@
 				disabled={loading}
 				class="w-full rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer"
 			>
-				{loading ? 'Accesso in corso...' : 'Accedi'}
+				{loading ? 'Signing in...' : 'Sign In'}
 			</button>
 		</form>
 
 		<p class="mt-6 text-center text-xs text-slate-400">
-			Non hai ancora un account?
-			<a href="/register" class="font-semibold text-amber-300 hover:underline">Registrati qui</a>
+			New to the arena?
+			<a href="/register" class="font-semibold text-amber-300 hover:underline">Create an account</a>
 		</p>
 	</div>
 </div>
