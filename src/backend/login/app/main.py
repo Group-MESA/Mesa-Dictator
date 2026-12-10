@@ -186,7 +186,7 @@ def create_app(
         version="1.0.0",
         description=(
             "OAuth2 Password Grant, Bloom Filter pre-check, "
-            "RS256 JWT issuance e session/revocation su Redis."
+            "RS256 JWT issuance, and session/revocation on Redis."
         ),
         servers=[
             {
