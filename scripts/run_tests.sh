@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Monster Tamers (Gruppo MESA) — Unified Test & Pipeline Runner
+# Monster Tamers (MESA Group) - Unified Test & Pipeline Runner
 # Run tests for a single service/component or execute the full CI pipeline locally.
 
 set -euo pipefail

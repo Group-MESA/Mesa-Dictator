@@ -1,13 +1,7 @@
-# Runs the 6 HTTPS backend microservices (gateway, registration, login,
-# cards_team, duels, logger) and their 4 dedicated non-root datastores
-# (registration-redis, login-redis, duels-redis, logger-mongo).
-#
-# The standalone SvelteKit frontend (src/frontend) is intentionally excluded from
-# this Compose stack and connects only to https://localhost:8443 from outside
-# the internal backend bridge network.
+# Monster Tamers backend stack (6 HTTPS services + 4 dedicated datastores).
+# The SvelteKit frontend runs separately outside this network and calls https://localhost:8443.
 
-# Reusable HTTPS healthcheck for all Python backend services.
-# Verifies TLS using the project root CA mounted at CA_CERT_PATH.
+# Shared HTTPS healthcheck using the project root CA.
 x-https-healthcheck: &https-healthcheck
   test:
     [
@@ -21,12 +15,12 @@ x-https-healthcheck: &https-healthcheck
   retries: 5
   start_period: 10s
 
-# Dedicated internal bridge network isolating all backend services and datastores.
+# Internal bridge network for backend services and datastores.
 networks:
   mesa_backend_net:
     driver: bridge
 
-# Separate named volumes per datastore and service so no database is shared.
+# Separate volumes per service/datastore (no shared database).
 volumes:
   registration_db:
   registration_redis_data:
@@ -38,11 +32,9 @@ volumes:
   logger_mongo_data:
 
 services:
-  # ----------------------------------------------------------------------------
-  # Dedicated Datastores (Non-Root, Isolated Per Service)
-  # ----------------------------------------------------------------------------
+  # Datastores
 
-  # Redis for registration Bloom Filter and transient state (periodic RDB snapshots).
+  # Registration Redis (Bloom filter + temporary state).
   registration-redis:
     image: redis:7.4.1-alpine
     user: redis
@@ -60,7 +52,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # Redis for login Bloom Filter cache and JWT jti revocation list.
+  # Login Redis (Bloom filter cache + revoked JWT jti list).
   login-redis:
     image: redis:7.4.1-alpine
     user: redis
@@ -77,7 +69,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # Redis for crash-safe active duel FSM persistence (AOF fsync on every write, US-25).
+  # Duels Redis with AOF fsync for crash-safe duel recovery.
   duels-redis:
     image: redis:7.4.1-alpine
     user: redis
@@ -95,8 +87,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # MongoDB for centralized audit logs pulled by the logger service.
-  # Initializes a minimal-privilege readWrite user on MONGO_DB via init-logger-user.sh.
+  # MongoDB for audit logs pulled by the logger service.
   logger-mongo:
     image: mongo:8.0.4
     user: mongodb
@@ -117,11 +108,9 @@ services:
       retries: 10
       start_period: 10s
 
-  # ----------------------------------------------------------------------------
-  # Backend Microservices (HTTPS-Only, Non-Root UID 10001, Selective :ro Secrets)
-  # ----------------------------------------------------------------------------
+  # Backend microservices
 
-  # Registration service (:8001): user accounts, Argon2id + DEK/KEK encryption, Bloom Filter.
+  # Registration service (:8001)
   registration:
     build: ./src/backend/registration
     env_file:
@@ -148,8 +137,7 @@ services:
       - no-new-privileges:true
     healthcheck: *https-healthcheck
 
-  # Login service (:8002): OAuth2 Password Grant, RS256 JWT issuance, jti revocation.
-  # Waits for login-redis and registration before accepting authentication requests.
+  # Login service (:8002)
   login:
     build: ./src/backend/login
     env_file:
@@ -182,7 +170,7 @@ services:
       - no-new-privileges:true
     healthcheck: *https-healthcheck
 
-  # Cards & Team service (:8003): card catalog, player collection, 5-card team, avatars.
+  # Cards & Team service (:8003)
   cards_team:
     build: ./src/backend/cards_team
     env_file:
@@ -212,8 +200,7 @@ services:
       - no-new-privileges:true
     healthcheck: *https-healthcheck
 
-  # Duels service (:8004): linear campaign FSM, Redis AOF active state, SQLite checkpoints.
-  # Depends on duels-redis for FSM state and cards_team for team/reward integration.
+  # Duels service (:8004)
   duels:
     build: ./src/backend/duels
     env_file:
@@ -247,8 +234,7 @@ services:
       - no-new-privileges:true
     healthcheck: *https-healthcheck
 
-  # API Gateway (:8443): sole public HTTPS entry point routing to backend services.
-  # Intentionally has no route or dependency toward logger to preserve an acyclic DAG.
+  # API Gateway (:8443) - only public entry point; does not route to logger.
   gateway:
     build: ./src/backend/gateway
     ports:
@@ -287,8 +273,7 @@ services:
       - no-new-privileges:true
     healthcheck: *https-healthcheck
 
-  # Logger service (:8005): periodically pulls GET /internal/logs from the 5 services.
-  # Depends ONLY on logger-mongo so it boots cleanly even if other services are offline.
+  # Logger service (:8005) - pulls logs periodically from the other 5 services.
   logger:
     build: ./src/backend/logger
     env_file:

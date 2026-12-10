@@ -1,20 +1,24 @@
+"""Locust load test against the API Gateway."""
+
 import uuid
 
 from locust import HttpUser, between, task
 
 
 class MonsterTamersPlayer(HttpUser):
-    """Performance test targeting ONLY the API Gateway (https://localhost:8443)."""
+    """Simulates a player browsing cards, checking profile, and playing a quick duel."""
 
     wait_time = between(1, 2)
 
     def on_start(self) -> None:
-        self.client.verify = False  # Self-signed local TLS cert
+        # Local gateway uses a self-signed TLS cert.
+        self.client.verify = False
         suffix = uuid.uuid4().hex[:8]
         self.username = f"perf_{suffix}"
         self.password = "PerfTest!1234"
         self.headers = {}
 
+        # Register, log in, pick a faction, and save a 5-card starter team.
         reg_res = self.client.post(
             "/api/v1/auth/register",
             json={
@@ -81,6 +85,7 @@ class MonsterTamersPlayer(HttpUser):
 
     @task(1)
     def short_duel_flow(self) -> None:
+        # Start stage 1, escape immediately, and fetch duel history.
         if not self.headers or not getattr(self, "team_ids", None):
             return
         start = self.client.post(

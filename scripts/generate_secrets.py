@@ -1,15 +1,4 @@
-"""Generate TLS certificates, JWT RS256 keys, and backend environment secrets.
-
-This script provisions all cryptographic material required by the Monster Tamers
-backend stack inside a target output directory (default: ``secrets/``):
-- Root CA private key and self-signed X.509 v3 certificate (``ca.key``, ``ca.crt``)
-- Per-service RSA 2048 keys and CA-signed server certificates for all 6 services
-- JWT RS256 keypair (``jwt_private.pem``, ``jwt_public.pem``)
-- Shared backend environment secrets (``backend.env``)
-
-Existing files are preserved unless ``--force`` is set or required artifacts
-are missing.
-"""
+"""Generate TLS certs, JWT RS256 keys, and backend.env secrets for local setup."""
 
 import argparse
 import base64
@@ -47,8 +36,7 @@ PERM_PRIVATE: int = stat.S_IRUSR | stat.S_IWUSR
 
 
 def generate_rsa_private_key() -> rsa.RSAPrivateKey:
-    """Generate a new 2048-bit RSA private key."""
-    # Use the standard public exponent 65537 and 2048-bit modulus size.
+    """Create a 2048-bit RSA private key."""
     return rsa.generate_private_key(
         public_exponent=RSA_PUBLIC_EXPONENT,
         key_size=RSA_KEY_SIZE,
@@ -56,8 +44,7 @@ def generate_rsa_private_key() -> rsa.RSAPrivateKey:
 
 
 def serialize_private_key_pem(private_key: rsa.RSAPrivateKey) -> bytes:
-    """Serialize an RSA private key into unencrypted PKCS8 PEM bytes."""
-    # Encode as unencrypted PKCS8 PEM so services and tests can load it directly.
+    """Export an RSA private key as unencrypted PKCS8 PEM."""
     return private_key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
@@ -66,8 +53,7 @@ def serialize_private_key_pem(private_key: rsa.RSAPrivateKey) -> bytes:
 
 
 def serialize_public_key_pem(public_key: rsa.RSAPublicKey) -> bytes:
-    """Serialize an RSA public key into SubjectPublicKeyInfo PEM bytes."""
-    # Encode as SubjectPublicKeyInfo PEM for JWT RS256 verification.
+    """Export an RSA public key as PEM."""
     return public_key.public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
@@ -75,11 +61,9 @@ def serialize_public_key_pem(public_key: rsa.RSAPublicKey) -> bytes:
 
 
 def load_private_key_pem(path: Path) -> rsa.RSAPrivateKey:
-    """Load an existing unencrypted RSA private key from a PEM file."""
-    # Read the PEM bytes from disk and parse without a passphrase.
+    """Load an RSA private key from a PEM file."""
     raw_bytes = path.read_bytes()
     loaded_key = serialization.load_pem_private_key(raw_bytes, password=None)
-    # Ensure the loaded key is actually an RSA private key.
     if not isinstance(loaded_key, rsa.RSAPrivateKey):
         raise TypeError(
             f"Expected RSA private key in {path}, got {type(loaded_key).__name__}."
@@ -88,20 +72,17 @@ def load_private_key_pem(path: Path) -> rsa.RSAPrivateKey:
 
 
 def load_certificate_pem(path: Path) -> x509.Certificate:
-    """Load an existing X.509 certificate from a PEM file."""
-    # Read the PEM bytes from disk and decode the X.509 certificate object.
+    """Load an X.509 certificate from a PEM file."""
     raw_bytes = path.read_bytes()
     return x509.load_pem_x509_certificate(raw_bytes)
 
 
 def build_ca_certificate(ca_key: rsa.RSAPrivateKey) -> x509.Certificate:
-    """Create a self-signed X.509 v3 root CA certificate valid for 3650 days."""
-    # Build identical subject and issuer names for the self-signed root CA.
+    """Build a self-signed root CA certificate."""
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, CA_COMMON_NAME)])
     now = datetime.datetime.now(datetime.UTC)
     ca_public_key = ca_key.public_key()
 
-    # Configure CA constraints, key usage, and subject key identifier extensions.
     builder = (
         x509.CertificateBuilder()
         .subject_name(ca_name)
@@ -134,7 +115,6 @@ def build_ca_certificate(ca_key: rsa.RSAPrivateKey) -> x509.Certificate:
         )
     )
 
-    # Sign the CA certificate with its own private key using SHA-256.
     return builder.sign(private_key=ca_key, algorithm=hashes.SHA256())
 
 
@@ -144,14 +124,13 @@ def build_service_certificate(
     ca_cert: x509.Certificate,
     ca_key: rsa.RSAPrivateKey,
 ) -> x509.Certificate:
-    """Create a CA-signed X.509 v3 TLS server certificate for one service."""
-    # Set the CommonName to the Compose service name and capture current UTC time.
+    """Build a TLS server cert for one service, signed by the root CA."""
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, service_name)])
     now = datetime.datetime.now(datetime.UTC)
     service_public_key = service_key.public_key()
     ca_public_key = ca_key.public_key()
 
-    # Define SAN entries covering the Docker service name, localhost, and 127.0.0.1.
+    # Valid for both Docker Compose DNS names and local testing.
     san_extension = x509.SubjectAlternativeName(
         [
             x509.DNSName(service_name),
@@ -160,7 +139,6 @@ def build_service_certificate(
         ]
     )
 
-    # Build the leaf server certificate with standard TLS ServerAuth extensions.
     builder = (
         x509.CertificateBuilder()
         .subject_name(subject)
@@ -202,13 +180,11 @@ def build_service_certificate(
         )
     )
 
-    # Sign the leaf certificate using the project root CA private key.
     return builder.sign(private_key=ca_key, algorithm=hashes.SHA256())
 
 
 def build_backend_env_content() -> str:
-    """Generate fresh random backend secrets formatted as unquoted KEY=VALUE lines."""
-    # Generate cryptographically random tokens, encryption key, and hex passwords.
+    """Create random tokens, keys, and Mongo credentials for backend.env."""
     internal_service_token = secrets.token_urlsafe(32)
     password_pepper = secrets.token_urlsafe(32)
     db_master_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
@@ -217,13 +193,11 @@ def build_backend_env_content() -> str:
     mongo_app_username = "logger_user"
     mongo_app_password = secrets.token_hex(24)
     mongo_db = "mesa_logs"
-    # Build the MongoDB connection URI using the hex-safe application password.
     mongo_uri = (
         f"mongodb://{mongo_app_username}:{mongo_app_password}"
         f"@logger-mongo:27017/{mongo_db}?authSource={mongo_db}"
     )
 
-    # Assemble plain KEY=VALUE lines without quotes or blank values.
     lines = [
         f"INTERNAL_SERVICE_TOKEN={internal_service_token}",
         f"PASSWORD_PEPPER={password_pepper}",
@@ -239,22 +213,18 @@ def build_backend_env_content() -> str:
 
 
 def apply_file_permissions(path: Path, role: str) -> None:
-    """Apply host and container UID 10001 permissions based on the secret role."""
-    # Dispatch permission rules cleanly by secret sensitivity category.
+    """Set file permissions so non-root containers (UID 10001) can read mounted keys."""
     match role:
         case "public":
-            # Public certificates and JWT public keys are world-readable (0o644).
             os.chmod(path, PERM_PUBLIC)
         case "host_private":
-            # Host-only secrets (CA private key and backend.env) are owner-only (0o600).
             os.chmod(path, PERM_PRIVATE)
         case "container_private":
-            # Restrict owner/group/other first, then grant UID 10001 read ACL if possible.
+            # Restrict file to owner first, then grant read-only ACL to UID 10001.
             os.chmod(path, PERM_PRIVATE)
             setfacl_path = shutil.which("setfacl")
             match setfacl_path:
                 case str() as executable:
-                    # Invoke the resolved setfacl binary directly without shell interpolation.
                     result = subprocess.run(
                         [executable, "-m", f"u:{APPUSER_UID}:r", str(path)],
                         check=False,
@@ -262,14 +232,12 @@ def apply_file_permissions(path: Path, role: str) -> None:
                         text=True,
                     )
                     if result.returncode != 0:
-                        # Fall back to 0o644 so containers running as UID 10001 can read the key.
                         os.chmod(path, PERM_PUBLIC)
                         print(
                             f"WARNING: setfacl failed for {path} (exit {result.returncode}); "
                             "falling back to 0o644 so UID 10001 can read it."
                         )
                 case None:
-                    # Fall back to 0o644 when setfacl is missing from PATH.
                     os.chmod(path, PERM_PUBLIC)
                     print(
                         f"WARNING: setfacl not found on PATH; setting {path} to 0o644 "
@@ -282,21 +250,18 @@ def apply_file_permissions(path: Path, role: str) -> None:
 def ensure_ca_artifacts(
     output_dir: Path, *, force: bool
 ) -> tuple[rsa.RSAPrivateKey, x509.Certificate, bool]:
-    """Ensure ca.key and ca.crt exist, returning the CA key, cert, and regeneration flag."""
+    """Load existing CA files or generate new ones if missing/forced."""
     ca_key_path = output_dir / "ca.key"
     ca_crt_path = output_dir / "ca.crt"
 
-    # Load the existing CA only when force is False and both CA files exist.
     match (force, ca_key_path.is_file(), ca_crt_path.is_file()):
         case (False, True, True):
-            # Reuse existing CA materials and verify file permissions remain strict.
             ca_key = load_private_key_pem(ca_key_path)
             ca_cert = load_certificate_pem(ca_crt_path)
             apply_file_permissions(ca_key_path, "host_private")
             apply_file_permissions(ca_crt_path, "public")
             return ca_key, ca_cert, False
         case _:
-            # Generate a brand new CA keypair and self-signed certificate.
             ca_key = generate_rsa_private_key()
             ca_cert = build_ca_certificate(ca_key)
             ca_key_path.write_bytes(serialize_private_key_pem(ca_key))
@@ -314,18 +279,16 @@ def ensure_service_artifacts(
     *,
     force_regen: bool,
 ) -> tuple[Path, Path]:
-    """Ensure a service's private key and CA-signed certificate exist."""
+    """Ensure a service's TLS key and signed certificate exist."""
     key_path = output_dir / f"{service_name}.key"
     cert_path = output_dir / f"{service_name}.crt"
 
-    # Decide whether to preserve existing artifacts, re-sign a missing cert, or regenerate both.
     match (force_regen, key_path.is_file(), cert_path.is_file()):
         case (False, True, True):
-            # Keep both existing files intact and enforce expected permissions.
             apply_file_permissions(key_path, "container_private")
             apply_file_permissions(cert_path, "public")
         case (False, True, False):
-            # Keep the existing private key and issue a fresh certificate signed by the CA.
+            # Reuse existing private key and re-sign only the missing cert.
             service_key = load_private_key_pem(key_path)
             service_cert = build_service_certificate(
                 service_name, service_key, ca_cert, ca_key
@@ -334,7 +297,6 @@ def ensure_service_artifacts(
             apply_file_permissions(key_path, "container_private")
             apply_file_permissions(cert_path, "public")
         case _:
-            # Generate a new private key and signed server certificate for the service.
             service_key = generate_rsa_private_key()
             service_cert = build_service_certificate(
                 service_name, service_key, ca_cert, ca_key
@@ -348,24 +310,21 @@ def ensure_service_artifacts(
 
 
 def ensure_jwt_keypair(output_dir: Path, *, force: bool) -> tuple[Path, Path]:
-    """Ensure the RS256 JWT private and public PEM files exist and match."""
+    """Ensure the RS256 JWT private and public keys exist and match."""
     priv_path = output_dir / "jwt_private.pem"
     pub_path = output_dir / "jwt_public.pem"
 
-    # Preserve existing keys when present unless force is True or private key is missing.
     match (force, priv_path.is_file(), pub_path.is_file()):
         case (False, True, True):
-            # Keep both existing JWT keys intact and verify permissions.
             apply_file_permissions(priv_path, "container_private")
             apply_file_permissions(pub_path, "public")
         case (False, True, False):
-            # Derive the missing public key from the existing private key so they stay paired.
+            # Derive the public key from the existing private key.
             priv_key = load_private_key_pem(priv_path)
             pub_path.write_bytes(serialize_public_key_pem(priv_key.public_key()))
             apply_file_permissions(priv_path, "container_private")
             apply_file_permissions(pub_path, "public")
         case _:
-            # Generate a fresh RS256 private/public keypair and write both PEM files.
             priv_key = generate_rsa_private_key()
             priv_path.write_bytes(serialize_private_key_pem(priv_key))
             pub_path.write_bytes(serialize_public_key_pem(priv_key.public_key()))
@@ -376,16 +335,13 @@ def ensure_jwt_keypair(output_dir: Path, *, force: bool) -> tuple[Path, Path]:
 
 
 def ensure_backend_env(output_dir: Path, *, force: bool) -> Path:
-    """Ensure backend.env exists with generated runtime secrets."""
+    """Create backend.env if missing or forced."""
     env_path = output_dir / "backend.env"
 
-    # Keep existing backend.env untouched unless force is True or the file is missing.
     match (force, env_path.is_file()):
         case (False, True):
-            # Preserve existing secrets and ensure host-only permissions.
             apply_file_permissions(env_path, "host_private")
         case _:
-            # Write newly generated KEY=VALUE secrets and lock down permissions to 0o600.
             env_path.write_text(build_backend_env_content(), encoding="utf-8")
             apply_file_permissions(env_path, "host_private")
 
@@ -393,20 +349,16 @@ def ensure_backend_env(output_dir: Path, *, force: bool) -> Path:
 
 
 def generate_all_secrets(output_dir: Path, *, force: bool = False) -> dict[str, Path]:
-    """Generate or verify all TLS certificates, JWT keys, and backend.env in output_dir."""
-    # Normalize the output path and create the directory while leaving .gitkeep untouched.
+    """Generate or reuse all certs, JWT keys, and backend.env in output_dir."""
     target_dir = Path(output_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
-
-    # Track every generated or verified artifact path by its filename.
     artifacts: dict[str, Path] = {}
 
-    # Provision the root CA first; regenerating the CA requires regenerating service certs.
+    # If the CA is regenerated, all service certs must be re-signed too.
     ca_key, ca_cert, ca_regenerated = ensure_ca_artifacts(target_dir, force=force)
     artifacts["ca.key"] = target_dir / "ca.key"
     artifacts["ca.crt"] = target_dir / "ca.crt"
 
-    # Provision per-service TLS keypairs and CA-signed certificates for all 6 backend services.
     service_regen = force or ca_regenerated
     for service_name in SERVICES:
         key_path, cert_path = ensure_service_artifacts(
@@ -419,12 +371,10 @@ def generate_all_secrets(output_dir: Path, *, force: bool = False) -> dict[str, 
         artifacts[f"{service_name}.key"] = key_path
         artifacts[f"{service_name}.crt"] = cert_path
 
-    # Provision the RS256 JWT signing and verification keys.
     jwt_priv_path, jwt_pub_path = ensure_jwt_keypair(target_dir, force=force)
     artifacts["jwt_private.pem"] = jwt_priv_path
     artifacts["jwt_public.pem"] = jwt_pub_path
 
-    # Provision shared backend environment secrets.
     env_path = ensure_backend_env(target_dir, force=force)
     artifacts["backend.env"] = env_path
 
@@ -432,8 +382,7 @@ def generate_all_secrets(output_dir: Path, *, force: bool = False) -> dict[str, 
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse command-line options for the secret generator."""
-    # Configure CLI flags for output directory selection and forced regeneration.
+    """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
         description="Generate TLS certificates, JWT RS256 keys, and backend.env secrets."
     )
@@ -453,12 +402,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the secret generation CLI entrypoint and return an exit code."""
-    # Parse command-line arguments and generate all required secrets.
+    """CLI entrypoint."""
     args = parse_args(argv)
     artifacts = generate_all_secrets(args.output_dir, force=args.force)
 
-    # Print a concise summary without leaking any secret values.
     mode_label = "regenerated" if args.force else "ensured"
     print(
         f"Successfully {mode_label} {len(artifacts)} secret artifacts in {args.output_dir}."
@@ -467,5 +414,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    # Exit with the status code returned by main().
     sys.exit(main())
