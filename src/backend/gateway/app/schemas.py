@@ -1,4 +1,4 @@
-"""Pydantic v2 response schemas for the API Gateway."""
+"""Response schemas for the API Gateway."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class GatewayBaseSchema(BaseModel):
-    """Strict Pydantic v2 base model forbidding extra fields and stripping strings."""
+    """Base schema that forbids extra fields and strips whitespace."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
 class ErrorDetailSchema(GatewayBaseSchema):
-    """Inner error structure of the uniform MESA error response."""
+    """Error details payload."""
 
     code: str
     message: str
@@ -23,20 +23,20 @@ class ErrorDetailSchema(GatewayBaseSchema):
 
 
 class ErrorResponseSchema(GatewayBaseSchema):
-    """Canonical uniform error envelope returned by the API Gateway."""
+    """Standard error response wrapper."""
 
     error: ErrorDetailSchema
 
 
 class HealthResponseSchema(GatewayBaseSchema):
-    """Healthcheck response returned by GET /health."""
+    """Response model for GET /health."""
 
     status: str = "ok"
     service: str = "gateway"
 
 
 class AuditLogEventSchema(GatewayBaseSchema):
-    """Structured sanitized audit event exposed for logger pull (`src/backend/logger`)."""
+    """Single audit log event returned to the logger service."""
 
     event_id: int = Field(ge=1)
     timestamp: str
@@ -50,7 +50,7 @@ class AuditLogEventSchema(GatewayBaseSchema):
 
 
 class InternalLogsResponseSchema(GatewayBaseSchema):
-    """Cursor-paginated response returned by GET /internal/logs."""
+    """Response model for GET /internal/logs."""
 
     service: str
     next_cursor: int = Field(ge=0)

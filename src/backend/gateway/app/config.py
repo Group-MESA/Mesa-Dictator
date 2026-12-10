@@ -1,10 +1,4 @@
-"""Configuration loader for the Monster Tamers API Gateway.
-
-Aligned with `compose.yaml`, `scripts/generate_secrets.py`, and `cards_team`
-(`DEFAULT_AVATAR_MAX_BYTES = 2 MiB`).
-Uses only the Python standard library so core logic and unit tests can run
-without requiring FastAPI, Pydantic, or HTTPX at import time.
-"""
+"""Configuration loading and validation for the API Gateway."""
 
 from __future__ import annotations
 
@@ -22,7 +16,7 @@ class ConfigError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class GatewaySettings:
-    """Immutable runtime settings for the API Gateway (:8443)."""
+    """Runtime settings for the API Gateway."""
 
     service_name: str = "gateway"
     port: int = 8443
@@ -43,15 +37,14 @@ class GatewaySettings:
     auth_rate_limit_requests: int = 20
     auth_rate_limit_window_seconds: int = 60
     upstream_timeout_seconds: float = 10.0
-    # Anti-DoS cap on raw multipart/form-data upload body (2.5 MiB = 2 MiB file limit
-    # enforced by cards_team:DEFAULT_AVATAR_MAX_BYTES + 512 KiB multipart framing headroom).
+    # 2 MiB avatar limit plus multipart overhead (2.5 MiB total).
     max_avatar_upload_bytes: int = 2_621_440
-    # Default anti-DoS cap on non-avatar JSON/form request bodies (1 MiB).
+    # Default 1 MiB limit for regular request bodies.
     max_request_body_bytes: int = 1_048_576
     log_buffer_maxlen: int = 1000
 
     def upstream_base_url(self, service: str) -> str:
-        """Resolve the configured HTTPS base URL for an allowed upstream service."""
+        """Return the HTTPS base URL for an upstream service."""
         match service:
             case "registration":
                 return self.registration_url
@@ -157,7 +150,7 @@ def _load_internal_credential(source: Mapping[str, str]) -> str:
 
 
 def _validate_jwt_public_key_pem(pem_text: str) -> str:
-    """Validate that JWT public key material is a syntactically valid RSA public PEM."""
+    """Check that the JWT public key is a valid RSA PEM."""
     if (
         "-----BEGIN PUBLIC KEY-----" not in pem_text
         and "-----BEGIN RSA PUBLIC KEY-----" not in pem_text
@@ -206,7 +199,7 @@ def _load_jwt_public_key(
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> GatewaySettings:
-    """Load and validate GatewaySettings fail-fast from an env mapping or os.environ."""
+    """Load and validate gateway settings from environment variables."""
     source: Mapping[str, str] = os.environ if env is None else env
     defaults = GatewaySettings()
 
@@ -286,7 +279,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> GatewaySettings:
         env_name="LOG_BUFFER_MAXLEN",
     )
 
-    # Support both ALLOWED_ORIGIN (set in compose.yaml) and ALLOWED_ORIGINS.
+    # Accept both ALLOWED_ORIGIN and ALLOWED_ORIGINS.
     raw_origins = source.get("ALLOWED_ORIGINS")
     if raw_origins is None:
         raw_origins = source.get("ALLOWED_ORIGIN")

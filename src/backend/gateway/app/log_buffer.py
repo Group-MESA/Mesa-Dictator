@@ -1,12 +1,4 @@
-"""In-memory async ring buffer for Gateway audit events pulled by logger (:8005).
-
-Fully aligned with the `logger` service contract (`src/backend/logger/app/poller.py`,
-`sanitizer.py`, and `schemas.py`):
-- Exposes `{service, next_cursor, events}` on `GET /internal/logs`.
-- Emits events with `{event_id, timestamp, service, level, event_type, user_id, request_id, message, metadata}`.
-- Uses word-boundary sensitive key matching (so game keys like `deck` are preserved while `dek` is masked),
-  Bearer/JWT string scrubbing, and MongoDB-safe key normalization via Python 3.12 `match ... case`.
-"""
+"""In-memory ring buffer for sanitized gateway audit logs pulled by the logger service."""
 
 from __future__ import annotations
 
@@ -88,7 +80,7 @@ _JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 
 
 def _is_sensitive_key(key: str) -> bool:
-    """Match sensitive key names on word boundaries (avoiding false positives like `deck`)."""
+    """Match sensitive keys on word boundaries so keys like 'deck' are not masked."""
     camel_split = _CAMEL_BOUNDARY_RE.sub(r"\1_\2", key)
     lowered = camel_split.lower()
     normalized = _NON_ALNUM_RE.sub("_", lowered).strip("_")
@@ -106,7 +98,7 @@ def _is_sensitive_key(key: str) -> bool:
 
 
 def _sanitize_mongo_key(key: str) -> str:
-    """Ensure metadata keys are safe for downstream MongoDB persistence in `logger`."""
+    """Make metadata keys safe for MongoDB storage."""
     safe = key.replace(".", "_")
     if safe.startswith("$"):
         return f"_{safe}"
@@ -119,7 +111,7 @@ def _sanitize_string(value: str) -> str:
 
 
 def sanitize_log_data(value: Any, *, _depth: int = 0) -> Any:
-    """Recursively mask sensitive keys and Bearer/JWT tokens using Python 3.12 match/case."""
+    """Recursively redact sensitive keys and Bearer/JWT tokens."""
     if _depth >= MAX_SANITIZE_DEPTH:
         return "[TRUNCATED]"
 
@@ -145,7 +137,7 @@ def sanitize_log_data(value: Any, *, _depth: int = 0) -> Any:
 
 
 class AuditLogBuffer:
-    """Bounded async-safe ring buffer exposed on GET /internal/logs for logger pull."""
+    """Bounded async-safe ring buffer of audit log events."""
 
     def __init__(self, *, maxlen: int = 1000, service_name: str = "gateway") -> None:
         if maxlen <= 0:
@@ -165,7 +157,7 @@ class AuditLogBuffer:
         message: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Synchronously sanitize and append an audit event matching logger's LogEvent schema."""
+        """Sanitize and append an audit event."""
         self._seq += 1
         sanitized_meta = sanitize_log_data(metadata) if metadata is not None else {}
         safe_metadata = (
@@ -209,7 +201,7 @@ class AuditLogBuffer:
         message: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Acquire the async lock, sanitize, and append an audit event."""
+        """Safely append an audit event under the async lock."""
         async with self._lock:
             return self.record_sync(
                 event_type,
@@ -221,7 +213,7 @@ class AuditLogBuffer:
             )
 
     async def get_since(self, since_id: int = 0, limit: int = 200) -> dict[str, Any]:
-        """Return buffered audit events with event_id > since_id up to limit."""
+        """Return buffered events with event_id greater than since_id."""
         effective_since = max(0, since_id)
         effective_limit = max(1, min(limit, 500))
 

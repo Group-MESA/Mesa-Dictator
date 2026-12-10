@@ -1,9 +1,4 @@
-"""FastAPI security dependencies for the API Gateway.
-
-Enforces:
-- Constant-time `X-Internal-Service-Token` validation on `/internal/*`.
-- Local `RS256` JWT validation + live revocation check on `login:8002` (`US-05`).
-"""
+"""FastAPI dependencies for internal service auth and user JWT verification."""
 
 from __future__ import annotations
 
@@ -39,7 +34,7 @@ async def require_internal_service_token(
         alias="X-Internal-Service-Token",
     ),
 ) -> None:
-    """Validate X-Internal-Service-Token on internal endpoints such as GET /internal/logs."""
+    """Check X-Internal-Service-Token on internal endpoints."""
     settings: GatewaySettings = request.app.state.settings
     log_buffer: AuditLogBuffer = request.app.state.log_buffer
     request_id = _get_request_id(request)
@@ -68,7 +63,7 @@ async def require_authenticated_user(
     request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> VerifiedTokenClaims:
-    """Verify RS256 Bearer JWT locally and check live session revocation on login."""
+    """Verify the RS256 Bearer JWT and confirm the session is still active on login."""
     settings: GatewaySettings = request.app.state.settings
     log_buffer: AuditLogBuffer = request.app.state.log_buffer
     http_client: httpx.AsyncClient = request.app.state.http_client

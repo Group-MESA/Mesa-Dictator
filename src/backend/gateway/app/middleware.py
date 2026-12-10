@@ -130,7 +130,7 @@ class RequestContextAndSecurityMiddleware(BaseHTTPMiddleware):
 
 
 def configure_cors(app: FastAPI, allowed_origins: Sequence[str]) -> None:
-    """Restrict CORS strictly to the standalone SvelteKit frontend origins."""
+    """Configure CORS for the allowed frontend origins."""
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(allowed_origins),

@@ -1,12 +1,4 @@
-"""Explicit API Gateway routes and HTTP reverse proxy forwarding logic.
-
-Exposes:
-- GET /health (local)
-- GET /internal/logs (internal, protected by X-Internal-Service-Token, polled by logger)
-- All 23 public /api/v1/* endpoints proxied to registration, login, cards_team, and duels.
-
-Never exposes any route toward `logger:8005` so the architecture remains an acyclic DAG.
-"""
+"""API Gateway endpoints and reverse proxy forwarding to internal microservices."""
 
 from __future__ import annotations
 
@@ -34,7 +26,7 @@ router = APIRouter()
 
 
 async def _read_request_body(request: Request, *, max_body_bytes: int | None) -> bytes:
-    """Read raw request body bytes while enforcing optional max_body_bytes anti-DoS limit."""
+    """Read the request body while enforcing an optional size limit."""
     if max_body_bytes is None:
         return await request.body()
 
@@ -81,7 +73,7 @@ async def _forward_to_upstream(
     request: Request,
     target: UpstreamRouteTarget,
 ) -> Response:
-    """Forward an HTTP request to its resolved internal upstream microservice."""
+    """Forward the incoming request to the target upstream service."""
     settings: GatewaySettings = request.app.state.settings
     http_client: httpx.AsyncClient = request.app.state.http_client
     log_buffer: AuditLogBuffer = request.app.state.log_buffer
@@ -262,14 +254,12 @@ def _resolve_for_request(
     )
 
 
-# ---------------------------------------------------------------------------
-# Local & Internal Endpoints
-# ---------------------------------------------------------------------------
+# Local and internal endpoints
 
 
 @router.get("/health", response_model=HealthResponseSchema, tags=["system"])
 async def healthcheck(request: Request) -> HealthResponseSchema:
-    """Public gateway healthcheck."""
+    """Return gateway health status."""
     settings: GatewaySettings | None = getattr(request.app.state, "settings", None)
     service_name = settings.service_name if settings is not None else "gateway"
     return HealthResponseSchema(status="ok", service=service_name)
@@ -286,27 +276,25 @@ async def get_internal_logs(
     since_id: int = Query(default=0, ge=0),
     limit: int = Query(default=200, ge=1, le=500),
 ) -> InternalLogsResponseSchema:
-    """Internal endpoint polled periodically by logger (every 5s)."""
+    """Return buffered audit logs for the logger service."""
     log_buffer: AuditLogBuffer = request.app.state.log_buffer
     snapshot = await log_buffer.get_since(since_id=since_id, limit=limit)
     return InternalLogsResponseSchema(**snapshot)
 
 
-# ---------------------------------------------------------------------------
-# Auth Routes (4) -> registration & login
-# ---------------------------------------------------------------------------
+# Auth routes -> registration and login
 
 
 @router.post("/api/v1/auth/register", tags=["auth"])
 async def register_user(request: Request) -> Response:
-    """Proxy POST /api/v1/auth/register -> registration POST /register (US-01)."""
+    """Forward user registration to registration service."""
     target = _resolve_for_request(request, "/api/v1/auth/register")
     return await _forward_to_upstream(request, target)
 
 
 @router.post("/api/v1/auth/token", tags=["auth"])
 async def issue_token(request: Request) -> Response:
-    """Proxy POST /api/v1/auth/token -> login POST /token (US-02)."""
+    """Forward login token request to login service."""
     target = _resolve_for_request(request, "/api/v1/auth/token")
     return await _forward_to_upstream(request, target)
 
@@ -317,7 +305,7 @@ async def issue_token(request: Request) -> Response:
     tags=["auth"],
 )
 async def logout_user(request: Request) -> Response:
-    """Proxy POST /api/v1/auth/logout -> login POST /logout (US-05)."""
+    """Forward logout request to login service."""
     target = _resolve_for_request(request, "/api/v1/auth/logout")
     return await _forward_to_upstream(request, target)
 
@@ -328,14 +316,12 @@ async def logout_user(request: Request) -> Response:
     tags=["auth"],
 )
 async def get_auth_session(request: Request) -> Response:
-    """Proxy GET /api/v1/auth/session -> login GET /session (US-02, US-05)."""
+    """Forward session check to login service."""
     target = _resolve_for_request(request, "/api/v1/auth/session")
     return await _forward_to_upstream(request, target)
 
 
-# ---------------------------------------------------------------------------
-# Player & Avatar Routes (4) -> cards_team
-# ---------------------------------------------------------------------------
+# Player and avatar routes -> cards_team
 
 
 @router.post(
@@ -344,7 +330,7 @@ async def get_auth_session(request: Request) -> Response:
     tags=["player"],
 )
 async def initialize_player(request: Request) -> Response:
-    """Proxy POST /api/v1/player/initialize -> cards_team (US-06, US-08)."""
+    """Forward player initialization to cards_team."""
     target = _resolve_for_request(request, "/api/v1/player/initialize")
     return await _forward_to_upstream(request, target)
 
@@ -355,7 +341,7 @@ async def initialize_player(request: Request) -> Response:
     tags=["player"],
 )
 async def get_player_profile(request: Request) -> Response:
-    """Proxy GET /api/v1/player/profile -> cards_team (US-03)."""
+    """Forward player profile request to cards_team."""
     target = _resolve_for_request(request, "/api/v1/player/profile")
     return await _forward_to_upstream(request, target)
 
@@ -366,7 +352,7 @@ async def get_player_profile(request: Request) -> Response:
     tags=["player"],
 )
 async def upload_player_avatar(request: Request) -> Response:
-    """Proxy PUT /api/v1/player/avatar -> cards_team multipart upload (US-04)."""
+    """Forward avatar upload to cards_team."""
     target = _resolve_for_request(request, "/api/v1/player/avatar")
     return await _forward_to_upstream(request, target)
 
@@ -377,26 +363,24 @@ async def upload_player_avatar(request: Request) -> Response:
     tags=["player"],
 )
 async def download_player_avatar(request: Request) -> Response:
-    """Proxy GET /api/v1/player/avatar -> cards_team binary image (US-04)."""
+    """Forward avatar download to cards_team."""
     target = _resolve_for_request(request, "/api/v1/player/avatar")
     return await _forward_to_upstream(request, target)
 
 
-# ---------------------------------------------------------------------------
-# Public Card Catalog Routes (3) -> cards_team
-# ---------------------------------------------------------------------------
+# Public card catalog routes -> cards_team
 
 
 @router.get("/api/v1/cards", tags=["cards"])
 async def list_cards(request: Request) -> Response:
-    """Proxy GET /api/v1/cards -> cards_team GET /cards (US-10)."""
+    """Forward card catalog list request to cards_team."""
     target = _resolve_for_request(request, "/api/v1/cards")
     return await _forward_to_upstream(request, target)
 
 
 @router.get("/api/v1/cards/{card_id}", tags=["cards"])
 async def get_card(card_id: str, request: Request) -> Response:
-    """Proxy GET /api/v1/cards/{card_id} -> cards_team (US-11)."""
+    """Forward single card lookup to cards_team."""
     safe_card_id = validate_card_id(card_id)
     target = _resolve_for_request(request, f"/api/v1/cards/{safe_card_id}")
     return await _forward_to_upstream(request, target)
@@ -404,15 +388,13 @@ async def get_card(card_id: str, request: Request) -> Response:
 
 @router.get("/api/v1/cards/{card_id}/image", tags=["cards"])
 async def get_card_image(card_id: str, request: Request) -> Response:
-    """Proxy GET /api/v1/cards/{card_id}/image -> cards_team JPEG binary (US-11)."""
+    """Forward card image request to cards_team."""
     safe_card_id = validate_card_id(card_id)
     target = _resolve_for_request(request, f"/api/v1/cards/{safe_card_id}/image")
     return await _forward_to_upstream(request, target)
 
 
-# ---------------------------------------------------------------------------
-# Collection & Team Routes (5) -> cards_team
-# ---------------------------------------------------------------------------
+# Collection and team routes -> cards_team
 
 
 @router.get(
@@ -421,7 +403,7 @@ async def get_card_image(card_id: str, request: Request) -> Response:
     tags=["collection"],
 )
 async def get_collection(request: Request) -> Response:
-    """Proxy GET /api/v1/collection -> cards_team (US-09)."""
+    """Forward player collection request to cards_team."""
     target = _resolve_for_request(request, "/api/v1/collection")
     return await _forward_to_upstream(request, target)
 
@@ -432,7 +414,7 @@ async def get_collection(request: Request) -> Response:
     tags=["team"],
 )
 async def get_team(request: Request) -> Response:
-    """Proxy GET /api/v1/team -> cards_team (US-14)."""
+    """Forward team lookup to cards_team."""
     target = _resolve_for_request(request, "/api/v1/team")
     return await _forward_to_upstream(request, target)
 
@@ -443,7 +425,7 @@ async def get_team(request: Request) -> Response:
     tags=["team"],
 )
 async def update_team(request: Request) -> Response:
-    """Proxy PUT /api/v1/team -> cards_team (US-14, US-15, US-16)."""
+    """Forward team update to cards_team."""
     target = _resolve_for_request(request, "/api/v1/team")
     return await _forward_to_upstream(request, target)
 
@@ -454,7 +436,7 @@ async def update_team(request: Request) -> Response:
     tags=["team"],
 )
 async def swap_team_card(request: Request) -> Response:
-    """Proxy PATCH /api/v1/team/swap -> cards_team (US-15)."""
+    """Forward team card swap to cards_team."""
     target = _resolve_for_request(request, "/api/v1/team/swap")
     return await _forward_to_upstream(request, target)
 
@@ -465,15 +447,13 @@ async def swap_team_card(request: Request) -> Response:
     tags=["team"],
 )
 async def validate_team(request: Request) -> Response:
-    """Proxy POST /api/v1/team/validate -> cards_team (US-16)."""
+    """Forward team validation to cards_team."""
     target = _resolve_for_request(request, "/api/v1/team/validate")
     return await _forward_to_upstream(request, target)
 
 
-# ---------------------------------------------------------------------------
-# Encounters & Duels Routes (7) -> duels
-# Static routes (/active, /history) MUST be registered BEFORE /{duel_id}.
-# ---------------------------------------------------------------------------
+# Encounters and duels routes -> duels
+# Static routes (/active, /history) must be registered before /{duel_id}.
 
 
 @router.get(
@@ -482,7 +462,7 @@ async def validate_team(request: Request) -> Response:
     tags=["duels"],
 )
 async def list_encounters(request: Request) -> Response:
-    """Proxy GET /api/v1/encounters -> duels (US-17)."""
+    """Forward encounters list request to duels."""
     target = _resolve_for_request(request, "/api/v1/encounters")
     return await _forward_to_upstream(request, target)
 
@@ -493,7 +473,7 @@ async def list_encounters(request: Request) -> Response:
     tags=["duels"],
 )
 async def start_duel(request: Request) -> Response:
-    """Proxy POST /api/v1/duels -> duels (US-18)."""
+    """Forward start duel request to duels."""
     target = _resolve_for_request(request, "/api/v1/duels")
     return await _forward_to_upstream(request, target)
 
@@ -504,7 +484,7 @@ async def start_duel(request: Request) -> Response:
     tags=["duels"],
 )
 async def get_active_duel(request: Request) -> Response:
-    """Proxy GET /api/v1/duels/active -> duels (US-25)."""
+    """Forward active duel lookup to duels."""
     target = _resolve_for_request(request, "/api/v1/duels/active")
     return await _forward_to_upstream(request, target)
 
@@ -515,7 +495,7 @@ async def get_active_duel(request: Request) -> Response:
     tags=["duels"],
 )
 async def get_duel_history(request: Request) -> Response:
-    """Proxy GET /api/v1/duels/history -> duels (US-23)."""
+    """Forward duel history list request to duels."""
     target = _resolve_for_request(request, "/api/v1/duels/history")
     return await _forward_to_upstream(request, target)
 
@@ -526,7 +506,7 @@ async def get_duel_history(request: Request) -> Response:
     tags=["duels"],
 )
 async def get_duel_history_detail(duel_id: str, request: Request) -> Response:
-    """Proxy GET /api/v1/duels/history/{duel_id} -> duels (US-24)."""
+    """Forward duel history detail lookup to duels."""
     safe_duel_id = validate_duel_id(duel_id)
     target = _resolve_for_request(request, f"/api/v1/duels/history/{safe_duel_id}")
     return await _forward_to_upstream(request, target)
@@ -538,7 +518,7 @@ async def get_duel_history_detail(duel_id: str, request: Request) -> Response:
     tags=["duels"],
 )
 async def get_duel(duel_id: str, request: Request) -> Response:
-    """Proxy GET /api/v1/duels/{duel_id} -> duels (US-20)."""
+    """Forward duel state lookup to duels."""
     safe_duel_id = validate_duel_id(duel_id)
     target = _resolve_for_request(request, f"/api/v1/duels/{safe_duel_id}")
     return await _forward_to_upstream(request, target)
@@ -550,7 +530,7 @@ async def get_duel(duel_id: str, request: Request) -> Response:
     tags=["duels"],
 )
 async def perform_duel_action(duel_id: str, request: Request) -> Response:
-    """Proxy POST /api/v1/duels/{duel_id}/action -> duels (US-19, US-21, US-22)."""
+    """Forward duel action to duels."""
     safe_duel_id = validate_duel_id(duel_id)
     target = _resolve_for_request(request, f"/api/v1/duels/{safe_duel_id}/action")
     return await _forward_to_upstream(request, target)

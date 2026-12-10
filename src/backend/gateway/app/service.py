@@ -1,8 +1,4 @@
-"""Pure gateway domain logic: routing, JWT verification, rate limiting, and error normalization.
-
-Intentionally imports only the Python standard library plus PyJWT (`jwt`) — zero imports
-of FastAPI, Pydantic, or HTTPX — so unit tests can verify core logic directly.
-"""
+"""Core gateway logic: routing, JWT verification, rate limiting, and error formatting."""
 
 from __future__ import annotations
 
@@ -39,7 +35,7 @@ HOP_BY_HOP_HEADERS = frozenset(
 
 
 class GatewayError(Exception):
-    """Structured error raised inside the API Gateway and rendered uniformly."""
+    """Error raised by the gateway and formatted as a standard JSON error."""
 
     def __init__(
         self,
@@ -59,7 +55,7 @@ class GatewayError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class VerifiedTokenClaims:
-    """Validated claims extracted from an RS256 Bearer access JWT."""
+    """Claims extracted from a verified RS256 access token."""
 
     user_id: str
     jti: str
@@ -70,7 +66,7 @@ class VerifiedTokenClaims:
 
 @dataclass(frozen=True, slots=True)
 class UpstreamRouteTarget:
-    """Resolved internal upstream target for a public Gateway route."""
+    """Upstream service target for a gateway route."""
 
     service: Literal["registration", "login", "cards_team", "duels"]
     upstream_path: str
@@ -87,7 +83,7 @@ def build_error_payload(
     request_id: str | None = None,
     details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build the canonical MESA uniform error envelope."""
+    """Build a standard error response dict."""
     return {
         "error": {
             "code": code,
@@ -136,7 +132,7 @@ def normalize_upstream_error(
     *,
     request_id: str,
 ) -> dict[str, Any]:
-    """Normalize an upstream error response into the uniform MESA error format."""
+    """Convert an upstream error payload into the standard gateway error format."""
     match payload:
         case {"error": {"code": str(code), "message": str(msg), **rest}} if (
             code.strip() and msg.strip()
@@ -212,7 +208,7 @@ def verify_internal_token(provided_token: str | None, expected_token: str) -> bo
 
 
 def extract_bearer_token(authorization_header: str | None) -> str:
-    """Extract the raw JWT from an HTTP Authorization Bearer header."""
+    """Extract the raw JWT from a Bearer Authorization header."""
     if not authorization_header or not authorization_header.strip():
         raise GatewayError(
             401,
@@ -251,8 +247,7 @@ def decode_and_verify_jwt(raw_token: str, public_key_pem: str) -> VerifiedTokenC
     except (jwt.PyJWTError, ValueError, TypeError) as exc:
         raise GatewayError(401, "INVALID_TOKEN", "Invalid access token.") from exc
 
-    # Aligned with login:8002 (`JWTManager.issue_access_token`):
-    # sub (UUID player), jti (UUID session), exp, iat, token_type="access", username (optional here).
+    # Expect access token claims issued by the login service.
     match claims:
         case {
             "sub": str(user_id),
@@ -293,11 +288,8 @@ def evaluate_session_status(
     *,
     expected_jti: str | None = None,
 ) -> None:
-    """Evaluate GET /internal/sessions/{jti} response from login service (US-05)."""
-    # Aligned with login:8002 (`GET /internal/sessions/{jti}` -> InternalSessionStatusResponse):
-    # always returns 200 OK {"jti": str, "active": bool, "revoked": bool}, including
-    # {"active": False, "revoked": False} when a session key expired or was evicted in login-redis.
-    # Any non-200 status (including 401/403/404/422/5xx) or mismatched jti fails closed with 502.
+    """Check the login service session status response and fail closed on errors."""
+    # Login returns 200 with {jti, active, revoked}; non-200 or jti mismatch fails closed with 502.
     match (status_code, payload):
         case (200, {"active": bool(active), "revoked": bool(revoked), **rest}):
             match rest.get("jti"):
@@ -333,7 +325,7 @@ def evaluate_session_status(
 
 
 class SlidingWindowRateLimiter:
-    """Bounded in-memory per-IP sliding window rate limiter for public auth endpoints."""
+    """In-memory per-IP sliding window rate limiter."""
 
     def __init__(
         self,
@@ -356,7 +348,7 @@ class SlidingWindowRateLimiter:
         self._lock = threading.Lock()
 
     def _prune_expired_locked(self, now: float) -> None:
-        """Evict buckets whose timestamps have all fallen outside the active window."""
+        """Remove buckets with no timestamps inside the current window."""
         stale_keys = [
             bucket_key
             for bucket_key, dq in self._buckets.items()
@@ -394,7 +386,7 @@ class SlidingWindowRateLimiter:
 
 
 def validate_card_id(card_id: str) -> str:
-    """Validate card_id path parameter to prevent path traversal into /internal/*."""
+    """Validate card_id to block path traversal."""
     if (
         not isinstance(card_id, str)
         or ".." in card_id
@@ -411,7 +403,7 @@ def validate_card_id(card_id: str) -> str:
 
 
 def validate_duel_id(duel_id: str) -> str:
-    """Validate and canonicalize duel_id as a UUID to prevent path traversal."""
+    """Validate duel_id as a UUID and return its canonical string form."""
     if (
         not isinstance(duel_id, str)
         or "/" in duel_id
@@ -435,7 +427,7 @@ def validate_duel_id(duel_id: str) -> str:
 
 
 def resolve_request_id(incoming_request_id: str | None) -> str:
-    """Preserve a valid incoming X-Request-ID or generate a fresh UUIDv4."""
+    """Reuse a valid X-Request-ID or generate a new UUID."""
     if isinstance(incoming_request_id, str):
         candidate = incoming_request_id.strip()
         if REQUEST_ID_PATTERN.fullmatch(candidate):
@@ -444,7 +436,7 @@ def resolve_request_id(incoming_request_id: str | None) -> str:
 
 
 def _is_safe_ascii_header(name: str, value: str) -> bool:
-    """Return True only when header name and value are safe printable ASCII for httpx."""
+    """Check that header name and value contain safe printable ASCII."""
     if not name or not name.isascii() or not value.isascii():
         return False
     if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in name):
@@ -457,7 +449,7 @@ def sanitize_forward_headers(
     *,
     request_id: str,
 ) -> dict[str, str]:
-    """Filter client headers before proxying upstream, stripping hop-by-hop, non-ASCII, and x-internal-*."""
+    """Strip hop-by-hop, non-ASCII, and x-internal-* headers before forwarding."""
     connection_tokens: set[str] = set()
     for raw_name, raw_val in incoming_headers.items():
         if raw_name.lower() == "connection":
@@ -489,10 +481,7 @@ def resolve_gateway_route(
     *,
     max_avatar_bytes: int = 2_621_440,
 ) -> UpstreamRouteTarget:
-    """Resolve one of the 23 public /api/v1/* gateway routes using match ... case.
-
-    Explicitly excludes any route toward `logger` to keep the service dependency DAG acyclic.
-    """
+    """Map a public /api/v1/* request to its upstream service and path."""
     clean_path = path.split("?", 1)[0]
     segments = [segment for segment in clean_path.strip("/").split("/") if segment]
     normalized_method = method.upper()
@@ -610,7 +599,7 @@ def resolve_gateway_route(
             )
 
         # Encounters & Duels -> duels
-        # Static /active and /history routes MUST precede parameterized /{duel_id}.
+        # Static /active and /history routes must precede /{duel_id}.
         case ("GET", ["api", "v1", "encounters"]):
             return UpstreamRouteTarget(
                 service="duels",

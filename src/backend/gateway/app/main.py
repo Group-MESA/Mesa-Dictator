@@ -1,4 +1,4 @@
-"""FastAPI application factory and lifespan management for the API Gateway."""
+"""FastAPI app setup and lifespan management for the API Gateway."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from .service import (
 
 
 def _initial_cors_origins(settings: GatewaySettings | None) -> tuple[str, ...]:
-    """Determine CORS origins without reading ./secrets/ files at module import time."""
+    """Read CORS origins from env or defaults without loading secret files at import time."""
     if settings is not None:
         return settings.allowed_origins
     raw = os.environ.get("ALLOWED_ORIGINS") or os.environ.get("ALLOWED_ORIGIN")
@@ -56,7 +56,7 @@ def _extract_request_id(request: Request) -> str:
 
 
 def _sanitize_validation_errors(raw_errors: Any) -> list[dict[str, Any]]:
-    """Strip echoed raw user inputs from Pydantic validation errors."""
+    """Remove raw user input values from Pydantic validation errors."""
     cleaned: list[dict[str, Any]] = []
     if not isinstance(raw_errors, (list, tuple)):
         return cleaned
@@ -73,11 +73,7 @@ def create_app(
     settings: GatewaySettings | None = None,
     http_client: httpx.AsyncClient | None = None,
 ) -> FastAPI:
-    """Build and configure the FastAPI Gateway application.
-
-    Avoids reading ./secrets/* at import time when `settings` is None; settings
-    are loaded fail-fast inside the ASGI lifespan startup hook instead.
-    """
+    """Create and configure the Gateway FastAPI app (loads secrets on startup)."""
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
@@ -98,9 +94,7 @@ def create_app(
         if http_client is not None:
             app_instance.state.http_client = http_client
         else:
-            # Always enforce TLS certificate verification:
-            # build an explicit SSLContext with the project CA bundle when available
-            # (avoiding httpx 0.29 DeprecationWarning on verify=<str>).
+            # Verify upstream TLS using the project CA bundle when present.
             verify_target: ssl.SSLContext | bool = (
                 ssl.create_default_context(cafile=str(active_settings.ca_cert_path))
                 if active_settings.ca_cert_path.is_file()
@@ -127,9 +121,7 @@ def create_app(
             "revocation checks, rate limiting, security headers, and acyclic routing."
         ),
         lifespan=lifespan,
-        # Disable FastAPI 0.165 native OpenTelemetry middleware:
-        # 1) MESA uses its own pull-based `logger` service (GET /internal/logs);
-        # 2) Avoids TypeError in fastapi==0.165.1 telemetry._asgi with opentelemetry-api==1.46.0.
+        # Disable built-in telemetry to avoid a FastAPI 0.165 / opentelemetry-api incompatibility.
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
@@ -145,8 +137,7 @@ def create_app(
         window_seconds=initial_settings.auth_rate_limit_window_seconds,
     )
 
-    # Register inner security/rate-limit middleware first, then CORS outermost
-    # so even 429/error responses include CORS headers for the standalone frontend.
+    # Add CORS last so it wraps all responses, including 429 and error responses.
     gateway_app.add_middleware(RequestContextAndSecurityMiddleware)
     configure_cors(gateway_app, _initial_cors_origins(settings))
 

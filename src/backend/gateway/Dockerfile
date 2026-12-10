@@ -3,7 +3,7 @@ FROM python:3.12.8-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# Upgrade Debian base packages to patch OS CVEs before creating the non-root app user.
+# Patch base packages and create a non-root user.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
