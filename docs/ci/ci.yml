@@ -171,8 +171,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: src/frontend/package-lock.json
-      - name: Check SvelteKit frontend
+      - name: Check, test, and build SvelteKit frontend
         working-directory: src/frontend
         run: |
           npm ci
           npm run check
+          npm test
+          npm run build
