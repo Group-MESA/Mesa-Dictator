@@ -11,14 +11,15 @@ Guida operativa rapida per generare i segreti, avviare i microservizi backend (e
 - **Node.js 22+** (`node -v`) — per check/build del frontend standalone SvelteKit e Bruno CLI
 - **Bruno** (GUI oppure CLI `bru`) — per component test e integration test
 
-Crea il virtual environment Python 3.12 **una sola volta** dalla root del repository usando [`requirements-dev.txt`](./requirements-dev.txt) (include tutte le versioni bloccate di `requirements-common.txt` + `pytest`, `bandit`, `pip-audit`, `locust`):
+Crea il virtual environment Python 3.12 **una sola volta** dalla root del repository usando [`requirements-dev.txt`](./requirements-dev.txt) (include tutte le versioni bloccate di `requirements-common.txt` + `pytest`, `bandit`, `pip-audit`, `locust`, `ruff`) e attiva il Git pre-commit hook:
 
 ```bash
 uv venv --python 3.12
 uv pip install -r requirements-dev.txt
+git config core.hooksPath .githooks
 ```
 
-> Da questo momento puoi eseguire direttamente `uv run pytest ...`, `uv run bandit ...`, `uv run pip-audit ...` (oppure attivare l'ambiente con `source .venv/bin/activate`).
+> Da questo momento puoi eseguire direttamente `uv run ruff check .`, `uv run ruff format .`, `uv run pytest ...`, `uv run bandit ...`, `uv run pip-audit ...` (oppure attivare l'ambiente con `source .venv/bin/activate`). Inoltre, ad ogni `git commit` l'hook [`.githooks/pre-commit`](./.githooks/pre-commit) eseguirà automaticamente `ruff check` e `ruff format --check` sui file `.py` staged.
 
 ---
 
@@ -203,8 +204,12 @@ uv run locust -f tests/locust/locustfile.py --host https://localhost:8443 \
   --headless -u 20 -r 5 -t 60s
 ```
 
-### Security Scans (`bandit`, `pip-audit`, `trivy`)
+### Lint, Formattazione & Security Scans (`ruff`, `bandit`, `pip-audit`, `trivy`)
 ```bash
+# Lint & formattazione Python (configurazione in ruff.toml)
+uv run ruff check .
+uv run ruff format --check .
+
 # Analisi statica Python (zero issue High/Medium)
 uv run bandit -r src/backend -ll -ii
 

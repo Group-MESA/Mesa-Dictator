@@ -57,6 +57,7 @@ pytest==9.2.0
 bandit==1.9.4
 pip-audit==2.10.1
 locust==2.48.0
+ruff==0.17.6
 ```
 
 ### Immagini Docker Base Fisse
@@ -165,4 +166,6 @@ src/backend/<service>/
 - **Bruno Component Tests (`tests/bruno/components/<service>/`)**: test isolati per **tutti i 5 servizi interni** (`registration`, `login`, `cards_team`, `duels`, `logger`), con almeno 1 caso `2xx` e 1 caso `4xx` per ogni endpoint.
 - **Bruno Integration Tests (`tests/bruno/integration/`)**: flusso completo contro `https://localhost:8443` (Gateway).
 - **Locust (`tests/locust/locustfile.py`)**: solo contro `https://localhost:8443`.
-- **Git**: mai committare su `main`. Feature branch $\rightarrow$ PR su `dev` $\rightarrow$ test `docker compose up` $\rightarrow$ merge su `main` entro il **15 Dicembre**, con export aggiornati in `docs/`.
+- **Lint & Formattazione (`Ruff`)**: controllare e formattare sempre il codice Python con `uv run ruff check .` e `uv run ruff format .` (regole condivise in [ruff.toml](./ruff.toml)).
+- **Git Pre-Commit Hook**: attivare una sola volta per clone con `git config core.hooksPath .githooks`; ad ogni `git commit` l'hook [.githooks/pre-commit](./.githooks/pre-commit) esegue automaticamente `ruff check` e `ruff format --check` sui file `.py` staged.
+- **Git & Commit per ogni implementazione**: mai committare su `main`. Per ogni singola implementazione creare un commit dedicato con un messaggio descrittivo chiaro di quanto svolto. Feature branch $\rightarrow$ PR su `dev` $\rightarrow$ test `docker compose up` $\rightarrow$ merge su `main` entro il **15 Dicembre**, con export aggiornati in `docs/`.

@@ -27,8 +27,8 @@ Prima di progettare, modificare o generare codice in questo repository, **leggi 
 - **DAG Aciclico**: `gateway -> {registration, login, cards_team, duels}`, `login -> registration` (Bloom Filter + verifica credenziali), `duels -> cards_team`, `logger -> {gateway, registration, login, cards_team, duels}` (**pull periodico** su `GET /internal/logs`, mai push verso `logger` e mai `gateway -> logger`).
 
 ### Stack Tecnologico Bloccato (NON Modificare Versioni)
-- Usa **esclusivamente** le versioni pin-nate (`==`) elencate nella Sezione 2 di [GUIDELINE.md](./GUIDELINE.md) (`Python 3.12`, `fastapi==0.165.1`, `uvicorn[standard]==0.55.0`, `pydantic==2.14.4`, `email-validator==2.4.0`, `httpx==0.29.0`, `PyJWT[crypto]==2.15.1`, `argon2-cffi==25.1.0`, `cryptography==51.0.0`, `aiosqlite==0.22.1`, `redis==8.2.0`, `pymongo==4.20.2`, `motor==3.7.1`, `python-multipart==0.0.34`, `pytest==9.2.0`, `bandit==1.9.4`, `pip-audit==2.10.1`, `locust==2.48.0`).
-- Esegui sempre i comandi Python locali con `uv run python` (o `uv run pytest`, `uv run bandit`, ecc.).
+- Usa **esclusivamente** le versioni pin-nate (`==`) elencate nella Sezione 2 di [GUIDELINE.md](./GUIDELINE.md) (`Python 3.12`, `fastapi==0.165.1`, `uvicorn[standard]==0.55.0`, `pydantic==2.14.4`, `email-validator==2.4.0`, `httpx==0.29.0`, `PyJWT[crypto]==2.15.1`, `argon2-cffi==25.1.0`, `cryptography==51.0.0`, `aiosqlite==0.22.1`, `redis==8.2.0`, `pymongo==4.20.2`, `motor==3.7.1`, `python-multipart==0.0.34`, `pytest==9.2.0`, `bandit==1.9.4`, `pip-audit==2.10.1`, `locust==2.48.0`, `ruff==0.17.6`).
+- Esegui sempre i comandi Python locali con `uv run python` (o `uv run pytest`, `uv run bandit`, `uv run ruff`, ecc.).
 - **Fix obbligatoria `FastAPI(...)`** (vedi [WARNING.md](./WARNING.md)): in tutti i microservizi, istanziare sempre `FastAPI(..., telemetry={"tracing": False, "metrics": False, "logs": False})` per evitare il crash `TypeError` di `fastapi==0.165.1` con `opentelemetry-api==1.46.0` senza alterare i pin.
 
 ### Regole di Implementazione & Sicurezza
@@ -51,4 +51,5 @@ Prima di progettare, modificare o generare codice in questo repository, **leggi 
 
 - Ogni modifica a endpoint/payload deve restare sincronizzata tra codice FastAPI, [docs/api-contracts.md](./docs/api-contracts.md) e [docs/openapi/](./docs/openapi/).
 - Ogni nuovo endpoint deve avere test unitari (`./tests/unit/`), test Bruno component `2xx` + `4xx` (`./tests/bruno/components/<service>/`) e copertura nei test di integrazione (`./tests/bruno/integration/`).
-- Prima di concludere qualsiasi attività sul codice, verifica sempre `pytest`, `bandit` e la coerenza con i requisiti in [docs_blob/](./docs_blob/).
+- Prima di concludere qualsiasi attività sul codice, verifica sempre `uv run ruff check .`, `uv run ruff format --check .`, `pytest`, `bandit` e la coerenza con i requisiti in [docs_blob/](./docs_blob/).
+- **Commit per ogni implementazione**: dopo ogni singola implementazione verificata, crea un commit dedicato con un commento chiaro che descrive esattamente cosa è stato fatto, lasciando eseguire l'hook [.githooks/pre-commit](./.githooks/pre-commit) (`ruff check` + `ruff format --check`, mai `--no-verify`).
