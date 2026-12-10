@@ -1,4 +1,4 @@
-"""REST API routes for the Registration microservice."""
+"""API routes for the registration service."""
 
 from __future__ import annotations
 
@@ -35,12 +35,12 @@ _INTERNAL_TOKEN_HEADER = APIKeyHeader(
 
 
 def _get_service(request: Request) -> RegistrationService:
-    """Resolve the active RegistrationService from FastAPI app state."""
+    """Get RegistrationService from app state."""
     return request.app.state.service
 
 
 def _get_request_id(request: Request) -> str | None:
-    """Return the validated X-Request-ID attached by middleware."""
+    """Get the request ID set by middleware."""
     raw = getattr(request.state, "request_id", None)
     return raw if isinstance(raw, str) and raw else None
 
@@ -51,7 +51,7 @@ async def _require_internal_service_token(
         str | None, Security(_INTERNAL_TOKEN_HEADER)
     ] = None,
 ) -> None:
-    """Protect /internal/* endpoints and audit rejected access attempts."""
+    """Verify X-Internal-Service-Token and log rejected calls."""
     expected = request.app.state.settings.internal_service_token
     if not verify_internal_token(x_internal_service_token, expected):
         log_buffer = getattr(request.app.state, "log_buffer", None)
@@ -73,7 +73,7 @@ async def _require_internal_service_token(
     summary="Healthcheck",
 )
 async def healthcheck() -> HealthResponse:
-    """Return service liveness indicator."""
+    """Return service health status."""
     return HealthResponse()
 
 
@@ -113,7 +113,7 @@ async def get_bloom_filter(
     request: Request,
     service: Annotated[RegistrationService, Depends(_get_service)],
 ) -> BloomFilterResponse:
-    """Return current Bloom Filter bitset snapshot for the Login service."""
+    """Return the current username Bloom filter snapshot."""
     return await service.get_bloom_filter_snapshot(request_id=_get_request_id(request))
 
 
@@ -134,7 +134,7 @@ async def verify_user_credentials(
     request: Request,
     service: Annotated[RegistrationService, Depends(_get_service)],
 ) -> VerifyCredentialsResponse:
-    """Verify credentials and DEK unwrap for the Login service."""
+    """Verify a user's password and DEK unwrap."""
     return await service.verify_user_credentials(
         username=payload.username,
         password=payload.password,
@@ -158,5 +158,5 @@ async def get_internal_logs(
     since_id: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LOG_LIMIT)] = DEFAULT_LOG_LIMIT,
 ) -> InternalLogsResponse:
-    """Return buffered audit events newer than since_id."""
+    """Return audit log events after since_id."""
     return service.get_logs(since_id=since_id, limit=limit)

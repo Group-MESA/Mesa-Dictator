@@ -1,4 +1,4 @@
-"""Async SQLite user repository and Redis Bloom Filter synchronization."""
+"""SQLite user storage and Redis Bloom filter sync."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ WHERE username = ?
 
 
 class UsernameAlreadyExistsError(Exception):
-    """Raised when attempting to register an already existing username."""
+    """Raised when a username is already taken."""
 
     code: str = "USERNAME_ALREADY_EXISTS"
     status_code: int = 409
@@ -76,7 +76,7 @@ class UsernameAlreadyExistsError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class CreatedUserRecord:
-    """Public summary of a newly persisted user record."""
+    """Summary of a newly created user."""
 
     user_id: str
     username: str
@@ -84,7 +84,7 @@ class CreatedUserRecord:
 
 
 def _decode_int(raw: object) -> int | None:
-    """Decode an integer stored in Redis as bytes, str, or int."""
+    """Parse an integer value returned by Redis."""
     match raw:
         case bool():
             return None
@@ -105,7 +105,7 @@ def _decode_int(raw: object) -> int | None:
 
 
 def _decode_meta(raw: object) -> dict[str, object] | None:
-    """Decode JSON metadata stored under bf:meta in Redis."""
+    """Parse the JSON metadata stored in bf:meta."""
     match raw:
         case bytes() as raw_bytes:
             try:
@@ -124,7 +124,7 @@ def _decode_meta(raw: object) -> dict[str, object] | None:
 
 
 def _meta_matches(raw_meta: object, settings: Settings) -> bool:
-    """Check whether bf:meta in Redis matches current Bloom configuration."""
+    """Check if Redis bf:meta matches the current Bloom filter settings."""
     meta = _decode_meta(raw_meta)
     match meta:
         case {
@@ -144,7 +144,7 @@ def _meta_matches(raw_meta: object, settings: Settings) -> bool:
 
 
 class RegistrationRepository:
-    """Persistence layer over SQLite (registration.db) and Redis Bloom Filter."""
+    """Handles SQLite user records and the Redis Bloom filter."""
 
     def __init__(self, settings: Settings, redis_client: Redis) -> None:
         self._settings = settings
@@ -163,14 +163,14 @@ class RegistrationRepository:
             yield conn
 
     async def initialize(self) -> BloomFilterSnapshot:
-        """Create schema if absent and rebuild Redis Bloom Filter from SQLite."""
+        """Create the users table if needed and sync the Bloom filter."""
         async with self._connect_db() as conn:
             await conn.execute(_CREATE_USERS_TABLE_SQL)
             await conn.commit()
         return await self.rebuild_bloom_filter()
 
     async def _fetch_all_usernames(self) -> list[str]:
-        """Load all registered usernames from SQLite for Bloom reconstruction."""
+        """Fetch all registered usernames from SQLite."""
         async with (
             self._connect_db() as conn,
             conn.execute(_SELECT_ALL_USERNAMES_SQL) as cursor,
@@ -179,7 +179,7 @@ class RegistrationRepository:
         return [str(row[0]) for row in rows]
 
     async def _rebuild_bloom_unlocked(self) -> BloomFilterSnapshot:
-        """Rebuild Bloom Filter in Redis from SQLite while caller holds _bf_lock."""
+        """Rebuild the Redis Bloom filter from SQLite (caller must hold _bf_lock)."""
         usernames = await self._fetch_all_usernames()
         prev_version = _decode_int(await self._redis.get(BF_VERSION_KEY))
         next_version = (
@@ -211,7 +211,7 @@ class RegistrationRepository:
         return bf.to_snapshot()
 
     async def rebuild_bloom_filter(self) -> BloomFilterSnapshot:
-        """Thread/task-safe rebuild of the Redis Bloom Filter from registration.db."""
+        """Rebuild the Redis Bloom filter from SQLite under _bf_lock."""
         async with self._bf_lock:
             return await self._rebuild_bloom_unlocked()
 
@@ -222,7 +222,7 @@ class RegistrationRepository:
         artifacts: EncryptedUserArtifacts,
         created_at: str | None = None,
     ) -> CreatedUserRecord:
-        """Insert a new user record and atomically update the Redis Bloom Filter."""
+        """Insert a user into SQLite and update the Redis Bloom filter."""
         ts = created_at or datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
         try:
@@ -275,7 +275,7 @@ class RegistrationRepository:
     async def get_user_crypto_by_username(
         self, username: str
     ) -> StoredUserCrypto | None:
-        """Load stored cryptographic artifacts for a username via parameterized SQL."""
+        """Fetch stored auth and crypto fields for a username."""
         async with (
             self._connect_db() as conn,
             conn.execute(_SELECT_USER_CRYPTO_SQL, (username,)) as cursor,
@@ -309,7 +309,7 @@ class RegistrationRepository:
                 raise RuntimeError("Unexpected row structure loaded from users table.")
 
     async def get_bloom_snapshot(self) -> BloomFilterSnapshot:
-        """Return the current Redis Bloom snapshot, rebuilding if missing or stale."""
+        """Return the Redis Bloom filter snapshot, rebuilding it if missing or stale."""
         expected_bytes = self._settings.bf_bit_size // 8
         async with self._bf_lock:
             raw_bitset, raw_version, raw_meta = await self._redis.mget(

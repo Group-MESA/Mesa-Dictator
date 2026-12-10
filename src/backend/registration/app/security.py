@@ -1,4 +1,4 @@
-"""Cryptographic primitives, per-user envelope encryption, and internal auth guard."""
+"""Password hashing, per-user envelope encryption, and internal token auth."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ class InvalidInternalTokenError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class EncryptedUserArtifacts:
-    """Password hash and per-user encrypted envelope artifacts for persistence."""
+    """Hashed password and encrypted key/email fields to store in SQLite."""
 
     user_id: str
     password_hash: str
@@ -58,7 +58,7 @@ class EncryptedUserArtifacts:
 
 @dataclass(frozen=True, slots=True)
 class StoredUserCrypto:
-    """Stored cryptographic fields loaded from registration.db for verification."""
+    """User auth and crypto fields loaded from SQLite."""
 
     user_id: str
     username: str
@@ -72,7 +72,7 @@ class StoredUserCrypto:
 
 @dataclass(frozen=True, slots=True)
 class CredentialCheckResult:
-    """Outcome of credential verification; user_dek is excluded from repr."""
+    """Result of credential verification (user_dek hidden from repr)."""
 
     valid: bool
     user_id: str | None = None
@@ -81,7 +81,7 @@ class CredentialCheckResult:
 
 
 def _pepper_for_argon2(password: str, pepper: str) -> str:
-    """Bind the user password to the application pepper with domain separation."""
+    """HMAC the password with the app pepper (domain-separated for Argon2id)."""
     return hmac.new(
         pepper.encode("utf-8"),
         b"argon2id:" + password.encode("utf-8"),
@@ -90,7 +90,7 @@ def _pepper_for_argon2(password: str, pepper: str) -> str:
 
 
 def hash_password(password: str, pepper: str) -> str:
-    """Hash a peppered password using Argon2id."""
+    """Hash a password with Argon2id + pepper."""
     return _PASSWORD_HASHER.hash(_pepper_for_argon2(password, pepper))
 
 
@@ -128,17 +128,17 @@ def derive_kek(
 
 
 def _dek_aad(user_id: str) -> bytes:
-    """Return authenticated associated data binding a wrapped DEK to its owner."""
+    """AES-GCM associated data tying a wrapped DEK to a user."""
     return f"registration:dek:{user_id}".encode()
 
 
 def _email_aad(user_id: str) -> bytes:
-    """Return authenticated associated data binding encrypted email to its owner."""
+    """AES-GCM associated data tying an encrypted email to a user."""
     return f"registration:email:{user_id}".encode()
 
 
 def wrap_user_dek(user_dek: bytes, kek: bytes, *, user_id: str) -> tuple[bytes, bytes]:
-    """Wrap a per-user 256-bit DEK with AES-256-GCM under the derived KEK."""
+    """Encrypt a user's DEK with AES-256-GCM using the KEK."""
     if len(user_dek) != DEK_BYTES or len(kek) != DEK_BYTES:
         raise ValueError("Both user_dek and kek must be 32 bytes.")
     dek_nonce = os.urandom(AES_GCM_NONCE_BYTES)
@@ -149,7 +149,7 @@ def wrap_user_dek(user_dek: bytes, kek: bytes, *, user_id: str) -> tuple[bytes, 
 def unwrap_user_dek(
     wrapped_dek: bytes, dek_nonce: bytes, kek: bytes, *, user_id: str
 ) -> bytes:
-    """Unwrap a per-user DEK, raising InvalidTag if KEK or AAD does not match."""
+    """Decrypt a user's DEK with the KEK (raises InvalidTag on mismatch)."""
     if len(dek_nonce) != AES_GCM_NONCE_BYTES or len(kek) != DEK_BYTES:
         raise ValueError("Invalid dek_nonce or kek length.")
     dek = AESGCM(kek).decrypt(dek_nonce, wrapped_dek, _dek_aad(user_id))
@@ -159,7 +159,7 @@ def unwrap_user_dek(
 
 
 def encrypt_email(email: str, user_dek: bytes, *, user_id: str) -> tuple[bytes, bytes]:
-    """Encrypt optional user email at rest using the per-user DEK."""
+    """Encrypt a user's email with their DEK."""
     if len(user_dek) != DEK_BYTES:
         raise ValueError("user_dek must be 32 bytes.")
     email_nonce = os.urandom(AES_GCM_NONCE_BYTES)
@@ -176,7 +176,7 @@ def decrypt_email(
     *,
     user_id: str,
 ) -> str | None:
-    """Decrypt optional user email at rest using the unwrapped per-user DEK."""
+    """Decrypt a user's email with their DEK."""
     if len(user_dek) != DEK_BYTES:
         raise ValueError("user_dek must be 32 bytes.")
     match (email_ct, email_nonce):
@@ -193,7 +193,7 @@ def decrypt_email(
 
 @lru_cache(maxsize=1)
 def _get_dummy_crypto() -> tuple[str, bytes]:
-    """Lazily generate a dummy Argon2id hash and salt for constant-work rejection."""
+    """Generate a dummy Argon2id hash and salt for timing-safe failed logins."""
     dummy_secret = os.urandom(32).hex()
     return _PASSWORD_HASHER.hash(dummy_secret), os.urandom(KDF_SALT_BYTES)
 
@@ -210,7 +210,7 @@ def prepare_registration_crypto_sync(
     email: str | None,
     settings: Settings,
 ) -> EncryptedUserArtifacts:
-    """Create Argon2id password hash, wrapped per-user DEK, and encrypted email."""
+    """Hash password, wrap a fresh per-user DEK, and encrypt optional email."""
     password_hash = hash_password(password, settings.password_pepper)
     kdf_salt = os.urandom(KDF_SALT_BYTES)
     kek = derive_kek(
@@ -246,7 +246,7 @@ async def prepare_registration_crypto(
     email: str | None,
     settings: Settings,
 ) -> EncryptedUserArtifacts:
-    """Run registration cryptography in a worker thread without blocking asyncio."""
+    """Run registration crypto off the event loop."""
     return await asyncio.to_thread(
         prepare_registration_crypto_sync,
         user_id=user_id,
@@ -262,9 +262,10 @@ def verify_credentials_sync(
     record: StoredUserCrypto | None,
     settings: Settings,
 ) -> CredentialCheckResult:
-    """Verify Argon2id hash and unwrap DEK with equalized CPU work on missing users."""
+    """Verify password and unwrap DEK, doing dummy work if the user doesn't exist."""
     match record:
         case None:
+            # Do dummy Argon2id + PBKDF2 work to keep missing-user timing similar.
             dummy_hash, dummy_salt = _get_dummy_crypto()
             verify_password_hash(dummy_hash, password, settings.password_pepper)
             derive_kek(
@@ -309,7 +310,7 @@ async def verify_credentials(
     record: StoredUserCrypto | None,
     settings: Settings,
 ) -> CredentialCheckResult:
-    """Run credential verification and DEK unwrap in a worker thread."""
+    """Run credential verification off the event loop."""
     return await asyncio.to_thread(
         verify_credentials_sync,
         password=password,
@@ -319,7 +320,7 @@ async def verify_credentials(
 
 
 def verify_internal_token(provided_token: str | None, expected_token: str) -> bool:
-    """Constant-time validation of X-Internal-Service-Token."""
+    """Constant-time check for X-Internal-Service-Token."""
     match provided_token:
         case str() as token if token:
             return hmac.compare_digest(
@@ -335,7 +336,7 @@ async def require_internal_token(
         str | None, Header(alias="X-Internal-Service-Token")
     ] = None,
 ) -> None:
-    """FastAPI dependency protecting /internal/* endpoints."""
+    """FastAPI dependency that checks X-Internal-Service-Token."""
     if not verify_internal_token(
         x_internal_service_token, settings.internal_service_token
     ):

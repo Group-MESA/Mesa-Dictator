@@ -1,4 +1,4 @@
-"""Deterministic MSB-first Bloom Filter compatible with Redis SETBIT."""
+"""MSB-first Bloom filter compatible with Redis SETBIT."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def compute_bit_positions(
     hash_count: int = DEFAULT_BF_HASH_COUNT,
     salt: str = DEFAULT_BF_SALT,
 ) -> tuple[int, ...]:
-    """Compute deterministic bit offsets in [0, bit_size) for an item."""
+    """Return bit positions in [0, bit_size) for an item."""
     _validate_parameters(bit_size, hash_count, salt)
     positions: list[int] = []
     for idx in range(hash_count):
@@ -43,7 +43,7 @@ def compute_bit_positions(
 
 @dataclass(frozen=True, slots=True)
 class BloomFilterSnapshot:
-    """Serializable Bloom Filter snapshot matching GET /internal/bloom-filter."""
+    """Bloom filter snapshot returned by GET /internal/bloom-filter."""
 
     version: int
     bit_size: int
@@ -52,7 +52,7 @@ class BloomFilterSnapshot:
     bitset_b64: str
 
     def to_dict(self) -> dict[str, int | str]:
-        """Serialize snapshot fields to a JSON-compatible dict."""
+        """Convert snapshot to a plain dict."""
         return {
             "version": self.version,
             "bit_size": self.bit_size,
@@ -63,7 +63,7 @@ class BloomFilterSnapshot:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, object]) -> BloomFilterSnapshot:
-        """Validate and construct a snapshot from a parsed JSON mapping."""
+        """Build and validate a snapshot from a dict."""
         match payload:
             case {
                 "version": int(version),
@@ -90,7 +90,7 @@ class BloomFilterSnapshot:
 
 
 class BloomFilter:
-    """In-memory MSB-first Bloom Filter matching Redis SETBIT bit numbering."""
+    """In-memory Bloom filter using Redis SETBIT bit ordering."""
 
     def __init__(
         self,
@@ -142,16 +142,16 @@ class BloomFilter:
 
     @property
     def bitset_b64(self) -> str:
-        """Return the base64-encoded MSB-first bitset."""
+        """Base64-encoded bitset."""
         return base64.b64encode(bytes(self._bits)).decode("ascii")
 
     @staticmethod
     def _bit_coords(bit_pos: int) -> tuple[int, int]:
-        """Map bit index to (byte_index, MSB-first bit_mask) like Redis SETBIT."""
+        """Map bit index to (byte index, MSB-first bit mask) for Redis SETBIT."""
         return bit_pos // 8, 1 << (7 - (bit_pos % 8))
 
     def to_bytes(self) -> bytes:
-        """Return an immutable copy of the underlying bitset bytes."""
+        """Return a copy of the raw bitset bytes."""
         return bytes(self._bits)
 
     def add(self, item: str, *, bump_version: bool = False) -> tuple[int, ...]:
@@ -189,7 +189,7 @@ class BloomFilter:
         return True
 
     def to_snapshot(self) -> BloomFilterSnapshot:
-        """Export an immutable BloomFilterSnapshot."""
+        """Export the current filter state as a snapshot."""
         return BloomFilterSnapshot(
             version=self._version,
             bit_size=self._bit_size,
@@ -200,7 +200,7 @@ class BloomFilter:
 
     @classmethod
     def from_snapshot(cls, snapshot: BloomFilterSnapshot) -> BloomFilter:
-        """Reconstruct a BloomFilter from a BloomFilterSnapshot."""
+        """Build a BloomFilter from a snapshot."""
         try:
             raw_bits = base64.b64decode(
                 snapshot.bitset_b64.encode("ascii"), validate=True

@@ -1,4 +1,4 @@
-"""Business logic layer for Registration user onboarding, verification, and Bloom sync."""
+"""Application logic for registration, credential checks, and Bloom snapshots."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ class InvalidCredentialsError(Exception):
 
 
 class RegistrationService:
-    """Pure application service orchestrating registration, verification, and audit logs."""
+    """Coordinates user registration, credential verification, and audit logging."""
 
     def __init__(
         self,
@@ -53,7 +53,7 @@ class RegistrationService:
         email: str | None,
         request_id: str | None = None,
     ) -> RegisterResponse:
-        """Create a new user account with Argon2id+pepper and per-user envelope encryption."""
+        """Register a new user with hashed password and encrypted key/email."""
         user_id = str(uuid.uuid4())
         artifacts = await prepare_registration_crypto(
             user_id=user_id,
@@ -98,7 +98,7 @@ class RegistrationService:
         password: str,
         request_id: str | None = None,
     ) -> VerifyCredentialsResponse:
-        """Verify username and password against Argon2id hash and DEK unwrap."""
+        """Check credentials and verify the user's DEK can be unwrapped."""
         record = await self._repo.get_user_crypto_by_username(username)
         check = await verify_credentials(
             password=password,
@@ -139,7 +139,7 @@ class RegistrationService:
     async def get_bloom_filter_snapshot(
         self, *, request_id: str | None = None
     ) -> BloomFilterResponse:
-        """Fetch current Bloom Filter snapshot from Redis/SQLite and log audit event."""
+        """Return the current Bloom filter snapshot and record an audit event."""
         snapshot = await self._repo.get_bloom_snapshot()
         raw_snapshot = snapshot.to_dict()
 
@@ -179,7 +179,7 @@ class RegistrationService:
         return response
 
     def get_logs(self, *, since_id: int = 0, limit: int = 200) -> InternalLogsResponse:
-        """Return buffered audit events starting after since_id."""
+        """Return audit log events after since_id."""
         payload = self._log_buffer.get_logs_payload(since_id=since_id, limit=limit)
         match payload:
             case {"next_cursor": int(next_cursor), "events": list(events)} if (

@@ -1,4 +1,4 @@
-"""FastAPI application factory, lifespan, security headers, and error handlers."""
+"""FastAPI app setup, lifespan, security headers, and error handlers."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ _SECURITY_HEADERS: dict[str, str] = {
 
 
 def _resolve_request_id(request: Request) -> str:
-    """Reuse a validated X-Request-ID header or mint a fresh UUIDv4."""
+    """Use the incoming X-Request-ID header if valid, otherwise generate a UUID."""
     existing = getattr(request.state, "request_id", None)
     if isinstance(existing, str) and existing:
         return existing
@@ -45,7 +45,7 @@ def _resolve_request_id(request: Request) -> str:
 
 
 def _sanitize_validation_errors(raw_errors: Any) -> list[dict[str, Any]]:
-    """Strip echoed input values from validation errors to avoid leaking secrets."""
+    """Remove input values from validation errors so secrets are not echoed back."""
     cleaned: list[dict[str, Any]] = []
     if not isinstance(raw_errors, list):
         return cleaned
@@ -66,7 +66,7 @@ def _error_json_response(
     request: Request,
     details: dict[str, Any] | None = None,
 ) -> JSONResponse:
-    """Build a JSON error response adhering to the uniform ErrorResponse contract."""
+    """Build a standard ErrorResponse JSON payload with security headers."""
     request_id = _resolve_request_id(request)
     body = ErrorResponse(
         error=ErrorDetail(
@@ -93,7 +93,7 @@ def create_app(
     redis_client: Redis | None = None,
     log_buffer: AuditLogBuffer | None = None,
 ) -> FastAPI:
-    """Construct the Registration FastAPI app with optional test dependency injection."""
+    """Create the registration FastAPI app (accepts overrides for testing)."""
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI):
@@ -160,8 +160,7 @@ def create_app(
             },
         ],
         lifespan=lifespan,
-        # Mandatory per WARNING.md: disables FastAPI 0.165 native OpenTelemetry middleware
-        # which clashes with opentelemetry-api 1.46.0; MESA uses pull-based logger instead.
+        # Disable FastAPI telemetry (clashes with opentelemetry-api 1.46.0; see WARNING.md).
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
@@ -295,5 +294,5 @@ def create_app(
     return fastapi_app
 
 
-# Default ASGI app loaded by Uvicorn (`uvicorn app.main:app`).
+# Default ASGI app for Uvicorn.
 app = create_app()

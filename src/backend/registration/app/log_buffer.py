@@ -1,4 +1,4 @@
-"""Thread-safe bounded audit log buffer for pull ingestion by the logger service."""
+"""In-memory audit log buffer polled by the logger service."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ _FORBIDDEN_COMPOUNDS: frozenset[str] = frozenset(
 
 
 def _is_forbidden_key(key: str) -> bool:
-    """Return True if a metadata key refers to PII, credentials, or crypto secrets."""
+    """Check if a metadata key looks like PII, a credential, or a secret."""
     camel_split = _CAMEL_BOUNDARY_RE.sub(r"\1_\2", key)
     lowered = camel_split.lower()
     normalized = _NON_ALNUM_RE.sub("_", lowered).strip("_")
@@ -83,7 +83,7 @@ def _is_forbidden_key(key: str) -> bool:
 
 
 def _sanitize_value(value: Any, *, _depth: int = 0) -> Any:
-    """Recursively copy metadata and omit forbidden secret/PII keys via match/case."""
+    """Deep-copy metadata while dropping sensitive keys."""
     if _depth >= MAX_METADATA_DEPTH:
         return "[TRUNCATED]"
 
@@ -105,7 +105,7 @@ def _sanitize_value(value: Any, *, _depth: int = 0) -> Any:
 
 
 def _sanitize_metadata(metadata: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Return a clean, deep-copied metadata dictionary safe for audit storage."""
+    """Sanitize and copy a metadata dict for logging."""
     match metadata:
         case None:
             return {}
@@ -117,7 +117,7 @@ def _sanitize_metadata(metadata: Mapping[str, Any] | None) -> dict[str, Any]:
 
 
 class AuditLogBuffer:
-    """Bounded thread-safe ring buffer exposing monotonic cursor pagination."""
+    """Thread-safe ring buffer for audit events with cursor pagination."""
 
     def __init__(
         self,
@@ -146,7 +146,7 @@ class AuditLogBuffer:
         message: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Append a sanitized audit event and return an immutable copy."""
+        """Record a sanitized audit event and return a copy."""
         clean_event_type = event_type.strip()
         if not clean_event_type:
             raise ValueError("event_type cannot be empty.")
@@ -177,7 +177,7 @@ class AuditLogBuffer:
         since_id: int = 0,
         limit: int = DEFAULT_LOG_LIMIT,
     ) -> tuple[int, list[dict[str, Any]]]:
-        """Return (next_cursor, events) for events strictly newer than since_id."""
+        """Return (next_cursor, events) for events after since_id."""
         if isinstance(since_id, bool) or since_id < 0:
             raise ValueError("since_id must be a non-negative integer.")
         if isinstance(limit, bool) or limit < 1 or limit > MAX_LOG_LIMIT:
@@ -200,7 +200,7 @@ class AuditLogBuffer:
         since_id: int = 0,
         limit: int = DEFAULT_LOG_LIMIT,
     ) -> dict[str, Any]:
-        """Return the JSON response payload expected by GET /internal/logs."""
+        """Build the response dict for GET /internal/logs."""
         next_cursor, events = self.read_since(since_id=since_id, limit=limit)
         return {
             "next_cursor": next_cursor,

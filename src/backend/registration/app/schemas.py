@@ -1,4 +1,4 @@
-"""Pydantic v2 request and response schemas for the Registration service."""
+"""Request and response schemas for the registration service."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class ErrorDetail(BaseModel):
-    """Structured error payload adhering to GUIDELINE.md."""
+    """Error details payload."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -19,7 +19,7 @@ class ErrorDetail(BaseModel):
 
 
 class ErrorResponse(BaseModel):
-    """Uniform error wrapper returned across all endpoints."""
+    """Standard error response wrapper."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -36,7 +36,7 @@ class HealthResponse(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    """Request payload for POST /register (US-01)."""
+    """Request body for POST /register."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -68,7 +68,7 @@ class BloomFilterResponse(BaseModel):
 
 
 class VerifyCredentialsRequest(BaseModel):
-    """Request payload for POST /internal/verify-credentials."""
+    """Request body for POST /internal/verify-credentials."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -87,7 +87,7 @@ class VerifyCredentialsResponse(BaseModel):
 
 
 class AuditLogEvent(BaseModel):
-    """Single sanitized audit event exposed by GET /internal/logs."""
+    """Single audit log entry."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -103,7 +103,7 @@ class AuditLogEvent(BaseModel):
 
 
 class InternalLogsResponse(BaseModel):
-    """Response body for GET /internal/logs polled by logger."""
+    """Response body for GET /internal/logs."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

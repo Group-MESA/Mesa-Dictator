@@ -1,4 +1,4 @@
-"""Fail-fast configuration loader for the Registration microservice."""
+"""Configuration loader for the registration service."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ DEFAULT_LOG_BUFFER_MAXLEN = 1000
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    """Immutable validated runtime configuration for Registration."""
+    """Runtime settings for the registration service."""
 
     service_name: str
     sqlite_path: Path
@@ -37,7 +37,7 @@ class Settings:
 
 
 def _resolve_required_secret(env: Mapping[str, str], key: str, file_key: str) -> str:
-    """Resolve a required secret from an env variable or its *_FILE counterpart."""
+    """Read a required secret from an env var or its *_FILE path."""
     raw_value = env.get(key)
     raw_file = env.get(file_key)
 
@@ -74,7 +74,7 @@ def _resolve_required_secret(env: Mapping[str, str], key: str, file_key: str) ->
 def _resolve_optional_text(
     env: Mapping[str, str], key: str, file_key: str, default: str
 ) -> str:
-    """Resolve a non-empty text configuration from env, *_FILE, or default."""
+    """Read a text setting from env, *_FILE, or fall back to default."""
     raw_value = env.get(key)
     raw_file = env.get(file_key)
 
@@ -107,7 +107,7 @@ def _resolve_optional_text(
 
 
 def _parse_int(env: Mapping[str, str], key: str, default: int) -> int:
-    """Parse an integer environment variable with clear fail-fast errors."""
+    """Parse an integer env var."""
     raw = env.get(key)
     if raw is None or not raw.strip():
         return default
@@ -118,7 +118,7 @@ def _parse_int(env: Mapping[str, str], key: str, default: int) -> int:
 
 
 def _parse_bool(env: Mapping[str, str], key: str, default: bool) -> bool:
-    """Parse a boolean flag using Python structural pattern matching."""
+    """Parse a boolean env var."""
     raw = env.get(key)
     if raw is None or not raw.strip():
         return default
@@ -133,7 +133,7 @@ def _parse_bool(env: Mapping[str, str], key: str, default: bool) -> bool:
 
 
 def _validate_redis_url(redis_url: str) -> str:
-    """Ensure Redis URL uses redis:// or rediss:// and includes a host."""
+    """Validate that REDIS_URL uses redis:// or rediss:// with a host."""
     parsed = urlsplit(redis_url.strip())
     match (parsed.scheme, parsed.hostname):
         case ("redis" | "rediss", host) if host:
@@ -145,7 +145,7 @@ def _validate_redis_url(redis_url: str) -> str:
 
 
 def _resolve_file_path(env: Mapping[str, str], key: str, default: str) -> Path:
-    """Resolve a non-empty file path configuration and reject directory paths."""
+    """Read a file path from env and make sure it is not a directory."""
     raw = env.get(key, default).strip()
     if not raw:
         raise RuntimeError(f"{key} cannot be empty.")
@@ -160,7 +160,7 @@ def load_settings(
     *,
     require_tls_files: bool | None = None,
 ) -> Settings:
-    """Load and validate Registration settings fail-fast."""
+    """Load and validate service settings from the environment."""
     source = os.environ if env is None else env
 
     sqlite_path = _resolve_file_path(source, "SQLITE_PATH", "/app/db/registration.db")
@@ -235,5 +235,5 @@ def load_settings(
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return cached runtime settings for the Registration service."""
+    """Return cached service settings."""
     return load_settings()
