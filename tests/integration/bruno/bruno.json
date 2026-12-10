@@ -1,9 +1,23 @@
 {
-  "version": "1",
   "name": "Monster Tamers - Gateway Integration",
   "type": "collection",
   "ignore": [
     "node_modules",
     ".git"
-  ]
+  ],
+  "size": 0.01697254180908203,
+  "filesCount": 31,
+  "clientCertificates": {
+    "enabled": true,
+    "certs": [
+      {
+        "domain": "localhost:8443",
+        "type": "cert",
+        "certFilePath": "../../../secrets/ca.crt",
+        "keyFilePath": "../../../secrets/ca.key",
+        "passphrase": ""
+      }
+    ]
+  },
+  "version": "1"
 }

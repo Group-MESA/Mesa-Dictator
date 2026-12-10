@@ -6,19 +6,20 @@ Official operational and technical guidelines for the team (**Enrico, Simone, Ma
 
 ## 1. Architecture & Microservice Ownership
 
-| Service | Path | Port (HTTPS) | Dedicated Datastore | Owner | Responsibilities |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Gateway** | `src/backend/gateway` | `8443` (`localhost:8443`) | None (stateless) | **Antonio** | Sole public entry point. Verifies `RS256` JWT signature + revocation on `login`, rate limiting, routing to internal services, exposes `GET /internal/logs` for `logger` pull. |
-| **Registration** | `src/backend/registration` | `8001` (internal) | `SQLite` (`registration/db`) + `Redis` (`registration-redis`) | **Simone** | User registration, Argon2id + pepper, user data encryption with password-derived per-user key, username Bloom Filter, credential verification for `login`, event buffer `GET /internal/logs`. |
-| **Login** | `src/backend/login` | `8002` (internal) | `Redis` (`login-redis`) | **Simone** | OAuth2 Password Grant (`POST /token`), Bloom Filter cache from `registration`, credential verification on `registration` if BF positive, `RS256` JWT issuance, `jti` revocation on Redis, JWKS, `GET /internal/logs`. |
-| **Cards & Team** | `src/backend/cards_team` | `8003` (internal) | `SQLite` (`cards_team/db`) + avatars | **Enrico** | 20-card catalog (`cards/catalog.json` + images), `DX`/`SX` faction + 5 Lv.1 starters, avatar (US-04), collection and card history, 5-card team validation, reward/stats updates for `duels`, `GET /internal/logs`. |
-| **Duels** | `src/backend/duels` | `8004` (internal) | `Redis` AOF (`duels-redis`) + `SQLite` (`duels/db`) | **Enrico** | Linear encounter campaign (`stage_1`..`stage_7` + `stage_8` Boss), replayable unlocked stages, duel FSM with guaranteed `ESCAPE`, board faction bonus, UI JSON snapshots, crash-safe persistence on Redis AOF + SQLite checkpoint (US-25), SQLite history, `GET /internal/logs`. |
-| **Logger** | `src/backend/logger` | `8005` (internal) | `MongoDB` (`logger-mongo`) | **Mario** | Periodic polling (**pull**) every `5s` on `GET /internal/logs` across services (`gateway`, `registration`, `login`, `cards_team`, `duels`), sanitization and persistence to MongoDB, audit query `GET /logs`. |
-| **Frontend** | `src/frontend` | `4173` (standalone) | None | **Enrico** (+ team support) | SvelteKit 5 + TypeScript. Docker container **outside** the backend Compose network; calls **only** `https://localhost:8443` (Gateway). |
+| Service          | Path                       | Port (HTTPS)              | Dedicated Datastore                                           | Owner                       | Responsibilities                                                                                                                                                                                                                                                                 |
+| :--------------- | :------------------------- | :------------------------ | :------------------------------------------------------------ | :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gateway**      | `src/backend/gateway`      | `8443` (`localhost:8443`) | None (stateless)                                              | **Antonio**                 | Sole public entry point. Verifies `RS256` JWT signature + revocation on `login`, rate limiting, routing to internal services, exposes `GET /internal/logs` for `logger` pull.                                                                                                    |
+| **Registration** | `src/backend/registration` | `8001` (internal)         | `SQLite` (`registration/db`) + `Redis` (`registration-redis`) | **Simone**                  | User registration, Argon2id + pepper, user data encryption with password-derived per-user key, username Bloom Filter, credential verification for `login`, event buffer `GET /internal/logs`.                                                                                    |
+| **Login**        | `src/backend/login`        | `8002` (internal)         | `Redis` (`login-redis`)                                       | **Simone**                  | OAuth2 Password Grant (`POST /token`), Bloom Filter cache from `registration`, credential verification on `registration` if BF positive, `RS256` JWT issuance, `jti` revocation on Redis, JWKS, `GET /internal/logs`.                                                            |
+| **Cards & Team** | `src/backend/cards_team`   | `8003` (internal)         | `SQLite` (`cards_team/db`) + avatars                          | **Enrico**                  | 20-card catalog (`cards/catalog.json` + images), `DX`/`SX` faction + 5 Lv.1 starters, avatar (US-04), collection and card history, 5-card team validation, reward/stats updates for `duels`, `GET /internal/logs`.                                                               |
+| **Duels**        | `src/backend/duels`        | `8004` (internal)         | `Redis` AOF (`duels-redis`) + `SQLite` (`duels/db`)           | **Enrico**                  | Linear encounter campaign (`stage_1`..`stage_7` + `stage_8` Boss), replayable unlocked stages, duel FSM with guaranteed `ESCAPE`, board faction bonus, UI JSON snapshots, crash-safe persistence on Redis AOF + SQLite checkpoint (US-25), SQLite history, `GET /internal/logs`. |
+| **Logger**       | `src/backend/logger`       | `8005` (internal)         | `MongoDB` (`logger-mongo`)                                    | **Mario**                   | Periodic polling (**pull**) every `5s` on `GET /internal/logs` across services (`gateway`, `registration`, `login`, `cards_team`, `duels`), sanitization and persistence to MongoDB, audit query `GET /logs`.                                                                    |
+| **Frontend**     | `src/frontend`             | `4173` (standalone)       | None                                                          | **Enrico** (+ team support) | SvelteKit 5 + TypeScript. Local server with npm run preview/dev; calls **only** `https://localhost:8443` (Gateway).                                                                                                                                                              |
 
 - **Shared Infrastructure, Secrets & Docker Compose (`scripts/generate_secrets.*`, `secrets/`, `compose.yaml`)**: **Mario**.
 
 ### Anti-Smell Architectural Rules (Mandatory)
+
 1. **NO Shared Database**: each service accesses only its own SQLite / Redis / MongoDB.
 2. **NO Cyclic Dependencies (Acyclic DAG)**:
    - `frontend` $\rightarrow$ `gateway`
@@ -35,6 +36,7 @@ Official operational and technical guidelines for the team (**Enrico, Simone, Ma
 All backend microservices must use **exactly** these `==` pinned versions (verified for Python `3.12`). Using `>=`, `^`, `~=`, or upgrading individual packages without team-wide alignment is **forbidden**.
 
 ### Python 3.12 Backend (common `requirements.txt`)
+
 ```text
 fastapi==0.165.1
 uvicorn[standard]==0.55.0
@@ -52,6 +54,7 @@ python-multipart==0.0.34
 ```
 
 ### Testing & Security Tooling (pinned versions)
+
 ```text
 pytest==9.2.0
 bandit==1.9.4
@@ -61,6 +64,7 @@ ruff==0.17.6
 ```
 
 ### Pinned Base Docker Images
+
 - Backend services: `python:3.12.8-slim`
 - Dedicated Redis instances: `redis:7.4.1-alpine`
 - MongoDB (`logger`): `mongo:8.0.4`
@@ -75,6 +79,7 @@ ruff==0.17.6
 When handling **dictionaries (`dict`) and JSON payloads**, using Python 3.12's **`match ... case`** construct is **mandatory** instead of nested `if / elif / else` chains or deep conditional key lookups.
 
 ### Mandatory Example (Duel Actions / Events / JSON Dispatch)
+
 ```python
 match payload:
     case {"action": "ATTACK", "attacker_instance_id": str(atk_id), "target_slot": int(slot)} if 0 <= slot <= 2:
@@ -88,7 +93,9 @@ match payload:
     case _:
         raise InvalidActionError("Unsupported or malformed action payload.")
 ```
+
 The same approach must be used for:
+
 - parsing inter-service JSON responses (`match resp_data: case {"error": ...}: ...`);
 - filtering and normalizing logs in `logger`;
 - dynamic routing or mapping of events and FSM states.
@@ -109,7 +116,7 @@ The same approach must be used for:
    - **`registration/db` (Password-Bound Envelope Encryption)**:
      - Passwords are hashed with `Argon2id` + `PEPPER` (verification-only, never reversible).
      - Upon registration, a random 256-bit **per-user DEK** (`AES-256-GCM`) is generated to encrypt sensitive user data in `registration.db` (e.g., `email`, PII metadata).
-     - The DEK is encrypted (*wrapped*) with a **KEK derived from the user's password** via `PBKDF2-HMAC-SHA256` (unique per-user `kdf_salt`, 600,000 iterations) + application secret, so the actual decryption key can only be unlocked with the user's password.
+     - The DEK is encrypted (_wrapped_) with a **KEK derived from the user's password** via `PBKDF2-HMAC-SHA256` (unique per-user `kdf_salt`, 600,000 iterations) + application secret, so the actual decryption key can only be unlocked with the user's password.
    - **`cards_team/db`, `duels/db`, and sensitive Redis payloads**:
      - All sensitive per-user records/blobs stored in SQLite (`cards_team.db`, `duels.db`) and Redis (`duels-redis`) must be encrypted at rest with **AES-256-GCM** using a per-user key derived via `HKDF-SHA256(ikm=SERVICE_MASTER_KEY, salt=user_id_bytes)` (or with a session/envelope key derived at login and propagated in an encrypted claim/secure context, preserving compatibility with isolated Bruno component tests via a test key).
      - This ensures no `.db` file copied from disk exposes user data or progression in plaintext.
@@ -126,6 +133,7 @@ The same approach must be used for:
 ## 5. Standard Service Structure, Errors & Pull Logging
 
 ### `src/backend/<service>/` Structure
+
 ```text
 src/backend/<service>/
 ├── Dockerfile
@@ -146,6 +154,7 @@ src/backend/<service>/
 ```
 
 ### Uniform Error Response Format
+
 ```json
 {
   "error": {
@@ -158,6 +167,7 @@ src/backend/<service>/
 ```
 
 ### `logger` Pull Mechanism
+
 - Each service (`gateway`, `registration`, `login`, `cards_team`, `duels`) buffers its audit events in a local thread-safe/async buffer (e.g., max 1,000 events with incremental ID/timestamp) and exposes `GET /internal/logs?since_id=<cursor>&limit=200` protected by `X-Internal-Service-Token`.
 - The `logger` service runs a background task every `5` seconds (configurable via `POLL_INTERVAL_SECONDS`) that calls `GET /internal/logs` on each service, persists new events to MongoDB, and updates its per-service cursor.
 
