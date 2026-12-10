@@ -24,9 +24,19 @@
 			const [colRes, teamRes] = await Promise.all([cardsApi.collection(), teamApi.get()]);
 			collection = colRes.cards;
 			currentTeam = teamRes;
-			selectedIds = [...teamRes.card_instance_ids];
-			if (selectedIds.length > 0) {
-				validation = await teamApi.validate(selectedIds);
+
+			if (collection.length === 5 && !teamRes.valid) {
+				const allFiveIds = collection.map((c) => c.instance_id);
+				const autoSaved = await teamApi.save(allFiveIds);
+				currentTeam = autoSaved;
+				selectedIds = [...autoSaved.card_instance_ids];
+				validation = { valid: autoSaved.valid, reason: autoSaved.reason, code: null };
+				successMsg = 'Your 5 starter cards are automatically set as your squad. Win battles in the Campaign to unlock more cards!';
+			} else {
+				selectedIds = [...teamRes.card_instance_ids];
+				if (selectedIds.length > 0) {
+					validation = await teamApi.validate(selectedIds);
+				}
 			}
 		} catch (err) {
 			errorMsg = formatFriendlyError(err, 'Could not load your team.');
@@ -129,6 +139,20 @@
 	{#if loading}
 		<div class="py-12 text-center text-slate-400">Loading your team and collection...</div>
 	{:else}
+		{#if collection.length === 5}
+			<div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-950/20 p-4">
+				<p class="text-sm text-amber-200">
+					You currently have 5 cards, so your entire squad is already active. Win campaign battles to unlock more cards and customize your team!
+				</p>
+				<a
+					href="/encounters"
+					class="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+				>
+					Go to Campaign →
+				</a>
+			</div>
+		{/if}
+
 		{#if currentTeam && currentTeam.cards.length > 0}
 			<div class="space-y-2">
 				<h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Currently Saved Squad</h2>

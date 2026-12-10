@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { formatFriendlyError, playerApi } from '#lib/api/client';
+	import { formatFriendlyError, playerApi, teamApi } from '#lib/api/client';
 	import CardTile from '#lib/components/CardTile.svelte';
 	import { authStore } from '#lib/stores/auth.svelte';
 	import type { Faction, InitializeResponse } from '#lib/types/api';
@@ -30,7 +30,17 @@
 		errorMsg = null;
 		loading = true;
 		try {
-			result = await playerApi.initialize(selectedFaction);
+			const initRes = await playerApi.initialize(selectedFaction);
+			// Ensure the 5 starter cards are immediately set as the active squad.
+			const starterIds = initRes.starter_cards.map((c) => c.instance_id);
+			if (starterIds.length === 5) {
+				try {
+					await teamApi.save(starterIds);
+				} catch {
+					// Backend may already initialize the starter team automatically.
+				}
+			}
+			result = initRes;
 		} catch (err) {
 			errorMsg = formatFriendlyError(err, 'Could not complete faction selection.');
 		} finally {
@@ -135,12 +145,6 @@
 				class="rounded-xl bg-amber-500 px-6 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
 			>
 				Start Campaign →
-			</a>
-			<a
-				href="/team"
-				class="rounded-xl border border-slate-700 bg-slate-900 px-6 py-2.5 text-sm font-semibold text-slate-200 hover:border-slate-500"
-			>
-				Open Team Builder
 			</a>
 		</div>
 	{/if}
