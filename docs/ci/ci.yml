@@ -28,14 +28,14 @@ jobs:
           ruff check .
           ruff format --check .
 
-      - name: Run unit tests per service & system tests
+      - name: Run unit tests per service & offline system tests
         run: |
           for svc in gateway registration login cards_team duels logger; do
             echo "=== Unit tests: ${svc} ==="
             pytest "src/backend/${svc}/tests/unit"
           done
-          echo "=== System tests ==="
-          pytest tests/system
+          echo "=== Offline system tests ==="
+          pytest -m "not live" tests/system
 
   security-checks:
     name: Security Checks (Bandit & pip-audit)
@@ -66,6 +66,63 @@ jobs:
               pip-audit -r "$req"
             fi
           done
+
+  integration-and-system-tests:
+    name: Integration & System Tests (Docker Compose)
+    runs-on: ubuntu-latest
+    needs: [unit-tests, security-checks]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install test & Locust tooling
+        run: |
+          uv venv --clear --python 3.12 /tmp/ci-venv
+          uv pip install --python /tmp/ci-venv/bin/python -r requirements-common.txt pytest==9.2.0 locust==2.48.0
+          echo "/tmp/ci-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install Bruno CLI
+        run: |
+          npm install -g @usebruno/cli
+
+      - name: Generate TLS certificates and backend secrets
+        run: |
+          python scripts/generate_secrets.py --force
+
+      - name: Start backend stack with Docker Compose
+        run: |
+          docker compose up --build -d --wait
+          docker compose ps
+
+      - name: Run Bruno integration suite via Gateway
+        run: |
+          ./tests/integration/run_integration_tests.sh
+
+      - name: Run pytest integration suite via Gateway
+        run: |
+          pytest -m live -v tests/integration
+
+      - name: Run live system E2E suite (hardening, US-25 recovery, logger, Locust)
+        run: |
+          pytest -m live -v tests/system
+
+      - name: Dump Compose logs on failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail=60
+
+      - name: Tear down Compose stack and volumes
+        if: always()
+        run: |
+          docker compose down -v --remove-orphans
 
   frontend-check:
     name: Frontend Check (SvelteKit)

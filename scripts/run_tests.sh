@@ -31,29 +31,36 @@ usage() {
 Usage: ./scripts/run_tests.sh <command> [target] [extra args...]
 
 Commands:
-  unit [service|all]         Run pytest unit tests for one service or all services + system tests.
+  unit [service|all]         Run pytest unit tests for one service or all services + offline system tests.
                              Services: gateway, registration, login, cards_team, duels, logger
   component [service|all]    Run Bruno component tests for one internal service or all 5 internal services.
                              Services: registration, login, cards_team, duels, logger
   service <service>          Run unit tests + component tests (when available) for a single service.
-  system [pytest args...]    Run root system pytest tests (tests/system).
-  integration [bru args...]  Run root Bruno integration suite against Gateway (tests/integration).
+  system [pytest args...]    Run offline root system tests (tests/system, -m "not live").
+  system-live [pytest args]  Run live Docker Compose system E2E tests (tests/system, -m live).
+  integration [mode]         Run root integration tests against Gateway (https://localhost:8443):
+                               (default)       Both Bruno collection and pytest integration suite
+                               --bruno-only    Only Bruno integration collection
+                               --pytest-only   Only pytest integration suite
   lint                       Run Ruff lint (ruff check .) and formatting (ruff format --check .).
   security [service|all]     Run Bandit and pip-audit for one service or all backend services.
-  pipeline [flags]           Run the full CI pipeline in order:
-                               1) Code quality (ruff) + unit & system tests
+  pipeline [flags]           Run the CI pipeline in order:
+                               1) Code quality (ruff) + unit & offline system tests
                                2) Security checks (bandit + pip-audit)
                              Optional flags:
                                --with-components   Also execute all 5 Bruno component suites
-                               --with-integration  Also execute the Bruno integration suite
+                               --with-integration  Also execute Bruno + pytest integration suites
+                               --with-system-live  Also execute live Docker Compose system E2E tests
+                               --with-live         Shorthand for --with-integration --with-system-live
 
 Examples:
   ./scripts/run_tests.sh unit duels
   ./scripts/run_tests.sh component cards_team
   ./scripts/run_tests.sh service registration
   ./scripts/run_tests.sh integration
+  ./scripts/run_tests.sh system-live -v
   ./scripts/run_tests.sh security gateway
-  ./scripts/run_tests.sh pipeline
+  ./scripts/run_tests.sh pipeline --with-live
 EOF
 }
 
@@ -91,7 +98,7 @@ run_unit() {
   fi
 
   if [[ "${target}" == "all" ]]; then
-    echo "=== [unit] Running all service unit tests + system tests ==="
+    echo "=== [unit] Running all service unit tests + offline system tests ==="
     "${PYTHON_CMD[@]}" -m pytest "$@"
     return 0
   fi
@@ -164,13 +171,43 @@ run_service() {
 }
 
 run_system() {
-  echo "=== [system] Running root system tests (tests/system) ==="
-  "${PYTHON_CMD[@]}" -m pytest tests/system "$@"
+  echo "=== [system] Running offline root system tests (tests/system) ==="
+  "${PYTHON_CMD[@]}" -m pytest -m "not live" tests/system "$@"
+}
+
+run_system_live() {
+  echo "=== [system-live] Running live Docker Compose system E2E tests (tests/system) ==="
+  "${PYTHON_CMD[@]}" -m pytest -m live tests/system "$@"
 }
 
 run_integration() {
-  echo "=== [integration] Running root Bruno integration suite ==="
-  "${REPO_ROOT}/tests/integration/run_integration_tests.sh" "$@"
+  local mode="both"
+  if [[ $# -gt 0 ]]; then
+    case "$1" in
+      --bruno-only)
+        mode="bruno"
+        shift
+        ;;
+      --pytest-only)
+        mode="pytest"
+        shift
+        ;;
+    esac
+  fi
+
+  if [[ "${mode}" == "bruno" || "${mode}" == "both" ]]; then
+    echo "=== [integration] Running root Bruno integration suite ==="
+    if [[ "${mode}" == "bruno" ]]; then
+      "${REPO_ROOT}/tests/integration/run_integration_tests.sh" "$@"
+    else
+      "${REPO_ROOT}/tests/integration/run_integration_tests.sh"
+    fi
+  fi
+
+  if [[ "${mode}" == "pytest" || "${mode}" == "both" ]]; then
+    echo "=== [integration] Running root pytest integration suite ==="
+    "${PYTHON_CMD[@]}" -m pytest -m live tests/integration "$@"
+  fi
 }
 
 run_security() {
@@ -207,11 +244,17 @@ run_security() {
 run_pipeline() {
   local with_components=false
   local with_integration=false
+  local with_system_live=false
 
   for arg in "$@"; do
     case "${arg}" in
       --with-components) with_components=true ;;
       --with-integration) with_integration=true ;;
+      --with-system-live) with_system_live=true ;;
+      --with-live)
+        with_integration=true
+        with_system_live=true
+        ;;
       *)
         echo "ERROR: unknown pipeline flag '${arg}'." >&2
         exit 2
@@ -220,7 +263,7 @@ run_pipeline() {
   done
 
   echo "============================================================"
-  echo "STAGE 1/2: Code Quality (Ruff) & Unit/System Tests"
+  echo "STAGE 1: Code Quality (Ruff) & Unit/Offline System Tests"
   echo "============================================================"
   run_lint
   run_unit all
@@ -228,14 +271,23 @@ run_pipeline() {
   if [[ "${with_components}" == true ]]; then
     run_component all
   fi
-  if [[ "${with_integration}" == true ]]; then
-    run_integration
-  fi
 
   echo "============================================================"
-  echo "STAGE 2/2: Security Checks (Bandit & pip-audit)"
+  echo "STAGE 2: Security Checks (Bandit & pip-audit)"
   echo "============================================================"
   run_security all
+
+  if [[ "${with_integration}" == true || "${with_system_live}" == true ]]; then
+    echo "============================================================"
+    echo "STAGE 3: Live Integration & System E2E Tests"
+    echo "============================================================"
+    if [[ "${with_integration}" == true ]]; then
+      run_integration
+    fi
+    if [[ "${with_system_live}" == true ]]; then
+      run_system_live
+    fi
+  fi
 
   echo "=== Pipeline completed successfully! ==="
 }
@@ -255,6 +307,7 @@ case "${COMMAND}" in
   component) run_component "$@" ;;
   service) run_service "$@" ;;
   system) run_system "$@" ;;
+  system-live) run_system_live "$@" ;;
   integration) run_integration "$@" ;;
   security) run_security "$@" ;;
   pipeline|all) run_pipeline "$@" ;;
