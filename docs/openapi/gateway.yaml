@@ -3,10 +3,10 @@ info:
   title: Monster Tamers - API Gateway
   version: 1.0.0
   description: >-
-    Entry point HTTPS pubblico unico su localhost:8443 per Frontend standalone,
-    Bruno Integration e Locust. Verifica JWT RS256 + revoca su login, applica
-    rate limiting su /api/v1/auth/*, security headers, CORS e mantiene il DAG
-    aciclico (nessuna rotta proxy verso logger:8005).
+    Single public HTTPS entry point on localhost:8443 for standalone Frontend,
+    Bruno Integration, and Locust. Verifies RS256 JWTs + revocation on login,
+    applies rate limiting on /api/v1/auth/*, security headers, CORS, and preserves
+    the acyclic DAG (no proxy route to logger:8005).
 servers:
   - url: https://localhost:8443
     description: Local HTTPS Gateway
@@ -124,7 +124,7 @@ components:
       additionalProperties: false
       required: [encounter_id, active_instance_ids, reserve_instance_ids]
       properties:
-        encounter_id: { type: string }
+        encounter_id: { type: string, minLength: 1, maxLength: 64 }
         active_instance_ids:
           type: array
           minItems: 3
@@ -160,8 +160,20 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    BadRequestError:
+      description: Invalid Content-Length header or malformed request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     PayloadTooLargeError:
       description: Payload exceeds upload size limit (2 MiB file limit on cards_team; 2.5 MiB raw multipart anti-DoS cap on gateway)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ProxiedPayloadTooLargeError:
+      description: Request body exceeds 1 MiB gateway proxy cap
       content:
         application/json:
           schema:
@@ -216,11 +228,13 @@ paths:
               $ref: '#/components/schemas/RegisterRequest'
       responses:
         '201': { description: Account created }
+        '400': { $ref: '#/components/responses/BadRequestError' }
         '409':
           description: Username already exists
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '413': { $ref: '#/components/responses/ProxiedPayloadTooLargeError' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimitError' }
         '502': { $ref: '#/components/responses/BadGatewayError' }
@@ -236,7 +250,9 @@ paths:
               $ref: '#/components/schemas/TokenRequest'
       responses:
         '200': { description: Bearer JWT issued }
+        '400': { $ref: '#/components/responses/BadRequestError' }
         '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '413': { $ref: '#/components/responses/ProxiedPayloadTooLargeError' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimitError' }
         '502': { $ref: '#/components/responses/BadGatewayError' }

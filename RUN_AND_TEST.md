@@ -1,17 +1,17 @@
-# Guida Avvio Servizi, Unit Test & Integration Test — Monster Tamers (Gruppo MESA)
+# Service Startup, Unit Tests & Integration Tests Guide — Monster Tamers (MESA Group)
 
-Guida operativa rapida per generare i segreti, avviare i microservizi backend (e il frontend standalone) ed eseguire tutti i test (**Unit**, **Bruno Component**, **Bruno Integration**, **Locust** e **Security Scans**) dalla root del repository.
+Quick operational guide to generate secrets, start backend microservices (and the standalone frontend), and run all tests (**Unit**, **Bruno Component**, **Bruno Integration**, **Locust**, and **Security Scans**) from the repository root.
 
 ---
 
-## 1. Prerequisiti & Setup Virtual Environment (`.venv`)
+## 1. Prerequisites & Virtual Environment Setup (`.venv`)
 
-- **Docker** e **Docker Compose v2** (`docker compose version`)
-- **uv** (`uv --version`) — richiesto per eseguire tutti i comandi Python 3.12 (`uv run ...`)
-- **Node.js 22+** (`node -v`) — per check/build del frontend standalone SvelteKit e Bruno CLI
-- **Bruno** (GUI oppure CLI `bru`) — per component test e integration test
+- **Docker** and **Docker Compose v2** (`docker compose version`)
+- **uv** (`uv --version`) — required to run all Python 3.12 commands (`uv run ...`)
+- **Node.js 22+** (`node -v`) — for standalone SvelteKit frontend checks/builds and Bruno CLI
+- **Bruno** (GUI or CLI `bru`) — for component tests and integration tests
 
-Crea il virtual environment Python 3.12 **una sola volta** dalla root del repository usando [`requirements-dev.txt`](./requirements-dev.txt) (include tutte le versioni bloccate di `requirements-common.txt` + `pytest`, `bandit`, `pip-audit`, `locust`, `ruff`) e attiva il Git pre-commit hook:
+Create the Python 3.12 virtual environment **once** from the repository root using [`requirements-dev.txt`](./requirements-dev.txt) (includes all pinned versions from `requirements-common.txt` + `pytest`, `bandit`, `pip-audit`, `locust`, `ruff`) and enable the Git pre-commit hook:
 
 ```bash
 uv venv --python 3.12
@@ -19,57 +19,57 @@ uv pip install -r requirements-dev.txt
 git config core.hooksPath .githooks
 ```
 
-> Da questo momento puoi eseguire direttamente `uv run ruff check .`, `uv run ruff format .`, `uv run pytest ...`, `uv run bandit ...`, `uv run pip-audit ...` (oppure attivare l'ambiente con `source .venv/bin/activate`). Inoltre, ad ogni `git commit` l'hook [`.githooks/pre-commit`](./.githooks/pre-commit) eseguirà automaticamente `ruff check` e `ruff format --check` sui file `.py` staged.
+> From this point on, you can run `uv run ruff check .`, `uv run ruff format .`, `uv run pytest ...`, `uv run bandit ...`, `uv run pip-audit ...` directly (or activate the environment with `source .venv/bin/activate`). Additionally, on every `git commit`, the [`.githooks/pre-commit`](./.githooks/pre-commit) hook automatically runs `ruff check` and `ruff format --check` on staged `.py` files.
 
 ---
 
-## 2. Generazione Segreti & Certificati TLS (`./secrets/`)
+## 2. Secrets & TLS Certificates Generation (`./secrets/`)
 
-Prima di avviare qualsiasi container backend, genera la CA self-signed, i certificati TLS dei 6 servizi, la coppia chiavi JWT `RS256` e il file `secrets/backend.env` (tutti esclusi da Git):
+Before starting any backend container, generate the self-signed CA, TLS certificates for the 6 services, the `RS256` JWT key pair, and `secrets/backend.env` (all excluded from Git):
 
 ```bash
-# Generazione iniziale (idempotente: preserva i file già presenti)
+# Initial generation (idempotent: preserves existing files)
 ./scripts/generate_secrets.sh
 
-# Oppure direttamente con uv
+# Or directly with uv
 uv run python scripts/generate_secrets.py
 
-# Rigenerazione forzata di tutti i certificati e segreti
+# Force regeneration of all certificates and secrets
 ./scripts/generate_secrets.sh --force
 ```
 
-> **Nota**: se stai lavorando su un feature branch prima del merge di `feature-infrastructure-secrets` su `dev`, assicurati che `compose.yaml` e `scripts/generate_secrets.*` siano presenti nel branch corrente.
+> **Note**: if you are working on a feature branch before `feature-infrastructure-secrets` is merged into `dev`, make sure `compose.yaml` and `scripts/generate_secrets.*` are present in your current branch.
 
 ---
 
-## 3. Avvio dei Servizi
+## 3. Starting the Services
 
-### 3.1 Avvio Completo del Backend (Docker Compose)
+### 3.1 Full Backend Startup (Docker Compose)
 
-Avvia tutti i **6 microservizi HTTPS** (`gateway:8443`, `registration:8001`, `login:8002`, `cards_team:8003`, `duels:8004`, `logger:8005`) e i **4 datastore dedicati** (`registration-redis`, `login-redis`, `duels-redis` con AOF, `logger-mongo`):
+Start all **6 HTTPS microservices** (`gateway:8443`, `registration:8001`, `login:8002`, `cards_team:8003`, `duels:8004`, `logger:8005`) and the **4 dedicated datastores** (`registration-redis`, `login-redis`, `duels-redis` with AOF, `logger-mongo`):
 
 ```bash
-# Build e avvio in foreground
+# Build and start in foreground
 docker compose up --build
 
-# Oppure in background (detached)
+# Or in background (detached)
 docker compose up --build -d
 
-# Verifica stato e healthcheck dei container
+# Check container status and healthchecks
 docker compose ps
 
-# Visualizza i log di un servizio specifico (es. cards_team)
+# View logs for a specific service (e.g., cards_team)
 docker compose logs -f cards_team
 ```
 
-Verifica rapida del Gateway HTTPS (`https://localhost:8443/health`):
+Quick check for the HTTPS Gateway (`https://localhost:8443/health`):
 ```bash
 curl --cacert ./secrets/ca.crt https://localhost:8443/health
 ```
 
-### 3.2 Avvio Isolato del Servizio `cards_team` (`:8003`)
+### 3.2 Isolated Startup of `cards_team` (`:8003`)
 
-#### A) Tramite Docker (build del singolo servizio)
+#### A) Via Docker (single-service build)
 ```bash
 docker build -t mesa-cards-team:local ./src/backend/cards_team
 
@@ -93,7 +93,7 @@ docker run --rm --name cards_team_local \
   mesa-cards-team:local
 ```
 
-#### B) In locale con `uv` (senza Docker, utile per debug/Bruno isolato)
+#### B) Locally with `uv` (without Docker, useful for debugging/isolated Bruno)
 ```bash
 set -a && source ./secrets/backend.env && set +a
 
@@ -109,21 +109,21 @@ uv run --isolated --python 3.12 --with-requirements src/backend/cards_team/requi
   --ssl-keyfile ./secrets/cards_team.key
 ```
 
-Verifica healthcheck locale `cards_team`:
+Verify local `cards_team` healthcheck:
 ```bash
 curl --cacert ./secrets/ca.crt https://localhost:8003/health
 ```
 
-### 3.3 Avvio del Frontend Standalone (SvelteKit 5)
+### 3.3 Starting the Standalone Frontend (SvelteKit 5)
 
-Il frontend gira **fuori** dalla rete Docker Compose backend e chiama solo `https://localhost:8443`:
+The frontend runs **outside** the backend Docker Compose network and calls only `https://localhost:8443`:
 
 ```bash
-# Container Docker standalone
+# Standalone Docker container
 docker build -t mesa-frontend ./src/frontend
 docker run --rm -p 4173:4173 mesa-frontend
 
-# Oppure in modalità sviluppo locale
+# Or in local development mode
 cd src/frontend
 npm ci
 npm run check
@@ -132,64 +132,64 @@ npm run dev
 
 ---
 
-## 4. Esecuzione Unit & System Tests (`pytest` / `scripts/run_tests.sh`)
+## 4. Running Unit & System Tests (`pytest` / `scripts/run_tests.sh`)
 
-Tutti gli unit test vivono dentro la cartella del rispettivo servizio (`src/backend/<service>/tests/unit/`), mentre i test di sistema risiedono in `tests/system/`. Usa [`scripts/run_tests.sh`](./scripts/run_tests.sh) oppure `pytest` direttamente (configurato in [`pytest.ini`](./pytest.ini)):
+All unit tests live inside their respective service directory (`src/backend/<service>/tests/unit/`), while system tests reside in `tests/system/`. Use [`scripts/run_tests.sh`](./scripts/run_tests.sh) or `pytest` directly (configured in [`pytest.ini`](./pytest.ini)):
 
 ```bash
-# Tutti gli unit test di tutti i microservizi + system test
+# All unit tests across all microservices + system tests
 ./scripts/run_tests.sh unit all
-# oppure: uv run python -m pytest -v
+# or: uv run python -m pytest -v
 
-# Singolo servizio (gateway, registration, login, cards_team, duels, logger)
+# Single service (gateway, registration, login, cards_team, duels, logger)
 ./scripts/run_tests.sh unit cards_team -v
 ./scripts/run_tests.sh unit logger -v
 ./scripts/run_tests.sh unit duels -v
 
-# Solo system test infrastrutturali (tests/system)
+# Infrastructure system tests only (tests/system)
 ./scripts/run_tests.sh system -v
 
-# Unit + component test di un singolo servizio
+# Unit + component tests for a single service
 ./scripts/run_tests.sh service cards_team
 
-# Intera pipeline locale (Stage 1: Ruff + Unit/System -> Stage 2: Bandit + pip-audit)
+# Full local pipeline (Stage 1: Ruff + Unit/System -> Stage 2: Bandit + pip-audit)
 ./scripts/run_tests.sh pipeline
 ```
 
 ---
 
-## 5. Esecuzione Bruno Component Tests (per Servizio)
+## 5. Running Bruno Component Tests (per Service)
 
-Le collection component sono in `src/backend/<service>/tests/component/` (`cards_team`, `duels`, `registration`, `login`, `logger`), con almeno un test `2xx` e uno `4xx` per ogni endpoint:
+Component collections are in `src/backend/<service>/tests/component/` (`cards_team`, `duels`, `registration`, `login`, `logger`), with at least one `2xx` and one `4xx` test per endpoint:
 
 ```bash
-# Singolo servizio tramite runner unificato
+# Single service via unified runner
 ./scripts/run_tests.sh component cards_team
 ./scripts/run_tests.sh component duels
 ./scripts/run_tests.sh component registration
 ./scripts/run_tests.sh component login
 ./scripts/run_tests.sh component logger
 
-# Tutti i 5 servizi interni in sequenza
+# All 5 internal services sequentially
 ./scripts/run_tests.sh component all
 
-# Oppure direttamente lo script del servizio (es. cards_team con opzioni personalizzate)
+# Or directly via the service script (e.g., cards_team with custom options)
 ./src/backend/cards_team/tests/component/run_component_tests.sh --port 18003 --output /tmp/cards_team_bruno_report.json
 ./src/backend/cards_team/tests/component/run_component_tests.sh --keep-alive
 ```
 
 ---
 
-## 6. Esecuzione Integration & Live System Tests End-to-End (via API Gateway)
+## 6. Running End-to-End Integration & Live System Tests (via API Gateway)
 
-Gli integration e system test live verificano l'intera architettura **esclusivamente attraverso il Gateway** (`https://localhost:8443`) + hardening/recovery sullo stack Docker Compose.
+Integration and live system tests verify the entire architecture **exclusively through the Gateway** (`https://localhost:8443`) plus hardening/recovery on the Docker Compose stack.
 
-1. Genera i segreti (Sezione 2) e avvia l'intero stack backend pulito:
+1. Generate secrets (Section 2) and start the clean full backend stack:
    ```bash
    docker compose up --build -d --wait
    docker compose ps
    ```
-2. Esegui gli integration test (30 richieste Bruno + suite `pytest` in `tests/integration/`) e i live system test (`tests/system/test_system_e2e.py`: hardening non-root/TLS, crash recovery `US-25`, pull `logger` su MongoDB e smoke Locust):
+2. Run the integration tests (30 Bruno requests + `pytest` suite in `tests/integration/`) and live system tests (`tests/system/test_system_e2e.py`: non-root/TLS hardening, `US-25` crash recovery, `logger` pull to MongoDB, and Locust smoke test):
    ```bash
    # Integration (Bruno + pytest)
    ./scripts/run_tests.sh integration
@@ -197,42 +197,42 @@ Gli integration e system test live verificano l'intera architettura **esclusivam
    # Live System E2E (Docker Compose hardening, US-25 recovery, logger, Locust smoke)
    ./scripts/run_tests.sh system-live -v
 
-   # Oppure intera pipeline locale a 3 stage (Ruff/Unit -> Security -> Integration + System Live)
+   # Or full 3-stage local pipeline (Ruff/Unit -> Security -> Integration + Live System)
    ./scripts/run_tests.sh pipeline --with-live
    ```
 
 ---
 
-## 7. System Performance Test (Locust) & Analisi di Sicurezza
+## 7. System Performance Test (Locust) & Security Analysis
 
-### Locust (solo contro il Gateway `https://localhost:8443`)
+### Locust (against Gateway `https://localhost:8443` only)
 ```bash
-# Interfaccia web su http://localhost:8089
+# Web UI at http://localhost:8089
 uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443
 
-# Modalità headless (es. 20 utenti, spawn rate 5/s per 60s)
+# Headless mode (e.g., 20 users, spawn rate 5/s for 60s)
 uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443 \
   --headless -u 20 -r 5 -t 60s
 ```
 
-### Lint, Formattazione & Security Scans (`ruff`, `bandit`, `pip-audit`, `trivy`)
+### Lint, Formatting & Security Scans (`ruff`, `bandit`, `pip-audit`, `trivy`)
 ```bash
-# Lint & formattazione Python (configurazione in ruff.toml)
+# Python lint & formatting (configured in ruff.toml)
 ./scripts/run_tests.sh lint
 
-# Security scans su singolo servizio o su tutto il backend (Bandit solo su app/, + pip-audit)
+# Security scans on a single service or the entire backend (Bandit on app/ only, + pip-audit)
 ./scripts/run_tests.sh security gateway
 ./scripts/run_tests.sh security all
 
-# Trivy (filesystem vuln/secret + build & scan immagini Docker backend, via trivy locale o container aquasec/trivy)
+# Trivy (filesystem vuln/secret + build & scan backend Docker images, via local trivy or aquasec/trivy container)
 ./scripts/run_tests.sh trivy fs
 ./scripts/run_tests.sh trivy duels
 ./scripts/run_tests.sh trivy all
 
-# Analisi statica Python manuale (zero issue High/Medium)
+# Manual Python static analysis (zero High/Medium issues)
 uv run python -m bandit -r src/backend/*/app -ll -ii
 
-# Audit vulnerabilità dipendenze pin-nate (comuni + per servizio)
+# Vulnerability audit on pinned dependencies (common + per-service)
 uv run python -m pip_audit -r requirements-common.txt
 for req in src/backend/*/requirements.txt; do
   echo "=== Auditing $req ==="
@@ -242,17 +242,17 @@ done
 
 ---
 
-## 8. Arresto, Reset Volumi & Troubleshooting
+## 8. Stopping, Volume Reset & Troubleshooting
 
 ```bash
-# Arresta i container mantenendo i volumi persistenti
+# Stop containers while preserving persistent volumes
 docker compose down
 
-# Reset completo (elimina anche volumi DB SQLite, Redis AOF, avatar e MongoDB)
+# Full reset (also removes SQLite DBs, Redis AOF, avatars, and MongoDB volumes)
 docker compose down -v
 ```
 
-### Problemi Comuni
-- **`failed to connect to the docker API` / `docker.sock` assente**: avvia il daemon Docker (`sudo systemctl start docker` su Linux o avvia Docker Desktop).
-- **Errore TLS self-signed in `curl`/Bruno**: passa `--cacert ./secrets/ca.crt` a `curl` (o importa `./secrets/ca.crt` in Bruno).
-- **`TypeError: get_logger() takes 1 positional argument...` su FastAPI**: leggi [`WARNING.md`](./WARNING.md) — ogni istanza `FastAPI(...)` deve includere `telemetry={"tracing": False, "metrics": False, "logs": False}`.
+### Common Issues
+- **`failed to connect to the docker API` / missing `docker.sock`**: start the Docker daemon (`sudo systemctl start docker` on Linux or launch Docker Desktop).
+- **Self-signed TLS error in `curl`/Bruno**: pass `--cacert ./secrets/ca.crt` to `curl` (or import `./secrets/ca.crt` in Bruno).
+- **`TypeError: get_logger() takes 1 positional argument...` in FastAPI**: read [`WARNING.md`](./WARNING.md) — every `FastAPI(...)` instance must include `telemetry={"tracing": False, "metrics": False, "logs": False}`.

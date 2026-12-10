@@ -2,7 +2,7 @@
 # Initialize local development environment for Monster Tamers (MESA Group).
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
 
 for cmd in uv npm; do

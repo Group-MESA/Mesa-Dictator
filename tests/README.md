@@ -1,48 +1,48 @@
-# Testing Suite — Monster Tamers (Gruppo MESA)
+# Testing Suite — Monster Tamers (MESA Group)
 
-Struttura ufficiale dei test per tutti e 4 i membri del team.
+Official test structure for all 4 team members.
 
-## 1. Struttura Cartelle
+## 1. Directory Structure
 
-### Test di Servizio (dentro ciascun microservizio `src/backend/<service>/tests/`)
-- **`src/backend/<service>/tests/unit/`**: unit test `pytest` della business logic (`service.py`, FSM, Bloom Filter, crypto, validatori) per tutti e 6 i servizi (`gateway`, `registration`, `login`, `cards_team`, `duels`, `logger`).
-- **`src/backend/<service>/tests/component/`**: collection Bruno isolate + runner automatici per ciascuno dei **5 microservizi interni** (`registration`, `login`, `cards_team`, `duels`, `logger`).
-  - Requisito del corso: **ogni endpoint** deve avere almeno 1 test valido (`2xx`) e almeno 1 test invalido (`4xx`), con asserzioni su status code e payload (non solo `status == 200`).
+### Service Tests (inside each microservice `src/backend/<service>/tests/`)
+- **`src/backend/<service>/tests/unit/`**: `pytest` unit tests for business logic (`service.py`, FSM, Bloom Filter, crypto, validators) across all 6 services (`gateway`, `registration`, `login`, `cards_team`, `duels`, `logger`).
+- **`src/backend/<service>/tests/component/`**: isolated Bruno collections + automated runners for each of the **5 internal microservices** (`registration`, `login`, `cards_team`, `duels`, `logger`).
+  - Course requirement: **every endpoint** must have at least 1 valid test (`2xx`) and at least 1 invalid test (`4xx`), with assertions on both status code and payload (not just `status == 200`).
 
-### Test di Integrazione e di Sistema (root `./tests/`)
+### Integration and System Tests (root `./tests/`)
 - **`tests/integration/`**:
-  - `tests/integration/bruno/`: collection Bruno end-to-end (30 richieste `01`..`30`) + runner `tests/integration/run_integration_tests.sh`.
-  - `tests/integration/test_gateway_integration.py`: suite `pytest` (`@pytest.mark.live`) contro `https://localhost:8443` (con verifica TLS via `./secrets/ca.crt`, copertura vittoria/reward/sblocco stage, team swap, isolamento utenti e revoca JWT).
+  - `tests/integration/bruno/`: end-to-end Bruno collection (30 requests `01`..`30`) + runner `tests/integration/run_integration_tests.sh`.
+  - `tests/integration/test_gateway_integration.py`: `pytest` suite (`@pytest.mark.live`) against `https://localhost:8443` (with TLS verification via `./secrets/ca.crt`, covering victory/reward/stage unlock, team swap, user isolation, and JWT revocation).
 - **`tests/system/`**:
-  - `tests/system/test_generate_secrets.py`: test offline infrastruttura segreti e certificati TLS (`./scripts/run_tests.sh system`).
-  - `tests/system/test_system_e2e.py`: suite live Docker Compose (`@pytest.mark.live`, `./scripts/run_tests.sh system-live`) su health/non-root/TLS container, crash recovery reale `US-25` (restart container `duels` + `FLUSHALL` Redis con ripristino da SQLite cifrato), verifica pull `logger` su MongoDB senza leak di segreti e smoke test Locust headless.
-  - `tests/system/locust/locustfile.py`: suite di performance Locust rivolta **esclusivamente** al Gateway (`https://localhost:8443`).
+  - `tests/system/test_generate_secrets.py`: offline tests for secrets infrastructure and TLS certificates (`./scripts/run_tests.sh system`).
+  - `tests/system/test_system_e2e.py`: live Docker Compose suite (`@pytest.mark.live`, `./scripts/run_tests.sh system-live`) covering container health/non-root/TLS, real `US-25` crash recovery (`duels` container restart + Redis `FLUSHALL` with restoration from encrypted SQLite), `logger` pull verification on MongoDB without secret leaks, and headless Locust smoke test.
+  - `tests/system/locust/locustfile.py`: Locust performance suite targeting **exclusively** the Gateway (`https://localhost:8443`).
 
-## 2. Export per la Consegna (`docs/`)
-Prima del merge finale su `main`, esportare le collection Bruno in formato JSON dentro `docs/bruno/` (usando Bruno CLI `bru export` o Export Collection -> Bruno JSON dalla GUI) e mantenere sincronizzata la copia di `tests/system/locust/locustfile.py` in `docs/locust/locustfile.py`.
+## 2. Export for Submission (`docs/`)
+Before the final merge to `main`, export the Bruno collections in JSON format into `docs/bruno/` (using Bruno CLI `bru export` or Export Collection -> Bruno JSON from the GUI) and keep the copy of `tests/system/locust/locustfile.py` synchronized in `docs/locust/locustfile.py`.
 
-## 3. Comandi Rapidi (`scripts/run_tests.sh`)
+## 3. Quick Commands (`scripts/run_tests.sh`)
 ```bash
-# Singolo servizio — unit test
+# Single service — unit tests
 ./scripts/run_tests.sh unit duels
 uv run python -m pytest src/backend/duels/tests/unit
 
-# Singolo servizio — Bruno component test
+# Single service — Bruno component tests
 ./scripts/run_tests.sh component cards_team
 
-# Singolo servizio — unit + component test insieme
+# Single service — unit + component tests together
 ./scripts/run_tests.sh service registration
 
-# Tutti gli unit test di tutti i servizi + system test
+# All unit tests across all services + system tests
 ./scripts/run_tests.sh unit all
 uv run python -m pytest
 
-# Integration test end-to-end (Bruno + pytest contro Gateway https://localhost:8443)
+# End-to-end integration tests (Bruno + pytest against Gateway https://localhost:8443)
 ./scripts/run_tests.sh integration
 ./scripts/run_tests.sh integration --bruno-only
 ./scripts/run_tests.sh integration --pytest-only
 
-# System test (offline segreti + live E2E su Docker Compose + Locust)
+# System tests (offline secrets + live E2E on Docker Compose + Locust)
 ./scripts/run_tests.sh system
 ./scripts/run_tests.sh system-live -v
 uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443
@@ -53,7 +53,7 @@ uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443
 ./scripts/run_tests.sh trivy fs
 ./scripts/run_tests.sh trivy all
 
-# Pipeline completa locale (Stage 1: Ruff + Unit/Offline System -> Stage 2: Bandit + pip-audit + Trivy -> Stage 3 live)
+# Full local pipeline (Stage 1: Ruff + Unit/Offline System -> Stage 2: Bandit + pip-audit + Trivy -> Stage 3 live)
 ./scripts/run_tests.sh pipeline
 ./scripts/run_tests.sh pipeline --with-trivy --with-live
 ```

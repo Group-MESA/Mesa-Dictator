@@ -146,8 +146,8 @@ def create_app(
         title="Monster Tamers - Registration Service",
         version="1.0.0",
         description=(
-            "Gestione registrazione utenti, Argon2id+pepper, "
-            "cifratura email a riposo e Bloom Filter username."
+            "User registration management, Argon2id+pepper hashing, "
+            "email encryption at rest, and username Bloom Filter."
         ),
         servers=[
             {

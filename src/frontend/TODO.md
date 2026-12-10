@@ -1,48 +1,48 @@
-# TODO — Frontend Standalone (`src/frontend`)
+# TODO — Standalone Frontend (`src/frontend`)
 
-**Owner**: Enrico Fiasco (+ supporto team)  
-**Stack**: SvelteKit 5 + TypeScript + Vite (già inizializzato in [package.json](./package.json))  
-**Porta**: `4173` (container Docker **separato**, **fuori** dalla rete Docker Compose backend)  
-**Riferimenti**: [GUIDELINE.md](../../GUIDELINE.md) · [docs/api-contracts.md](../../docs/api-contracts.md) · [docs/openapi/gateway.yaml](../../docs/openapi/gateway.yaml)
+**Owner**: Enrico Fiasco (+ team support)  
+**Stack**: SvelteKit 5 + TypeScript + Vite (already initialized in [package.json](./package.json))  
+**Port**: `4173` (**separate** Docker container, **outside** the backend Docker Compose network)  
+**References**: [GUIDELINE.md](../../GUIDELINE.md) · [docs/api-contracts.md](../../docs/api-contracts.md) · [docs/openapi/gateway.yaml](../../docs/openapi/gateway.yaml)
 
 ---
 
-## 1. Vincoli Architetturali Obbligatori
-- [ ] **Isolamento Container**: il frontend ha il proprio `Dockerfile` (`node:22.11.0-alpine`, utente non-root `node` / `appuser`, build statica/Node adapter) e **NON** va inserito in `compose.yaml`.
-- [ ] **Unico Target API**: tutte le chiamate fetch vanno effettuate **esclusivamente** dal browser verso `https://localhost:8443/api/v1/...` (API Gateway).
-- [ ] **Zero Business Logic**: il client **non calcola mai** danni, bonus fazione, drop rate o validità del team; si limita a mostrare i dati e i pacchetti JSON ricevuti dal backend.
+## 1. Mandatory Architectural Constraints
+- [ ] **Container Isolation**: the frontend has its own `Dockerfile` (`node:22.11.0-alpine`, non-root user `node` / `appuser`, static/Node adapter build) and **must NOT** be added to `compose.yaml`.
+- [ ] **Single API Target**: all fetch calls must be made **exclusively** from the browser to `https://localhost:8443/api/v1/...` (API Gateway).
+- [ ] **Zero Business Logic**: the client **never computes** damage, faction bonuses, drop rates, or team validity; it only renders data and JSON payloads received from the backend.
 
-## 2. Client API & Gestione Sessione (`src/lib/api/`)
-- [ ] Configurare `PUBLIC_API_BASE_URL=https://localhost:8443/api/v1` (documentando nel `README.md` l'eventuale accettazione del certificato TLS self-signed di `localhost:8443` nel browser).
-- [ ] Creare wrapper `apiFetch` che allega `Authorization: Bearer <token>` (salvato in `sessionStorage` / store Svelte) e intercetta automaticamente `401 Unauthorized`: pulisce la sessione e reindirizza a `/login` (**US-05**).
-- [ ] Tipizzare in TypeScript tutti i payload chiave (`PlayerProfile`, `Card`, `OwnedCard`, `EncounterStage`, `DuelStateSnapshot`, `CardBattleState`, `ErrorResponse`).
+## 2. API Client & Session Management (`src/lib/api/`)
+- [ ] Configure `PUBLIC_API_BASE_URL=https://localhost:8443/api/v1` (documenting in `README.md` how to accept the self-signed TLS certificate for `localhost:8443` in the browser if needed).
+- [ ] Create an `apiFetch` wrapper that attaches `Authorization: Bearer <token>` (stored in `sessionStorage` / Svelte store) and automatically intercepts `401 Unauthorized`: clears the session and redirects to `/login` (**US-05**).
+- [ ] Define TypeScript types for all key payloads (`PlayerProfile`, `Card`, `OwnedCard`, `EncounterStage`, `DuelStateSnapshot`, `CardBattleState`, `ErrorResponse`).
 
-## 3. Pagine & Flussi UI (`src/routes/`)
+## 3. Pages & UI Flows (`src/routes/`)
 - [ ] `/login` & `/register` (**US-01, US-02**):
-  - Form registrazione (`username`, `password`, `email` opzionale) $\rightarrow$ `POST /auth/register`.
-  - Form login (`username`, `password`) $\rightarrow$ `POST /auth/token` (invio `application/x-www-form-urlencoded`).
+  - Registration form (`username`, `password`, optional `email`) $\rightarrow$ `POST /auth/register`.
+  - Login form (`username`, `password`) $\rightarrow$ `POST /auth/token` (send as `application/x-www-form-urlencoded`).
 - [ ] `/onboarding` (**US-06, US-08**):
-  - Se `profile.initialized === false`, mostra scelta fazione `DX` (+5% ATK se tavolo omogeneo DX) vs `SX` (+5% DEF se tavolo omogeneo SX) $\rightarrow$ `POST /player/initialize`, mostrando le 5 carte starter Lv.1 ricevute.
+  - If `profile.initialized === false`, show faction choice `DX` (+5% ATK if homogeneous DX board) vs `SX` (+5% DEF if homogeneous SX board) $\rightarrow$ `POST /player/initialize`, displaying the 5 received Lv.1 starter cards.
 - [ ] `/profile` (**US-03, US-04**):
-  - Visualizza username, fazione, avatar (`GET /player/avatar`), contatori encounters (`wins`, `losses`, `escapes`, `total`) e upload nuovo avatar PNG/JPEG max 2 MiB (`PUT /player/avatar`).
+  - Display username, faction, avatar (`GET /player/avatar`), encounter counters (`wins`, `losses`, `escapes`, `total`), and upload a new PNG/JPEG avatar up to 2 MiB (`PUT /player/avatar`).
 - [ ] `/cards` & `/collection` (**US-09, US-10, US-11**):
-  - Catalogo completo 20 carte (`GET /cards`, filtro livello/fazione) + modale dettaglio con immagine `GET /cards/{card_id}/image`, stats e passiva Lv.3.
-  - Collezione personale (`GET /collection`).
+  - Full 20-card catalog (`GET /cards`, filter by level/faction) + detail modal with `GET /cards/{card_id}/image`, stats, and Lv.3 passive.
+  - Personal collection (`GET /collection`).
 - [ ] `/team` (**US-14, US-15, US-16**):
-  - Selezione di 5 carte possedute, verifica live tramite `POST /team/validate` (mostrando motivo se invalido), salvataggio via `PUT /team` e swap rapido via `PATCH /team/swap`.
+  - Select 5 owned cards, live validation via `POST /team/validate` (showing the reason if invalid), save via `PUT /team`, and quick swap via `PATCH /team/swap`.
 - [ ] `/encounters` (**US-17, US-18, US-25**):
-  - Verifica all'apertura se esiste un duello sospeso (`GET /duels/active`); se presente, offre pulsante **"Riprendi Duello"** (o redirect automatico a `/duel/[id]`).
-  - Mostra la mappa lineare degli **8 Stage** (`stage_1`..`stage_8` Boss): distingue stage sbloccati/ripetibili da quelli bloccati, con squadra nemica, drop rate reward e `escape_probability: 1.0`.
-  - Modale pre-battaglia per scegliere 3 carte in campo e 2 in riserva dal team valido $\rightarrow$ `POST /duels`.
+  - Check on load whether an active duel exists (`GET /duels/active`); if present, offer a **"Resume Duel"** button (or automatic redirect to `/duel/[id]`).
+  - Display the linear map of the **8 Stages** (`stage_1`..`stage_8` Boss): distinguish unlocked/repeatable stages from locked ones, showing enemy squad, reward drop rate, and `escape_probability: 1.0`.
+  - Pre-battle modal to choose 3 active cards and 2 reserve cards from the valid team $\rightarrow$ `POST /duels`.
 - [ ] `/duel/[id]` (**US-19, US-20, US-21, US-22, US-25**):
-  - Renderizza l'arena esclusivamente dal pacchetto JSON **`DuelStateSnapshot`** (`player_active`, `player_reserve`, `enemy_active`, `enemy_reserve`, barre HP `hp/max_hp`, badge `player_faction_bonus_active`, log combattimento).
-  - Adatta i controlli visibili al campo `fsm_state`:
-    - `PlayerTurn`: selezione attaccante/bersaglio (`ATTACK`), scambio campo/panchina (`SWAP_CARD`), tasto `ESCAPE` (fuga assicurata al 100%).
-    - `WaitReplacement`: evidenzia gli slot KO del player e consente solo `CHOOSE_CARD` dalla riserva viva (o `ESCAPE`).
-    - `GameOver`: mostra risultato (`win` / `loss` / `escaped`), eventuale carta reward ottenuta (`reward_card`) e sblocco stage successivo (`unlocked_stage`).
+  - Render the arena exclusively from the **`DuelStateSnapshot`** JSON payload (`player_active`, `player_reserve`, `enemy_active`, `enemy_reserve`, `hp/max_hp` HP bars, `player_faction_bonus_active` badge, combat log).
+  - Adapt visible controls to the `fsm_state` field:
+    - `PlayerTurn`: attacker/target selection (`ATTACK`), active/reserve swap (`SWAP_CARD`), `ESCAPE` button (100% guaranteed escape).
+    - `WaitReplacement`: highlight player KO slots and allow only `CHOOSE_CARD` from living reserve (or `ESCAPE`).
+    - `GameOver`: display outcome (`win` / `loss` / `escaped`), any obtained reward card (`reward_card`), and next stage unlock (`unlocked_stage`).
 - [ ] `/history` & `/history/[id]` (**US-23, US-24**):
-  - Lista incontri conclusi e pagina dettaglio statistiche.
+  - List of completed encounters and detailed statistics page.
 
-## 4. Verifica & Testing
-- [ ] Eseguire `cd src/frontend && npm run check && npm run build`.
-- [ ] Verificare l'avvio isolato del container standalone senza rete Compose backend e il flusso completo di gioco contro `https://localhost:8443`.
+## 4. Verification & Testing
+- [ ] Run `cd src/frontend && npm run check && npm run build`.
+- [ ] Verify isolated startup of the standalone container without the backend Compose network and the full gameplay flow against `https://localhost:8443`.
