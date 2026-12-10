@@ -1,4 +1,4 @@
-"""MongoDB storage layer (Motor) for cleaned log events and poll cursors."""
+"""MongoDB repository for log events and poll cursors."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ class MongoLogRepository:
     """Async MongoDB repository managing the 'events' and 'poll_cursors' collections."""
 
     def __init__(self, mongo_uri: str, mongo_db: str) -> None:
-        # Short server selection timeout so /health quickly reports 503 when MongoDB is down.
+        # Short timeout so /health fails fast when MongoDB is unreachable.
         self._client: AsyncIOMotorClient = AsyncIOMotorClient(
             mongo_uri,
             serverSelectionTimeoutMS=2000,
@@ -67,13 +67,12 @@ class MongoLogRepository:
 
     async def ensure_indexes(self) -> None:
         """Create the unique (service, event_id) index and query indexes on events."""
-        # Unique index stops duplicate events if the same cursor batch is pulled twice.
+        # Unique index prevents duplicate events across retries.
         await self._events.create_index(
             [("service", ASCENDING), ("event_id", ASCENDING)],
             unique=True,
             name="uq_service_event_id",
         )
-        # Indexes matching the filters and sort order used by GET /logs.
         await self._events.create_index([("user_id", ASCENDING)], name="idx_user_id")
         await self._events.create_index(
             [("timestamp", DESCENDING)], name="idx_timestamp_desc"
@@ -98,7 +97,6 @@ class MongoLogRepository:
     async def get_cursor(self, service: ServiceName) -> int:
         """Return the last saved cursor for a service, or 0 if never polled."""
         doc = await self._cursors.find_one({"_id": service}, {"last_cursor": 1})
-        # Reject booleans or negative values if a cursor doc was manually corrupted.
         match doc:
             case {"last_cursor": int(cursor)} if (
                 not isinstance(cursor, bool) and cursor >= 0
@@ -114,7 +112,7 @@ class MongoLogRepository:
         success_at: datetime,
     ) -> None:
         """Move the service cursor forward (never backward) and clear any previous error."""
-        # Use $max so concurrent or out-of-order updates never move last_cursor backward.
+        # $max keeps the cursor monotonic.
         await self._cursors.update_one(
             {"_id": service},
             {
@@ -136,7 +134,7 @@ class MongoLogRepository:
         attempted_at: datetime,
     ) -> None:
         """Save the latest poll error without moving the cursor so events can be retried."""
-        # Only set initial cursor=0 on first insert ($setOnInsert); keep existing cursor untouched.
+        # Keep the existing cursor untouched so failed batches can be retried.
         await self._cursors.update_one(
             {"_id": service},
             {
@@ -182,18 +180,18 @@ class MongoLogRepository:
         """Insert new events and ignore duplicates keyed by (service, event_id)."""
         if not events:
             return 0
-        # Create indexes before the first write if MongoDB was still starting at app boot.
+        # Ensure indexes exist if startup deferred them.
         if not self._indexes_ensured:
             await self.ensure_indexes()
 
-        # Deduplicate inside the current batch so we do not send two upserts for the same ID.
+        # Deduplicate within the batch before bulk_write.
         unique_events: dict[tuple[ServiceName, int], LogEvent] = {}
         for event in events:
             key = (event.service, event.event_id)
             if key not in unique_events:
                 unique_events[key] = event
 
-        # Use $setOnInsert so already-stored events are skipped and upserted_count counts only new ones.
+        # $setOnInsert skips existing events so upserted_count counts only new ones.
         operations = [
             UpdateOne(
                 {"service": event.service, "event_id": event.event_id},
@@ -214,7 +212,7 @@ class MongoLogRepository:
         limit: int,
     ) -> list[LogEvent]:
         """Fetch matching logs sorted newest-first using exact string filters."""
-        # Cast values to str so MongoDB only runs plain equality checks (no operator dicts).
+        # Cast to str to prevent MongoDB operator injection.
         query_filter: dict[str, Any] = {}
         if user_id is not None:
             query_filter["user_id"] = str(user_id)
@@ -223,7 +221,6 @@ class MongoLogRepository:
         if event_type is not None:
             query_filter["event_type"] = str(event_type)
 
-        # Exclude MongoDB's internal _id field and sort newest-first (timestamp, then event_id).
         cursor = (
             self._events.find(query_filter, {"_id": 0})
             .sort([("timestamp", DESCENDING), ("event_id", DESCENDING)])

@@ -31,7 +31,6 @@ async def healthcheck(request: Request, response: Response) -> HealthResponse:
     settings: Settings = request.app.state.settings
     repo: LogRepositoryProtocol = request.app.state.repo
 
-    # Ping MongoDB first; only query poll_cursors if the database is reachable.
     mongodb_connected = await repo.ping()
     raw_states: dict[str, ServicePollStatus] = {}
     if mongodb_connected:
@@ -40,8 +39,7 @@ async def healthcheck(request: Request, response: Response) -> HealthResponse:
         except Exception:
             mongodb_connected = False
 
-    # Include every configured target (with default zeroed status if not yet polled),
-    # plus any extra historical entries still stored in poll_cursors.
+    # Include all configured targets plus any stored historical cursors.
     services: dict[str, ServicePollStatus] = {}
     for svc in settings.poll_targets:
         services[svc] = raw_states.get(svc, ServicePollStatus())
@@ -49,7 +47,7 @@ async def healthcheck(request: Request, response: Response) -> HealthResponse:
         if svc not in services:
             services[svc] = status_obj
 
-    # Return 503 when MongoDB is unreachable so container health checks wait for the DB.
+    # Report 503 so health checks detect an unreachable database.
     if not mongodb_connected:
         response.status_code = 503
 
@@ -71,7 +69,7 @@ async def get_logs(
     principal: AuthPrincipal = Depends(resolve_logs_principal),
 ) -> LogsResponse:
     """Return stored logs; JWT callers see only their own logs, internal callers see all."""
-    # Lock user queries to their own JWT 'sub' claim; internal callers get unfiltered audit access.
+    # Restrict JWT users to their own logs; internal callers can query all logs.
     match principal.kind:
         case "user":
             if not principal.user_id:
@@ -100,8 +98,7 @@ async def get_logs(
     dependencies=[Depends(require_internal_token)],
 )
 async def poll_now(request: Request) -> PollNowResponse:
-    """Run one poll cycle immediately across all targets (for internal use and Bruno tests)."""
-    # Trigger one full serialized poll cycle and return how many new events were saved.
+    """Trigger one poll cycle immediately across all targets."""
     poller: LogPoller = request.app.state.poller
     result = await poller.poll_once()
     return PollNowResponse(

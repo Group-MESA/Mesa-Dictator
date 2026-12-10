@@ -1,4 +1,4 @@
-"""FastAPI app setup, startup/shutdown lifecycle, security headers, and error handlers."""
+"""FastAPI app setup, lifespan, and error handlers for the logger service."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .security import AppError
 
 logger = logging.getLogger(__name__)
 
-# Standard security headers added to every response (including error responses).
+# Security headers added to every response.
 _SECURITY_HEADERS: dict[str, str] = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
@@ -32,14 +32,13 @@ _SECURITY_HEADERS: dict[str, str] = {
 
 def _resolve_request_id(request: Request) -> str:
     """Reuse a safe X-Request-ID header (no newlines) or generate a new UUID."""
-    # First check request.state in case middleware already generated an ID for this request.
     existing = getattr(request.state, "request_id", None)
     if isinstance(existing, str) and existing:
         return existing
     raw_header = request.headers.get("X-Request-ID")
     if raw_header:
         cleaned = raw_header.strip()
-        # Reject overly long values or CR/LF characters to prevent header injection.
+        # Prevent header injection and oversized IDs.
         if 1 <= len(cleaned) <= 128 and "\n" not in cleaned and "\r" not in cleaned:
             return cleaned
     return str(uuid.uuid4())
@@ -66,7 +65,7 @@ def _error_json_response(
     response = JSONResponse(
         status_code=status_code, content=body.model_dump(mode="json")
     )
-    # Attach X-Request-ID and security headers even when exception handlers bypass middleware.
+    # Exception handlers can bypass middleware, so set headers here too.
     response.headers["X-Request-ID"] = request_id
     for header_name, header_val in _SECURITY_HEADERS.items():
         response.headers[header_name] = header_val
@@ -85,13 +84,12 @@ def create_app(
         created_repo = False
         owns_poller = poller is None
 
-        # 1. Load env settings at startup if tests did not inject a Settings instance.
         active_settings: Settings | None = getattr(fastapi_app.state, "settings", None)
         if active_settings is None:
             active_settings = load_settings()
             fastapi_app.state.settings = active_settings
 
-        # 2. Cache the RSA public key in memory so JWT checks avoid reading disk per request.
+        # Cache the RSA public key in memory to avoid reading disk on each request.
         if (
             getattr(fastapi_app.state, "jwt_public_key_pem", None) is None
             and active_settings.jwt_public_key_path.is_file()
@@ -100,7 +98,6 @@ def create_app(
                 active_settings.jwt_public_key_path.read_text(encoding="utf-8")
             )
 
-        # 3. Connect MongoDB repository unless a test double was already attached.
         active_repo: LogRepositoryProtocol | None = getattr(
             fastapi_app.state, "repo", None
         )
@@ -112,7 +109,7 @@ def create_app(
             fastapi_app.state.repo = active_repo
             created_repo = True
 
-        # 4. Try creating MongoDB indexes now, but do not crash startup if Mongo is still booting.
+        # Defer index creation if MongoDB is still starting up.
         try:
             await active_repo.ensure_indexes()
         except Exception as exc:
@@ -121,7 +118,6 @@ def create_app(
                 type(exc).__name__,
             )
 
-        # 5. Wire up the poller and start its background loop when enabled.
         active_poller: LogPoller | None = getattr(fastapi_app.state, "poller", None)
         if active_poller is None:
             active_poller = LogPoller(settings=active_settings, repo=active_repo)
@@ -133,7 +129,6 @@ def create_app(
         try:
             yield
         finally:
-            # On shutdown, stop the poller cleanly and close the MongoDB client we created.
             if owns_poller or active_settings.enable_background_poller:
                 stop_fn = getattr(active_poller, "stop", None)
                 if callable(stop_fn):
@@ -145,13 +140,11 @@ def create_app(
         title="Monster Tamers - Logger Service",
         version="1.0.0",
         lifespan=lifespan,
-        # Disable FastAPI native OpenTelemetry middleware:
-        # 1) MESA uses its own pull-based logger service (GET /internal/logs);
-        # 2) Prevents TypeError in fastapi==0.165.1 with opentelemetry-api==1.46.0.
+        # Disable FastAPI telemetry (incompatible with opentelemetry-api==1.46.0).
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
-    # Pre-populate app.state when callers (such as unit tests) inject dependencies directly.
+    # Support injected dependencies (e.g. from unit tests).
     if settings is not None:
         fastapi_app.state.settings = settings
         if settings.jwt_public_key_path.is_file():
@@ -173,7 +166,7 @@ def create_app(
         try:
             response = await call_next(request)
         except Exception as exc:
-            # Log only the exception class name and request_id so secrets/stacktraces stay private.
+            # Log only the exception type and request ID to avoid leaking secrets.
             logger.error(
                 "Unhandled error (%s) for request_id=%s",
                 type(exc).__name__,
@@ -207,7 +200,7 @@ def create_app(
         exc: RequestValidationError,
     ) -> JSONResponse:
         """Return 422 on invalid input after cleaning any secret values in validation errors."""
-        # Clean exc.errors() so invalid input values containing tokens are never echoed back.
+        # Sanitize validation errors so secret inputs are not echoed back.
         return _error_json_response(
             status_code=422,
             code="VALIDATION_ERROR",
@@ -268,5 +261,4 @@ def create_app(
     return fastapi_app
 
 
-# Default ASGI app loaded by Uvicorn (`uvicorn app.main:app`).
 app = create_app()

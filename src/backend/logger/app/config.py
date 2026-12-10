@@ -1,8 +1,4 @@
-"""Settings loader and startup checks for the logger service.
-
-Settings are loaded when the app starts (not at import time) so unit tests
-can import the app without needing real environment variables or cert files.
-"""
+"""Settings loader and validation for the logger service."""
 
 from __future__ import annotations
 
@@ -43,16 +39,13 @@ def _validate_target_entry(service: Any, url: Any) -> tuple[ServiceName, str]:
     """Check that a target entry names a known service and uses an HTTPS URL."""
     match (service, url):
         case (str() as raw_service, str() as raw_url):
-            # Clean whitespace and check that the name is one of the 5 known services.
             svc = raw_service.strip()
             if svc not in ALLOWED_SERVICES:
                 raise ConfigurationError(f"Unsupported poll target service: {svc!r}.")
 
-            # Strip trailing slashes so later f"{base_url}/internal/logs" never produces "//".
             clean_url = raw_url.strip().rstrip("/")
             parsed = urlparse(clean_url)
 
-            # Reject plain HTTP, missing scheme, or empty host to enforce TLS everywhere.
             if (
                 not clean_url.startswith("https://")
                 or parsed.scheme != "https"
@@ -72,16 +65,14 @@ def parse_poll_targets(raw: str | None) -> dict[ServiceName, str]:
     """Read POLL_TARGETS from a JSON object or a comma-separated name=url list."""
     match raw:
         case None:
-            # When unset, return a copy of the default 5 Compose service URLs.
             return dict(DEFAULT_POLL_TARGETS)
         case str() as text:
             stripped = text.strip()
             match stripped:
                 case "":
-                    # Blank string falls back to defaults just like an unset variable.
                     return dict(DEFAULT_POLL_TARGETS)
                 case json_text if json_text.startswith("{"):
-                    # Parse JSON object format: {"gateway": "https://gateway:8443", ...}.
+                    # JSON object format: {"service": "https://..."}.
                     try:
                         decoded = json.loads(json_text)
                     except json.JSONDecodeError as exc:
@@ -100,7 +91,7 @@ def parse_poll_targets(raw: str | None) -> dict[ServiceName, str]:
                                 "POLL_TARGETS JSON must be a non-empty object."
                             )
                 case csv_text:
-                    # Parse CSV format: "gateway=https://gateway:8443,login=https://login:8002".
+                    # Comma-separated service=url format.
                     targets = {}
                     for part in csv_text.split(","):
                         entry = part.strip()
@@ -108,7 +99,7 @@ def parse_poll_targets(raw: str | None) -> dict[ServiceName, str]:
                             raise ConfigurationError(
                                 "POLL_TARGETS contains an empty entry."
                             )
-                        # Split only on the first '=' in case the URL itself ever contains '='.
+                        # Split on the first '=' in case the URL contains '='.
                         match entry.split("=", 1):
                             case [svc_part, url_part]:
                                 svc, clean_url = _validate_target_entry(
@@ -152,7 +143,7 @@ class Settings(BaseModel):
     @classmethod
     def _validate_finite_positive(cls, value: float) -> float:
         """Reject NaN, infinity, or zero/negative durations."""
-        # Pydantic's gt=0 check does not catch NaN/inf in all edge cases, so check isfinite.
+        # Pydantic's gt=0 does not always reject NaN or inf.
         if not math.isfinite(value) or value <= 0:
             raise ValueError(
                 "Duration settings must be finite numbers greater than zero."
@@ -167,7 +158,6 @@ class Settings(BaseModel):
         """Make sure poll_targets is not empty and every entry uses HTTPS."""
         if not value:
             raise ValueError("poll_targets must not be empty.")
-        # Re-validate even when Settings(...) is constructed directly in Python code or tests.
         normalized: dict[ServiceName, str] = {}
         for svc, url in value.items():
             valid_svc, clean_url = _validate_target_entry(svc, url)
@@ -194,7 +184,6 @@ def _parse_bool_env(raw: str | None, *, default: bool, name: str) -> bool:
             normalized = text.strip().lower()
             if not normalized:
                 return default
-            # Accept common true/false strings explicitly instead of using Python bool(str).
             if normalized in _TRUE_BOOL_VALUES:
                 return True
             if normalized in _FALSE_BOOL_VALUES:
@@ -239,16 +228,14 @@ def _parse_int_env(
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Load and validate all logger settings from environment variables."""
-    # Allow passing a custom mapping in unit tests without mutating os.environ.
     source = os.environ if env is None else env
 
-    # Read required secrets and paths first; never include their values in errors or logs.
     mongo_uri = _require_non_empty_env(source, "MONGO_URI")
     ca_cert_raw = _require_non_empty_env(source, "CA_CERT_PATH")
     jwt_pub_raw = _require_non_empty_env(source, "JWT_PUBLIC_KEY_PATH")
     internal_service_token = _require_non_empty_env(source, "INTERNAL_SERVICE_TOKEN")
 
-    # Use default database name when unset, but reject an explicitly blank MONGO_DB.
+    # Default to mesa_logs when unset, but reject an explicitly blank value.
     raw_mongo_db = source.get("MONGO_DB")
     if raw_mongo_db is None:
         mongo_db = "mesa_logs"
@@ -257,7 +244,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         if not mongo_db:
             raise ConfigurationError("MONGO_DB must not be empty when set.")
 
-    # Fail fast if the CA cert or JWT public key path is missing or points to a folder.
     ca_cert_path = Path(ca_cert_raw)
     if not ca_cert_path.is_file():
         raise ConfigurationError(f"CA_CERT_PATH file does not exist: {ca_cert_path}.")
@@ -268,7 +254,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             f"JWT_PUBLIC_KEY_PATH file does not exist: {jwt_public_key_path}."
         )
 
-    # Parse polling timing and target URLs with strict range checks.
     poll_interval_seconds = _parse_float_env(
         source.get("POLL_INTERVAL_SECONDS"),
         default=5.0,
