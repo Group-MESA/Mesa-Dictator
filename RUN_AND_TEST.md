@@ -180,20 +180,25 @@ Le collection component sono in `src/backend/<service>/tests/component/` (`cards
 
 ---
 
-## 6. Esecuzione Integration Tests End-to-End (via API Gateway)
+## 6. Esecuzione Integration & Live System Tests End-to-End (via API Gateway)
 
-Gli integration test verificano l'intera architettura **esclusivamente attraverso il Gateway** (`https://localhost:8443`).
+Gli integration e system test live verificano l'intera architettura **esclusivamente attraverso il Gateway** (`https://localhost:8443`) + hardening/recovery sullo stack Docker Compose.
 
 1. Genera i segreti (Sezione 2) e avvia l'intero stack backend pulito:
    ```bash
-   docker compose up --build -d
+   docker compose up --build -d --wait
    docker compose ps
    ```
-   Attendi che tutti i container risultino `healthy`.
-2. Esegui la suite di integrazione con un solo comando (verifica automaticamente `/health`, carica `./secrets/ca.crt` e lancia Bruno su `tests/integration/bruno/`):
+2. Esegui gli integration test (30 richieste Bruno + suite `pytest` in `tests/integration/`) e i live system test (`tests/system/test_system_e2e.py`: hardening non-root/TLS, crash recovery `US-25`, pull `logger` su MongoDB e smoke Locust):
    ```bash
+   # Integration (Bruno + pytest)
    ./scripts/run_tests.sh integration
-   # oppure: ./tests/integration/run_integration_tests.sh
+
+   # Live System E2E (Docker Compose hardening, US-25 recovery, logger, Locust smoke)
+   ./scripts/run_tests.sh system-live -v
+
+   # Oppure intera pipeline locale a 3 stage (Ruff/Unit -> Security -> Integration + System Live)
+   ./scripts/run_tests.sh pipeline --with-live
    ```
 
 ---
