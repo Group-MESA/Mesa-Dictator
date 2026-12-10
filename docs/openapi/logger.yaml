@@ -36,7 +36,7 @@ components:
     ServicePollStatus:
       type: object
       properties:
-        last_cursor: { type: integer, default: 0 }
+        last_cursor: { type: integer, minimum: 0, default: 0 }
         last_success_at: { type: string, format: date-time, nullable: true }
         last_attempt_at: { type: string, format: date-time, nullable: true }
         last_error: { type: string, nullable: true }
@@ -45,7 +45,7 @@ components:
       required: [status, service, mongodb_connected, poll_interval_seconds, services]
       properties:
         status: { type: string, enum: [ok, degraded] }
-        service: { type: string, example: logger }
+        service: { type: string, enum: [logger], example: logger }
         mongodb_connected: { type: boolean }
         poll_interval_seconds: { type: number }
         services:
@@ -59,8 +59,8 @@ components:
         service: { type: string, enum: [gateway, registration, login, cards_team, duels] }
         event_id: { type: integer, minimum: 0 }
         timestamp: { type: string, format: date-time }
-        event_type: { type: string }
-        level: { type: string }
+        event_type: { type: string, minLength: 1 }
+        level: { type: string, minLength: 1, default: INFO }
         user_id: { type: string, nullable: true }
         request_id: { type: string, nullable: true }
         message: { type: string, nullable: true }
@@ -110,7 +110,7 @@ paths:
           schema: { type: string, enum: [gateway, registration, login, cards_team, duels] }
         - name: event_type
           in: query
-          schema: { type: string }
+          schema: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$' }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 50 }

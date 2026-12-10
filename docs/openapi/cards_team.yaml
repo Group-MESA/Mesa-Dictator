@@ -19,6 +19,106 @@ components:
       in: header
       name: X-Internal-Service-Token
   schemas:
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: [object, 'null'] }
+        request_id: { type: [string, 'null'] }
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { $ref: '#/components/schemas/ErrorDetail' }
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status, service, catalog_cards_count, collectible_cards_count, db_connected]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string, enum: [cards_team] }
+        catalog_cards_count: { type: integer, minimum: 0 }
+        collectible_cards_count: { type: integer, minimum: 0 }
+        db_connected: { type: boolean }
+    PassiveSkillSchema:
+      type: object
+      additionalProperties: false
+      required: [code, name, effect_type, value, description]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        effect_type: { type: string }
+        value: { type: integer }
+        description: { type: string }
+    CardCatalogItem:
+      type: object
+      additionalProperties: false
+      required: [card_id, name, country, faction, level, attack, defense, hp, charisma_pct, image_file, image_url, is_boss, obtainable]
+      properties:
+        card_id: { type: string }
+        name: { type: string }
+        country: { type: string }
+        faction: { type: string, enum: [DX, SX] }
+        level: { type: integer, minimum: 1, maximum: 4 }
+        attack: { type: integer, minimum: 1 }
+        defense: { type: integer, minimum: 1 }
+        hp: { type: integer, minimum: 1 }
+        charisma_pct: { type: integer, minimum: 0 }
+        image_file: { type: string }
+        image_url: { type: string }
+        is_boss: { type: boolean, default: false }
+        obtainable: { type: boolean, default: true }
+        passive_skill:
+          anyOf:
+            - { $ref: '#/components/schemas/PassiveSkillSchema' }
+            - { type: 'null' }
+    CatalogListResponse:
+      type: object
+      additionalProperties: false
+      required: [version, count, cards]
+      properties:
+        version: { type: string }
+        count: { type: integer, minimum: 0 }
+        cards:
+          type: array
+          items: { $ref: '#/components/schemas/CardCatalogItem' }
+    OwnedCardItem:
+      type: object
+      additionalProperties: false
+      required: [instance_id, card_id, obtained_via, obtained_at, name, country, faction, level, attack, defense, hp, charisma_pct, image_url, is_boss, obtainable]
+      properties:
+        instance_id: { type: string, format: uuid }
+        card_id: { type: string }
+        obtained_via: { type: string }
+        obtained_at: { type: string, format: date-time }
+        name: { type: string }
+        country: { type: string }
+        faction: { type: string, enum: [DX, SX] }
+        level: { type: integer, minimum: 1, maximum: 4 }
+        attack: { type: integer, minimum: 1 }
+        defense: { type: integer, minimum: 1 }
+        hp: { type: integer, minimum: 1 }
+        charisma_pct: { type: integer, minimum: 0 }
+        image_url: { type: string }
+        is_boss: { type: boolean, default: false }
+        obtainable: { type: boolean, default: true }
+        passive_skill:
+          anyOf:
+            - { $ref: '#/components/schemas/PassiveSkillSchema' }
+            - { type: 'null' }
+    PlayerStatsSchema:
+      type: object
+      additionalProperties: false
+      required: [total_encounters, wins, losses, escapes]
+      properties:
+        total_encounters: { type: integer, minimum: 0, default: 0 }
+        wins: { type: integer, minimum: 0, default: 0 }
+        losses: { type: integer, minimum: 0, default: 0 }
+        escapes: { type: integer, minimum: 0, default: 0 }
     InitializeRequest:
       type: object
       additionalProperties: false
@@ -27,6 +127,58 @@ components:
         faction:
           type: string
           enum: [DX, SX]
+    InitializeResponse:
+      type: object
+      additionalProperties: false
+      required: [user_id, faction, initialized_at, starter_cards]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: [string, 'null'] }
+        faction: { type: string, enum: [DX, SX] }
+        initialized_at: { type: string, format: date-time }
+        starter_cards:
+          type: array
+          items: { $ref: '#/components/schemas/OwnedCardItem' }
+    PlayerProfileResponse:
+      type: object
+      additionalProperties: false
+      required: [user_id, initialized, has_avatar, stats, collection_count, team_size, team_valid, card_history]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: [string, 'null'] }
+        initialized: { type: boolean }
+        faction:
+          type: [string, 'null']
+          enum: [DX, SX, null]
+        has_avatar: { type: boolean }
+        avatar_url: { type: [string, 'null'] }
+        stats: { $ref: '#/components/schemas/PlayerStatsSchema' }
+        collection_count: { type: integer, minimum: 0 }
+        team_size: { type: integer, minimum: 0 }
+        team_valid: { type: boolean }
+        card_history:
+          type: array
+          items: { $ref: '#/components/schemas/OwnedCardItem' }
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    AvatarUploadResponse:
+      type: object
+      additionalProperties: false
+      required: [avatar_url, content_type, size_bytes, updated_at]
+      properties:
+        avatar_url: { type: string }
+        content_type: { type: string, enum: [image/png, image/jpeg] }
+        size_bytes: { type: integer, minimum: 1 }
+        updated_at: { type: string, format: date-time }
+    CollectionResponse:
+      type: object
+      additionalProperties: false
+      required: [count, cards]
+      properties:
+        count: { type: integer, minimum: 0 }
+        cards:
+          type: array
+          items: { $ref: '#/components/schemas/OwnedCardItem' }
     TeamRequest:
       type: object
       additionalProperties: false
@@ -44,6 +196,41 @@ components:
       properties:
         remove_instance_id: { type: string, format: uuid }
         add_instance_id: { type: string, format: uuid }
+    TeamResponse:
+      type: object
+      additionalProperties: false
+      required: [valid, size, card_instance_ids, cards]
+      properties:
+        valid: { type: boolean }
+        reason: { type: [string, 'null'] }
+        size: { type: integer, minimum: 0 }
+        card_instance_ids:
+          type: array
+          items: { type: string, format: uuid }
+        cards:
+          type: array
+          items: { $ref: '#/components/schemas/OwnedCardItem' }
+        updated_at: { type: [string, 'null'], format: date-time }
+    TeamValidationResponse:
+      type: object
+      additionalProperties: false
+      required: [valid]
+      properties:
+        valid: { type: boolean }
+        reason: { type: [string, 'null'] }
+        code: { type: [string, 'null'] }
+    BattleContextResponse:
+      type: object
+      additionalProperties: false
+      required: [user_id, faction, team_valid, team]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: [string, 'null'] }
+        faction: { type: string, enum: [DX, SX] }
+        team_valid: { type: boolean, const: true }
+        team:
+          type: array
+          items: { $ref: '#/components/schemas/OwnedCardItem' }
     GrantRewardRequest:
       type: object
       additionalProperties: false
@@ -51,13 +238,52 @@ components:
       properties:
         duel_id: { type: string, format: uuid }
         outcome: { type: string, enum: [win, loss, escaped] }
-        reward_card_id: { type: string, nullable: true }
+        reward_card_id: { type: [string, 'null'] }
+    GrantRewardResponse:
+      type: object
+      additionalProperties: false
+      required: [duel_id, outcome, already_processed, stats]
+      properties:
+        duel_id: { type: string, format: uuid }
+        outcome: { type: string, enum: [win, loss, escaped] }
+        already_processed: { type: boolean }
+        stats: { $ref: '#/components/schemas/PlayerStatsSchema' }
+        reward_card:
+          anyOf:
+            - { $ref: '#/components/schemas/OwnedCardItem' }
+            - { type: 'null' }
+    InternalLogEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, event_type, timestamp, level, metadata]
+      properties:
+        event_id: { type: integer, minimum: 1 }
+        event_type: { type: string, minLength: 1 }
+        timestamp: { type: string, format: date-time }
+        level: { type: string }
+        user_id: { type: [string, 'null'] }
+        request_id: { type: [string, 'null'] }
+        message: { type: [string, 'null'] }
+        metadata: { type: object }
+    InternalLogsResponse:
+      type: object
+      additionalProperties: false
+      required: [next_cursor, events]
+      properties:
+        next_cursor: { type: integer, minimum: 0 }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/InternalLogEvent' }
 paths:
   /health:
     get:
       summary: Healthcheck
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
   /cards:
     get:
       summary: List all cards in catalogue (US-10)
@@ -69,8 +295,16 @@ paths:
           in: query
           schema: { type: string, enum: [DX, SX] }
       responses:
-        '200': { description: Catalogue list }
-        '422': { description: Invalid filter }
+        '200':
+          description: Catalogue list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogListResponse' }
+        '422':
+          description: Invalid filter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /cards/{card_id}:
     get:
       summary: Get single card details (US-11)
@@ -80,8 +314,16 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200': { description: Card details }
-        '404': { description: Card not found }
+        '200':
+          description: Card details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardCatalogItem' }
+        '404':
+          description: Card not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /cards/{card_id}/image:
     get:
       summary: Get card JPEG image (US-11)
@@ -95,7 +337,11 @@ paths:
           description: JPEG image
           content:
             image/jpeg: {}
-        '404': { description: Card image not found }
+        '404':
+          description: Card image not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /player/initialize:
     post:
       summary: Choose faction (US-08) and receive 5 Lv.1 starter cards (US-06)
@@ -106,16 +352,41 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/InitializeRequest' }
       responses:
-        '201': { description: Player initialized }
-        '409': { description: Already initialized }
-        '422': { description: Invalid faction }
+        '201':
+          description: Player initialized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InitializeResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Already initialized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid faction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /player/profile:
     get:
       summary: Get player profile, stats and card history (US-03)
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Player profile }
-        '401': { description: Unauthorized }
+        '200':
+          description: Player profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerProfileResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /player/avatar:
     put:
       summary: Upload player avatar PNG/JPEG max 2MiB (US-04)
@@ -130,29 +401,80 @@ paths:
               properties:
                 file: { type: string, format: binary }
       responses:
-        '200': { description: Avatar saved }
-        '400': { description: Invalid image }
-        '413': { description: File too large }
+        '200':
+          description: Avatar saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvatarUploadResponse' }
+        '400':
+          description: Invalid image
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Missing or invalid multipart upload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
     get:
       summary: Download player avatar (US-04)
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Avatar binary }
-        '404': { description: Avatar not set }
+        '200':
+          description: Avatar binary
+          content:
+            image/png: {}
+            image/jpeg: {}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: Avatar not set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /collection:
     get:
       summary: Get owned cards (US-09)
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Owned cards }
-        '401': { description: Unauthorized }
+        '200':
+          description: Owned cards
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CollectionResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /team:
     get:
       summary: Get current team (US-14)
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Current team }
-        '401': { description: Unauthorized }
+        '200':
+          description: Current team
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
     put:
       summary: Create or update 5-card team (US-14, US-15, US-16)
       security: [{ BearerAuth: [] }]
@@ -162,9 +484,26 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/TeamRequest' }
       responses:
-        '200': { description: Team updated }
-        '403': { description: Card not owned }
-        '422': { description: Invalid team size or duplicates }
+        '200':
+          description: Team updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: Card not owned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid team size or duplicates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /team/swap:
     patch:
       summary: Swap one card in the team (US-15)
@@ -175,9 +514,26 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/TeamSwapRequest' }
       responses:
-        '200': { description: Team updated }
-        '403': { description: Card not owned }
-        '422': { description: Invalid swap }
+        '200':
+          description: Team updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: Card not owned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid swap
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /team/validate:
     post:
       summary: Validate team candidate without saving (US-16)
@@ -188,8 +544,21 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/TeamRequest' }
       responses:
-        '200': { description: Validation result with reason }
-        '401': { description: Unauthorized }
+        '200':
+          description: Validation result with reason
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamValidationResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /internal/players/{user_id}/battle-context:
     get:
       summary: Internal endpoint for duels to fetch player faction and valid 5-card team
@@ -200,9 +569,21 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200': { description: Battle context }
-        '403': { description: Invalid internal token }
-        '422': { description: Team not valid }
+        '200':
+          description: Battle context
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleContextResponse' }
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Team not valid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /internal/players/{user_id}/rewards:
     post:
       summary: Internal endpoint for duels to update stats and grant reward card (US-12)
@@ -218,8 +599,31 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/GrantRewardRequest' }
       responses:
-        '200': { description: Stats and collection updated }
-        '403': { description: Invalid internal token }
+        '200':
+          description: Stats and collection updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GrantRewardResponse' }
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: Player not initialized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Duel ID conflict
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid reward payload or outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
   /internal/logs:
     get:
       summary: Internal endpoint polled periodically by logger
@@ -232,5 +636,18 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
       responses:
-        '200': { description: Buffered audit events }
-        '403': { description: Invalid internal token }
+        '200':
+          description: Buffered audit events
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalLogsResponse' }
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }

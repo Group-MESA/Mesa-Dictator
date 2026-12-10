@@ -34,6 +34,7 @@ components:
     HealthResponse:
       type: object
       additionalProperties: false
+      required: [status, service]
       properties:
         status: { type: string, enum: [ok], default: ok }
         service: { type: string, enum: [registration], default: registration }
@@ -57,6 +58,7 @@ components:
           nullable: true
     RegisterResponse:
       type: object
+      additionalProperties: false
       required: [user_id, username, created_at]
       properties:
         user_id: { type: string, format: uuid }
