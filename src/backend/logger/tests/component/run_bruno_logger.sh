@@ -7,7 +7,7 @@ set -euo pipefail
 
 # Resolve script directory and repository root regardless of current working directory.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../../.." && pwd)"
 
 # Configurable ports and test subject matching DEFAULT_USER_A in stub_target.py.
 MONGO_PORT="${MONGO_PORT:-27017}"
@@ -146,7 +146,7 @@ echo "[3/5] Starting HTTPS stub_target on 127.0.0.1:${STUB_PORT}..."
     TLS_CERT_PATH="${SECRETS_DIR}/gateway.crt" \
     TLS_KEY_PATH="${SECRETS_DIR}/gateway.key" \
     STUB_PORT="${STUB_PORT}" \
-    exec uv run python tests/bruno/components/logger/stub_target.py
+    exec uv run python src/backend/logger/tests/component/stub_target.py
 ) > "${TMP_DIR}/stub.log" 2>&1 &
 STUB_PID=$!
 

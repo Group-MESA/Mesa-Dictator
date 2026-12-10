@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-INTEGRATION_DIR="${SCRIPT_DIR}/integration"
+INTEGRATION_DIR="${SCRIPT_DIR}/bruno"
 BASE_URL="${BASE_URL:-https://localhost:8443}"
 CA_CERT="${CA_CERT:-${REPO_ROOT}/secrets/ca.crt}"
 

@@ -554,15 +554,8 @@ def test_fastapi_native_telemetry_is_disabled(tmp_path: Path) -> None:
     assert logger_app._telemetry["metrics"] is False
     assert logger_app._telemetry["logs"] is False
 
-    # Dynamically load the Bruno stub target module (no __init__.py in tests/bruno).
-    stub_path = (
-        Path(__file__).resolve().parents[5]
-        / "tests"
-        / "bruno"
-        / "components"
-        / "logger"
-        / "stub_target.py"
-    )
+    # Dynamically load the Bruno stub target module (no __init__.py in tests/component).
+    stub_path = Path(__file__).resolve().parents[1] / "component" / "stub_target.py"
     spec = importlib.util.spec_from_file_location("logger_stub_target", stub_path)
     assert spec is not None and spec.loader is not None
     # Register the module in sys.modules before exec so @dataclass resolves string annotations.

@@ -36,7 +36,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 COLLECTION_DIR = Path(__file__).resolve().parent
-REPO_ROOT = COLLECTION_DIR.parents[3]
+REPO_ROOT = COLLECTION_DIR.parents[4]
 
 
 def _pick_free_port() -> int:
