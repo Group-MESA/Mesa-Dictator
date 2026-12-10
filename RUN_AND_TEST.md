@@ -224,17 +224,20 @@ uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443
 ./scripts/run_tests.sh security gateway
 ./scripts/run_tests.sh security all
 
+# Trivy (filesystem vuln/secret + build & scan immagini Docker backend, via trivy locale o container aquasec/trivy)
+./scripts/run_tests.sh trivy fs
+./scripts/run_tests.sh trivy duels
+./scripts/run_tests.sh trivy all
+
 # Analisi statica Python manuale (zero issue High/Medium)
 uv run python -m bandit -r src/backend/*/app -ll -ii
 
-# Audit vulnerabilità dipendenze pin-nate per servizio
+# Audit vulnerabilità dipendenze pin-nate (comuni + per servizio)
+uv run python -m pip_audit -r requirements-common.txt
 for req in src/backend/*/requirements.txt; do
   echo "=== Auditing $req ==="
   uv run python -m pip_audit -r "$req"
 done
-
-# Scansione immagine Docker (es. cards_team)
-trivy image --severity HIGH,CRITICAL mesa-cards-team:local
 ```
 
 ---

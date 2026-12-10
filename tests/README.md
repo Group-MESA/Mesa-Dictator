@@ -47,11 +47,13 @@ uv run python -m pytest
 ./scripts/run_tests.sh system-live -v
 uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443
 
-# Security scans (singolo servizio o tutti)
+# Security scans (Bandit + pip-audit + Trivy)
 ./scripts/run_tests.sh security gateway
 ./scripts/run_tests.sh security all
+./scripts/run_tests.sh trivy fs
+./scripts/run_tests.sh trivy all
 
-# Pipeline completa locale (Stage 1: Ruff + Unit/Offline System -> Stage 2: Bandit + pip-audit -> opz. Stage 3 live)
+# Pipeline completa locale (Stage 1: Ruff + Unit/Offline System -> Stage 2: Bandit + pip-audit + Trivy -> Stage 3 live)
 ./scripts/run_tests.sh pipeline
-./scripts/run_tests.sh pipeline --with-live
+./scripts/run_tests.sh pipeline --with-trivy --with-live
 ```

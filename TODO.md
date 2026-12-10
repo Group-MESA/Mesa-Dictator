@@ -66,11 +66,11 @@
 - [ ] **Bruno Component Tests**: collocati in `./src/backend/<service>/tests/component/` (`2xx` + `4xx` per ogni endpoint su `registration`, `login`, `cards_team`, `duels`, `logger`, eseguibili con `./scripts/run_tests.sh component [service|all]`) ed esportare i JSON in `./docs/bruno/`.
 - [x] **Integration Tests (Bruno + Pytest)**: completati flusso end-to-end 30 richieste in `./tests/integration/bruno/` e suite `./tests/integration/test_gateway_integration.py` contro `https://localhost:8443` (`./scripts/run_tests.sh integration`; resta l'export JSON in `./docs/bruno/`).
 - [x] **System & Locust Performance Tests**: completati `./tests/system/test_generate_secrets.py`, `./tests/system/test_system_e2e.py` (hardening/non-root/TLS, crash recovery `US-25`, pull `logger` su MongoDB, smoke Locust) e `./tests/system/locust/locustfile.py` sincronizzato con `./docs/locust/locustfile.py`.
-- [ ] **Security Scans & CI**:
+- [x] **Security Scans & CI**:
   - `uv run python -m bandit -r src/backend/*/app -ll -ii` (0 issue High/Medium).
-  - `uv run python -m pip_audit -r src/backend/<service>/requirements.txt` (0 CVE note).
-  - `trivy image` / `docker scout` su tutte le immagini Docker (0 vulnerabilità Critical/High fixabili).
-  - Verificare esecuzione verde di `.github/workflows/ci.yml` (`unit-tests` → `security-checks` → `integration-and-system-tests` + `frontend-check`) e sincronia con `./docs/ci/ci.yml`.
+  - `uv run python -m pip_audit -r requirements-common.txt` e `src/backend/<service>/requirements.txt` (0 CVE note).
+  - `trivy fs` e `trivy image` (`--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1`) su tutte le 6 immagini backend (`./scripts/run_tests.sh trivy all`, 0 vulnerabilità Critical/High fixabili).
+  - Integrati in `.github/workflows/ci.yml` (`unit-tests` → `security-checks` → `integration-and-system-tests` + `frontend-check`) e sincronizzati in `./docs/ci/ci.yml`.
 
 ## 5. Documentazione & Consegna Finale (`docs/` + `README.md` + `main`)
 - [ ] **Backlog Completato**: aggiornare/esportare il foglio ufficiale `Monster_Tamers_Backlog` in `./docs/` allineando `US-21` (`ESCAPE` 100%), `US-17` (sequenza lineare + Boss Gabibbo), acceptance criteria e dipendenze.
