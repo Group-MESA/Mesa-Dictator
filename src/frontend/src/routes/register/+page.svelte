@@ -23,7 +23,8 @@
 			if (err instanceof ApiError) {
 				errorMsg = `${err.message} (${err.code})`;
 			} else {
-				errorMsg = 'Impossibile contattare il Gateway.';
+				const detail = err instanceof Error ? err.message : String(err);
+				errorMsg = `Impossibile contattare il Gateway (${detail}). Apri https://localhost:8443/health nel browser e accetta il certificato TLS self-signed.`;
 			}
 		} finally {
 			loading = false;
