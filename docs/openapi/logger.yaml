@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Monster Tamers - Logger Service
   version: 1.0.0
-  description: Servizio centralizzato pull-based di audit log su MongoDB (interroga GET /internal/logs dei microservizi ogni 5s).
+  description: Centralized pull-based audit log service on MongoDB (polls microservices' GET /internal/logs every 5s).
 servers:
   - url: https://logger:8005
     description: Internal Docker Compose HTTPS

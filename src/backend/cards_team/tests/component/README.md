@@ -1,12 +1,12 @@
 # Bruno Component Tests — Cards & Team Service (`src/backend/cards_team/tests/component`)
 
-Suite di component test isolati per il servizio **`cards_team`** (`https://localhost:8003`) con copertura completa (`2xx` e `4xx`) su tutti i 15 endpoint definiti in [docs/openapi/cards_team.yaml](../../../../docs/openapi/cards_team.yaml).
+Isolated component test suite for the **`cards_team`** service (`https://localhost:8003`) with full coverage (`2xx` and `4xx`) across all 15 endpoints defined in [docs/openapi/cards_team.yaml](../../../../docs/openapi/cards_team.yaml).
 
 ---
 
-## 1. Copertura Endpoint (`01` → `36`)
+## 1. Endpoint Coverage (`01` → `36`)
 
-| Endpoint | Test `2xx` | Test `4xx` |
+| Endpoint | `2xx` Tests | `4xx` Tests |
 | :--- | :--- | :--- |
 | `GET /health` | `01-health-200` | `02-health-405-invalid-method` |
 | `GET /cards` | `03-cards-200-list` | `04-cards-422-invalid-filter` |
@@ -27,17 +27,17 @@ Suite di component test isolati per il servizio **`cards_team`** (`https://local
 
 ---
 
-## 2. Esecuzione Automatica (Un Solo Comando)
+## 2. Automated Execution (Single Command)
 
-Lo script [`run_component_tests.sh`](./run_component_tests.sh) gestisce automaticamente tutto il setup isolato (CA + certificati TLS effimeri, chiavi JWT `RS256`, DB SQLite temporaneo, avvio Uvicorn HTTPS, esecuzione di tutte le 36 richieste con `bru` o `npx @usebruno/cli` e pulizia finale):
+The [`run_component_tests.sh`](./run_component_tests.sh) script automatically handles the entire isolated setup (CA + ephemeral TLS certificates, `RS256` JWT keys, temporary SQLite DB, Uvicorn HTTPS startup, running all 36 requests via `bru` or `npx @usebruno/cli`, and final cleanup):
 
 ```bash
-# Dalla root del repository
+# From the repository root
 ./src/backend/cards_team/tests/component/run_component_tests.sh
 
-# Opzionale: porta custom o export report JSON
+# Optional: custom port or JSON report export
 ./src/backend/cards_team/tests/component/run_component_tests.sh --port 18003 --output /tmp/cards_team_report.json
 
-# Opzionale: lascia il server HTTPS attivo e stampa le variabili per Bruno Desktop GUI
+# Optional: keep the HTTPS server running and print variables for Bruno Desktop GUI
 ./src/backend/cards_team/tests/component/run_component_tests.sh --keep-alive
 ```

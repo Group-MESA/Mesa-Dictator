@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Monster Tamers - Duels Service
   version: 1.0.0
-  description: Encounter catalogue, FSM combattimento a turni, persistenza stato su Redis (US-25) e storico su SQLite (US-23/24).
+  description: Encounter catalog, turn-based combat FSM, state persistence on Redis (US-25), and match history on SQLite (US-23/24).
 servers:
   - url: https://duels:8004
     description: Internal Docker Compose HTTPS

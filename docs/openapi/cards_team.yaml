@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Monster Tamers - Cards & Team Service
   version: 1.0.0
-  description: Catalogo 20 carte, inizializzazione fazione/starter, profilo/avatar, collezione personale, team validation e reward persistence.
+  description: 20-card catalog, faction/starter initialization, profile/avatar, personal collection, team validation, and reward persistence.
 servers:
   - url: https://cards_team:8003
     description: Internal Docker Compose HTTPS

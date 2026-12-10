@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Monster Tamers - Login Service
   version: 1.0.0
-  description: OAuth2 Password Grant, Bloom Filter pre-check, RS256 JWT issuance e session/revocation su Redis.
+  description: OAuth2 Password Grant, Bloom Filter pre-check, RS256 JWT issuance, and session/revocation on Redis.
 servers:
   - url: https://login:8002
     description: Internal Docker Compose HTTPS

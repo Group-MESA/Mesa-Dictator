@@ -3,10 +3,10 @@ info:
   title: Monster Tamers - API Gateway
   version: 1.0.0
   description: >-
-    Entry point HTTPS pubblico unico su localhost:8443 per Frontend standalone,
-    Bruno Integration e Locust. Verifica JWT RS256 + revoca su login, applica
-    rate limiting su /api/v1/auth/*, security headers, CORS e mantiene il DAG
-    aciclico (nessuna rotta proxy verso logger:8005).
+    Single public HTTPS entry point on localhost:8443 for standalone Frontend,
+    Bruno Integration, and Locust. Verifies RS256 JWTs + revocation on login,
+    applies rate limiting on /api/v1/auth/*, security headers, CORS, and preserves
+    the acyclic DAG (no proxy route to logger:8005).
 servers:
   - url: https://localhost:8443
     description: Local HTTPS Gateway

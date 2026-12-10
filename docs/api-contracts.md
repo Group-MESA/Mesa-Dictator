@@ -1,17 +1,17 @@
-# Monster Tamers — Architettura, Compiti Microservizi & Contratti REST
+# Monster Tamers — Architecture, Microservice Responsibilities & REST Contracts
 
-Documento di specifica tecnica condivisa del **Gruppo MESA** (Mario Stabile, Enrico Fiasco, Simone Infantino, Antonio Tamborrino). Tutte le versioni bloccate dello stack e le regole di stile/sicurezza sono definite in [GUIDELINE.md](../GUIDELINE.md).
+Shared technical specification document for **Gruppo MESA** (Mario Stabile, Enrico Fiasco, Simone Infantino, Antonio Tamborrino). All pinned stack versions and style/security rules are defined in [GUIDELINE.md](../GUIDELINE.md).
 
 ---
 
-## 1. Mappa Architetturale & Flusso Dati
+## 1. Architecture Map & Data Flow
 
 ```text
 +--------------------+         HTTPS (:8443)         +--------------------+
 |     Frontend       | ----------------------------> |    API Gateway     |
 | (SvelteKit 5,      |                               |    (Antonio)       |
-|  container fuori   |                               |  Stateless + JWT   |
-|  da Compose net)   |                               |  + Rate Limiting   |
+|  container outside |                               |  Stateless + JWT   |
+|  Compose network)  |                               |  + Rate Limiting   |
 +--------------------+                               +--------------------+
                                                         |   |      |     |
           +---------------------------------------------+   |      |     +-------------------+
@@ -33,10 +33,10 @@ Documento di specifica tecnica condivisa del **Gruppo MESA** (Mario Stabile, Enr
           |                                                  |                    | avatars + catalog  |
           |                                                  |                    +--------------------+
           |                                                  |                               ^
-          |   Pull periodico (ogni 5s) GET /internal/logs    |                               |
+          |   Periodic pull (every 5s) GET /internal/logs    |                               |
           +------------------------+-------------------------+-------------------------------+
                                    |
-                                   +-------- (pull anche da Gateway) --------+
+                                   +-------- (also pulls from Gateway) ------+
                                    |                                         |
                          +--------------------+                              |
                          |       Logger       | -----------------------------+
@@ -45,112 +45,112 @@ Documento di specifica tecnica condivisa del **Gruppo MESA** (Mario Stabile, Enr
                          +--------------------+
 ```
 
-### Verifica Anti-Smells
-- **Nessun Shared Database**: `registration` (SQLite + Redis), `login` (Redis), `cards_team` (SQLite), `duels` (Redis + SQLite), `logger` (MongoDB) possiedono datastore isolati.
-- **Nessuna Dipendenza Ciclica (DAG Aciclico)**:
-  - `gateway -> {registration, login, cards_team, duels}` (il Gateway non espone proxy verso `logger` per mantenere il DAG privo di cicli).
+### Anti-Smell Verification
+- **No Shared Database**: `registration` (SQLite + Redis), `login` (Redis), `cards_team` (SQLite), `duels` (Redis + SQLite), and `logger` (MongoDB) each own isolated datastores.
+- **No Cyclic Dependencies (Acyclic DAG)**:
+  - `gateway -> {registration, login, cards_team, duels}` (the Gateway exposes no proxy toward `logger` to keep the DAG cycle-free).
   - `login -> registration`
   - `duels -> cards_team`
-  - `logger -> {gateway, registration, login, cards_team, duels}` (solo **pull** periodico `GET /internal/logs`).
-- **Endpoint-based Interaction**: unico smell tollerato dai requisiti ufficiali.
-- **Infrastruttura condivisa, Segreti & Docker Compose**: **Mario Stabile** (`scripts/generate_secrets.*`, `secrets/`, `compose.yaml`).
+  - `logger -> {gateway, registration, login, cards_team, duels}` (periodic **pull** only via `GET /internal/logs`).
+- **Endpoint-based Interaction**: the only architectural smell permitted by official requirements.
+- **Shared Infrastructure, Secrets & Docker Compose**: **Mario Stabile** (`scripts/generate_secrets.*`, `secrets/`, `compose.yaml`).
 
 ---
 
-## 2. Tracciamento User Stories → Microservizi → Endpoint
+## 2. User Stories → Microservices → Endpoints Mapping
 
-| ID | Priorità | Stato | Microservizi | Endpoint Principali (Gateway) | Note & Criteri Chiave |
+| ID | Priority | Status | Microservices | Main Endpoints (Gateway) | Notes & Key Criteria |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **US-01** | RED | Obbligatoria | `gateway`, `registration` | `POST /api/v1/auth/register` | Crea account, Argon2id+pepper, envelope encryption DEK/KEK su DB, Bloom Filter. |
-| **US-02** | RED | Obbligatoria | `gateway`, `login`, `registration` | `POST /api/v1/auth/token` | OAuth2 Password Grant (`username`, `password`), BF check, JWT `RS256`. |
-| **US-03** | RED | Obbligatoria | `gateway`, `cards_team`, `duels` | `GET /api/v1/player/profile`, `GET /api/v1/duels/active` | Ripristino collezione, fazione, team, progressione stage e partita salvata. |
-| **US-04** | GREEN | Bonus (Implementata) | `gateway`, `cards_team` | `PUT /api/v1/player/avatar`, `GET /api/v1/player/avatar` | Upload avatar PNG/JPEG max 2 MiB con controllo magic bytes. |
-| **US-05** | YELLOW | Obbligatoria | `gateway`, `login`, tutti | Tutti i protetti + `POST /api/v1/auth/logout` | Token scaduto/invalido/revocato su Redis -> `401 Unauthorized`. |
-| **US-06** | YELLOW | Obbligatoria | `gateway`, `cards_team` | `POST /api/v1/player/initialize` | Assegna 5 carte casuali di Livello 1 al nuovo player (idempotente). |
-| **US-07** | GREEN | Not Supported | - | - | Dichiarata Not Supported nel backlog del gruppo. |
-| **US-08** | GREEN | Bonus (Implementata) | `gateway`, `cards_team` | `POST /api/v1/player/initialize` | Scelta fazione `DX` (+5% ATK) o `SX` (+5% DEF) sul tavolo omogeneo. |
-| **US-09** | RED | Obbligatoria | `gateway`, `cards_team` | `GET /api/v1/collection` | Restituisce solo le carte possedute dal player autenticato (`sub`). |
-| **US-10** | RED | Obbligatoria | `gateway`, `cards_team` | `GET /api/v1/cards` | Restituisce tutte le 20 carte del catalogo ufficiale. |
-| **US-11** | RED | Obbligatoria | `gateway`, `cards_team` | `GET /api/v1/cards/{card_id}`, `GET /api/v1/cards/{card_id}/image` | Dettagli completi (stats, fazione, passiva) e immagine JPEG. |
-| **US-12** | RED | Obbligatoria | `duels`, `cards_team` | `POST /api/v1/duels/{duel_id}/action` | A fine vittoria, `duels` assegna reward chiamando `cards_team` internamente (stage ripetibili). |
-| **US-13** | GREEN | Not Supported | - | - | Dichiarata Not Supported nel backlog del gruppo. |
-| **US-14** | RED | Obbligatoria | `gateway`, `cards_team` | `PUT /api/v1/team` | Crea/salva il team con 5 carte possedute distinte. |
-| **US-15** | RED | Obbligatoria | `gateway`, `cards_team` | `PUT /api/v1/team` / `PATCH /api/v1/team/swap` | Sostituisce una carta nel team con un'altra carta posseduta. |
-| **US-16** | RED | Obbligatoria | `gateway`, `cards_team` | `POST /api/v1/team/validate`, `PUT /api/v1/team` | Verifica esattamente 5 carte possedute con motivo esplicito se invalido. |
-| **US-17** | RED | Obbligatoria | `gateway`, `duels` | `GET /api/v1/encounters` | Campagna lineare (`stage_1`..`stage_8` Boss): difficoltà, team nemico, reward rates, `escape_probability: 1.0`, stato sblocco. |
-| **US-18** | RED | Obbligatoria | `gateway`, `duels`, `cards_team` | `POST /api/v1/duels` | Avvia scontro sbloccato schierando 3 carte in campo + 2 in riserva dal team valido. |
-| **US-19** | RED | Obbligatoria | `duels` | `POST /api/v1/duels/{duel_id}/action` | Vittoria immediata a 0 HP di tutte e 5 le carte avversarie; sblocca stage successivo se applicabile. |
-| **US-20** | RED | Obbligatoria | `gateway`, `duels` | `GET /api/v1/duels/{duel_id}` | Mostra esito finale, team utilizzato e reward ottenuto. |
-| **US-21** | GREEN | Bonus (Implementata) | `gateway`, `duels` | `POST /api/v1/duels/{duel_id}/action` (`ESCAPE`) | Fuga assicurata al 100% senza tiro probabilistico; chiude con `outcome = "escaped"`. |
-| **US-22** | GREEN | Bonus (Implementata) | `gateway`, `duels` | `POST /api/v1/duels/{duel_id}/action` (`ATTACK`/`SWAP_CARD`/`ESCAPE`) | Applica azione del turno tramite `match` e passa all'AI avversaria. |
-| **US-23** | RED | Obbligatoria | `gateway`, `duels` | `GET /api/v1/duels/history` | Lista encounter completati (stage, data, esito). |
-| **US-24** | RED | Obbligatoria | `gateway`, `duels` | `GET /api/v1/duels/history/{duel_id}` | Dettaglio completo (turni, team usato, danni, reward, esito). |
-| **US-25** | YELLOW | Obbligatoria | `duels` (Redis + SQLite), `cards_team` | `GET /api/v1/duels/active` | Stato duello persistito cifrato su Redis ad ogni turno; riprendibile dopo disconnessione. |
-| **US-26** | GREEN | Not Supported | - | - | Dichiarata Not Supported nel backlog del gruppo. |
-| **US-27** | GREEN | Not Supported | - | - | Dichiarata Not Supported nel backlog del gruppo. |
-| **US-28** | RED | Obbligatoria | `frontend` + `gateway` | Container SvelteKit standalone (`localhost:4173`) | UI minimale collegata esclusivamente al Gateway HTTPS su `localhost:8443`. |
+| **US-01** | RED | Required | `gateway`, `registration` | `POST /api/v1/auth/register` | Creates account, Argon2id+pepper, DB DEK/KEK envelope encryption, Bloom Filter. |
+| **US-02** | RED | Required | `gateway`, `login`, `registration` | `POST /api/v1/auth/token` | OAuth2 Password Grant (`username`, `password`), BF check, `RS256` JWT. |
+| **US-03** | RED | Required | `gateway`, `cards_team`, `duels` | `GET /api/v1/player/profile`, `GET /api/v1/duels/active` | Restores collection, faction, team, stage progression, and saved match. |
+| **US-04** | GREEN | Bonus (Implemented) | `gateway`, `cards_team` | `PUT /api/v1/player/avatar`, `GET /api/v1/player/avatar` | PNG/JPEG avatar upload max 2 MiB with magic-byte validation. |
+| **US-05** | YELLOW | Required | `gateway`, `login`, all | All protected + `POST /api/v1/auth/logout` | Expired/invalid/revoked token on Redis -> `401 Unauthorized`. |
+| **US-06** | YELLOW | Required | `gateway`, `cards_team` | `POST /api/v1/player/initialize` | Grants 5 random Level 1 cards to a new player (idempotent). |
+| **US-07** | GREEN | Not Supported | - | - | Marked Not Supported in the team backlog. |
+| **US-08** | GREEN | Bonus (Implemented) | `gateway`, `cards_team` | `POST /api/v1/player/initialize` | Faction choice `DX` (+5% ATK) or `SX` (+5% DEF) on a homogeneous board. |
+| **US-09** | RED | Required | `gateway`, `cards_team` | `GET /api/v1/collection` | Returns only cards owned by the authenticated player (`sub`). |
+| **US-10** | RED | Required | `gateway`, `cards_team` | `GET /api/v1/cards` | Returns all 20 cards from the official catalog. |
+| **US-11** | RED | Required | `gateway`, `cards_team` | `GET /api/v1/cards/{card_id}`, `GET /api/v1/cards/{card_id}/image` | Full details (stats, faction, passive) and JPEG image. |
+| **US-12** | RED | Required | `duels`, `cards_team` | `POST /api/v1/duels/{duel_id}/action` | Upon victory, `duels` grants a reward by calling `cards_team` internally (stages are repeatable). |
+| **US-13** | GREEN | Not Supported | - | - | Marked Not Supported in the team backlog. |
+| **US-14** | RED | Required | `gateway`, `cards_team` | `PUT /api/v1/team` | Creates/saves a team with 5 distinct owned cards. |
+| **US-15** | RED | Required | `gateway`, `cards_team` | `PUT /api/v1/team` / `PATCH /api/v1/team/swap` | Replaces one card in the team with another owned card. |
+| **US-16** | RED | Required | `gateway`, `cards_team` | `POST /api/v1/team/validate`, `PUT /api/v1/team` | Verifies exactly 5 owned cards with an explicit reason if invalid. |
+| **US-17** | RED | Required | `gateway`, `duels` | `GET /api/v1/encounters` | Linear campaign (`stage_1`..`stage_8` Boss): difficulty, enemy team, reward rates, `escape_probability: 1.0`, unlock status. |
+| **US-18** | RED | Required | `gateway`, `duels`, `cards_team` | `POST /api/v1/duels` | Starts an unlocked encounter deploying 3 active + 2 reserve cards from a valid team. |
+| **US-19** | RED | Required | `duels` | `POST /api/v1/duels/{duel_id}/action` | Immediate victory when all 5 enemy cards reach 0 HP; unlocks the next stage if applicable. |
+| **US-20** | RED | Required | `gateway`, `duels` | `GET /api/v1/duels/{duel_id}` | Shows final outcome, team used, and earned reward. |
+| **US-21** | GREEN | Bonus (Implemented) | `gateway`, `duels` | `POST /api/v1/duels/{duel_id}/action` (`ESCAPE`) | 100% guaranteed escape with no probability roll; ends with `outcome = "escaped"`. |
+| **US-22** | GREEN | Bonus (Implemented) | `gateway`, `duels` | `POST /api/v1/duels/{duel_id}/action` (`ATTACK`/`SWAP_CARD`/`ESCAPE`) | Applies turn action via `match` and hands turn over to the enemy AI. |
+| **US-23** | RED | Required | `gateway`, `duels` | `GET /api/v1/duels/history` | Lists completed encounters (stage, date, outcome). |
+| **US-24** | RED | Required | `gateway`, `duels` | `GET /api/v1/duels/history/{duel_id}` | Full details (turns, team used, damage, reward, outcome). |
+| **US-25** | YELLOW | Required | `duels` (Redis + SQLite), `cards_team` | `GET /api/v1/duels/active` | Duel state persisted encrypted on Redis on every turn; resumable after disconnect. |
+| **US-26** | GREEN | Not Supported | - | - | Marked Not Supported in the team backlog. |
+| **US-27** | GREEN | Not Supported | - | - | Marked Not Supported in the team backlog. |
+| **US-28** | RED | Required | `frontend` + `gateway` | Standalone SvelteKit container (`localhost:4173`) | Minimal UI connected exclusively to the HTTPS Gateway on `localhost:8443`. |
 
 ---
 
-## 3. Regole di Gioco Ufficiali (per `cards_team` e `duels`)
+## 3. Official Game Rules (for `cards_team` and `duels`)
 
-### 3.1 Catalogo, Fazione & Team
-- Catalogo ufficiale in [cards/catalog.json](../cards/catalog.json): **20 carte collezionabili** (10 Lv.1, 6 Lv.2, 4 Lv.3; 10 `DX`, 10 `SX`) + **1 carta Boss Finale non ottenibile** (`gabibbo`, `level: 4`, `is_boss: true`, `obtainable: false`, statistiche ~2.5× rispetto alle carte Lv.3).
-- **Inizializzazione Player (`US-06`, `US-08`)**: sceglie la fazione (`DX` o `SX`) e riceve **5 carte casuali di Livello 1** (ciascuna con un `instance_id` UUID univoco nella collezione).
-- **Validazione Team (`US-14..16`)**: esattamente **5 `instance_id` distinti** posseduti dall'utente (`sub`).
+### 3.1 Catalog, Faction & Team
+- Official catalog in [cards/catalog.json](../cards/catalog.json): **20 collectible cards** (10 Lv.1, 6 Lv.2, 4 Lv.3; 10 `DX`, 10 `SX`) + **1 unobtainable Final Boss card** (`gabibbo`, `level: 4`, `is_boss: true`, `obtainable: false`, stats ~2.5× compared to Lv.3 cards).
+- **Player Initialization (`US-06`, `US-08`)**: player chooses a faction (`DX` or `SX`) and receives **5 random Level 1 cards** (each with a unique UUID `instance_id` in their collection).
+- **Team Validation (`US-14..16`)**: exactly **5 distinct `instance_id`s** owned by the user (`sub`).
 
-### 3.2 Statistiche, Faction Bonus sul Tavolo & Combattimento
-1. **Bonus Fazione sul Tavolo (Regola Sinergia)**:
-   - Si osservano le **carte vive attualmente schierate sul tavolo** (1..3 carte attive).
-   - Il bonus si applica **solo se tutte le carte vive sul tavolo hanno lo stesso segno (`DX` o `SX`)** e coincidono con la fazione scelta dal player (oppure lato AI: tutte le carte vive avversarie sul tavolo condividono lo stesso segno):
-     - Tutte `DX` (e player `DX`): `+5%` su `attack` di tutte le carte alleate sul tavolo.
-     - Tutte `SX` (e player `SX`): `+5%` su `defense` di tutte le carte alleate sul tavolo.
-     - Tavolo misto (`DX` e `SX` presenti contemporaneamente): `+0%` faction bonus.
-2. **Bonus Carisma di Squadra**:
-   - Somma di `charisma_pct` di tutte le carte attualmente vive in campo (max 3 carte attive per lato).
+### 3.2 Stats, Board Faction Bonus & Combat
+1. **Board Faction Bonus (Synergy Rule)**:
+   - Evaluates the **living cards currently deployed on the board** (1..3 active cards).
+   - The bonus applies **only if all living cards on the board share the same alignment (`DX` or `SX`)** and match the player's chosen faction (or on the AI side: all living enemy cards on the board share the same alignment):
+     - All `DX` (and player `DX`): `+5%` to `attack` for all allied cards on the board.
+     - All `SX` (and player `SX`): `+5%` to `defense` for all allied cards on the board.
+     - Mixed board (`DX` and `SX` present simultaneously): `+0%` faction bonus.
+2. **Team Charisma Bonus**:
+   - Sum of `charisma_pct` of all living cards currently on the board (max 3 active cards per side).
    - `ATK_eff = attack * (1 + (team_charisma_pct + faction_atk_bonus + passive_atk_bonus) / 100)`
    - `DEF_eff = defense * (1 + (team_charisma_pct + faction_def_bonus + passive_def_bonus) / 100)`
-3. **Passive Uniche Livello 3**:
-   - `Adolf Hitler` (`PROPAGANDA_RADIOFONICA`): `+10%` ATK a tutte le carte alleate in campo mentre è vivo in campo.
-   - `Benito Mussolini` (`FASCIO_LITTORIO`): `+10%` DEF a tutte le carte alleate in campo mentre è vivo in campo.
-   - `Iosif Stalin` (`ORDINE_227`): `+15%` ATK personale quando `hp <= 0.5 * max_hp`.
-   - `Mao Zedong` (`GUERRA_DI_POPOLO`): a fine turno alleato, cura `+5 HP` (fino a `max_hp`) alla carta alleata in campo con meno HP.
-4. **Danno**:
+3. **Unique Level 3 Passives**:
+   - `Adolf Hitler` (`PROPAGANDA_RADIOFONICA`): `+10%` ATK to all allied cards on the board while alive on the board.
+   - `Benito Mussolini` (`FASCIO_LITTORIO`): `+10%` DEF to all allied cards on the board while alive on the board.
+   - `Iosif Stalin` (`ORDINE_227`): `+15%` personal ATK when `hp <= 0.5 * max_hp`.
+   - `Mao Zedong` (`GUERRA_DI_POPOLO`): at the end of the allied turn, heals `+5 HP` (up to `max_hp`) on the allied card on the board with the lowest HP.
+4. **Damage**:
    ```python
    damage = max(1, round(attacker_atk_eff - defender_def_eff * 0.5))
    ```
 
-### 3.3 Macchina a Stati del Duello (`game_fsm.txt`)
-Stati ufficiali:
+### 3.3 Duel Finite State Machine (`game_fsm.txt`)
+Official states:
 `Setup` $\rightarrow$ `PlayerTurn` $\rightarrow$ (`ResolveCombat` / `CheckWin` / `CheckReplacements` / `WaitReplacement` / `SwitchTurn`) $\rightarrow$ (`FinalizeEscape` | `AssignReward` $\rightarrow$ `UnlockNextStage`) $\rightarrow$ `GameOver`
 
-Azioni disponibili in `PlayerTurn` (gestite rigorosamente via `match ... case`):
-- `ATTACK`: attacca con una carta viva in campo verso uno slot nemico vivo.
-- `SWAP_CARD`: scambia una carta viva in campo con una viva in panchina (consuma il turno; poi attacca l'AI).
-- `ESCAPE` (**US-21**): fuga **assicurata al 100%** (nessun check probabilistico, nessun tiro di dado). Termina immediatamente il duello con `outcome = "escaped"`, incrementa il contatore fughe senza assegnare reward né sbloccare stage.
+Available actions in `PlayerTurn` (handled strictly via `match ... case`):
+- `ATTACK`: attacks with a living card on the board toward a living enemy slot.
+- `SWAP_CARD`: swaps a living card on the board with a living card in reserve (consumes the turn; then the AI attacks).
+- `ESCAPE` (**US-21**): **100% guaranteed** escape (no probability check, no dice roll). Immediately ends the duel with `outcome = "escaped"` and increments the escape counter without granting a reward or unlocking a stage.
 
-In `WaitReplacement` (quando almeno una carta in campo del player scende a `0 HP` con riserve vive disponibili):
-- `CHOOSE_CARD`: promuove una carta viva dalla riserva allo slot vuoto.
-- `ESCAPE`: fuga assicurata al 100%.
+In `WaitReplacement` (when at least one active player card drops to `0 HP` with living reserves available):
+- `CHOOSE_CARD`: promotes a living card from the reserve to the empty slot.
+- `ESCAPE`: 100% guaranteed escape.
 
-### 3.4 Campagna Lineare & Boss Finale (`US-17`, `US-12`)
-Sequenza lineare preimpostata di **8 scontri** a difficoltà crescente. Sconfiggere lo stage $k$ per la prima volta sblocca lo stage $k+1$ (`highest_unlocked_stage` persistito in `duels.db`). **Tutti gli stage già sbloccati sono ripetibili** per ottenere nuove carte reward (`US-12`).
+### 3.4 Linear Campaign & Final Boss (`US-17`, `US-12`)
+Preset linear sequence of **8 encounters** with increasing difficulty. Defeating stage $k$ for the first time unlocks stage $k+1$ (`highest_unlocked_stage` persisted in `duels.db`). **All unlocked stages are repeatable** to earn new reward cards (`US-12`).
 
-| Stage ID | # | Nome | Difficoltà | Team Avversario (5 carte) | Boss | Drop Rate Reward (solo su `win`) |
+| Stage ID | # | Name | Difficulty | Enemy Team (5 cards) | Boss | Reward Drop Rate (on `win` only) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `stage_1` | 1 | Pattuglia di Confine | `easy` | 5× Lv.1 (`ceausescu`, `mengistu`, `salazar`, `duvalier`, `milosevic`) | No | 90% Lv.1, 10% Lv.2, 0% Lv.3 |
-| `stage_2` | 2 | Guarnigione Costiera | `easy` | 5× Lv.1 (`pinochet`, `marcos`, `mobutu`, `gheddafi`, `tito`) | No | 80% Lv.1, 20% Lv.2, 0% Lv.3 |
-| `stage_3` | 3 | Avamposto Interno | `easy` | 4× Lv.1 + 1× Lv.2 (`idi_amin`) | No | 70% Lv.1, 30% Lv.2, 0% Lv.3 |
-| `stage_4` | 4 | Linea del Fronte | `medium` | 3× Lv.1 + 2× Lv.2 (`franco`, `pol_pot`) | No | 50% Lv.1, 45% Lv.2, 5% Lv.3 |
-| `stage_5` | 5 | Comando Regionale | `medium` | 2× Lv.1 + 3× Lv.2 (`castro`, `kim_il_sung`, `saddam_hussein`) | No | 35% Lv.1, 55% Lv.2, 10% Lv.3 |
-| `stage_6` | 6 | Stato Maggiore | `hard` | 1× Lv.1 + 3× Lv.2 + 1× Lv.3 (`mussolini`) | No | 20% Lv.1, 55% Lv.2, 25% Lv.3 |
-| `stage_7` | 7 | Guardia Scelta | `hard` | 3× Lv.2 + 2× Lv.3 (`stalin`, `hitler`) | No | 10% Lv.1, 50% Lv.2, 40% Lv.3 |
-| `stage_8` | 8 | **BOSS FINALE: Il Gabibbo Supremo** | `boss` | **Gabibbo (`gabibbo`, stats ~2.5× Lv.3)** + **4× Lv.3** (`hitler`, `mussolini`, `stalin`, `mao_zedong`) | **Sì** | 0% Lv.1, 35% Lv.2, 65% Lv.3 |
+| `stage_1` | 1 | Border Patrol | `easy` | 5× Lv.1 (`ceausescu`, `mengistu`, `salazar`, `duvalier`, `milosevic`) | No | 90% Lv.1, 10% Lv.2, 0% Lv.3 |
+| `stage_2` | 2 | Coastal Garrison | `easy` | 5× Lv.1 (`pinochet`, `marcos`, `mobutu`, `gheddafi`, `tito`) | No | 80% Lv.1, 20% Lv.2, 0% Lv.3 |
+| `stage_3` | 3 | Inner Outpost | `easy` | 4× Lv.1 + 1× Lv.2 (`idi_amin`) | No | 70% Lv.1, 30% Lv.2, 0% Lv.3 |
+| `stage_4` | 4 | Frontline | `medium` | 3× Lv.1 + 2× Lv.2 (`franco`, `pol_pot`) | No | 50% Lv.1, 45% Lv.2, 5% Lv.3 |
+| `stage_5` | 5 | Regional Command | `medium` | 2× Lv.1 + 3× Lv.2 (`castro`, `kim_il_sung`, `saddam_hussein`) | No | 35% Lv.1, 55% Lv.2, 10% Lv.3 |
+| `stage_6` | 6 | General Staff | `hard` | 1× Lv.1 + 3× Lv.2 + 1× Lv.3 (`mussolini`) | No | 20% Lv.1, 55% Lv.2, 25% Lv.3 |
+| `stage_7` | 7 | Elite Guard | `hard` | 3× Lv.2 + 2× Lv.3 (`stalin`, `hitler`) | No | 10% Lv.1, 50% Lv.2, 40% Lv.3 |
+| `stage_8` | 8 | **FINAL BOSS: The Supreme Gabibbo** | `boss` | **Gabibbo (`gabibbo`, stats ~2.5× Lv.3)** + **4× Lv.3** (`hitler`, `mussolini`, `stalin`, `mao_zedong`) | **Yes** | 0% Lv.1, 35% Lv.2, 65% Lv.3 |
 
-### 3.5 Pacchetto JSON Stato Battaglia (`DuelStateSnapshot`) & Ripresa dopo Disconnessione / Crash Server (`US-25`)
+### 3.5 Battle State JSON Packet (`DuelStateSnapshot`) & Disconnect / Server Crash Recovery (`US-25`)
 
-#### Aggiornamento Visivo del Client tramite Pacchetti JSON
-Il frontend SvelteKit **non calcola mai** statistiche, danni o regole di combattimento: riceve ad ogni risposta di `POST /duels`, `POST /duels/{duel_id}/action` e `GET /duels/active` un pacchetto JSON completo (`DuelStateSnapshot`) con lo stato aggiornato di tutte le 10 carte sul tavolo e in panchina, già pronto per il rendering dell'arena:
+#### Client Visual Updates via JSON Packets
+The SvelteKit frontend **never computes** stats, damage, or combat rules: on every response from `POST /duels`, `POST /duels/{duel_id}/action`, and `GET /duels/active`, it receives a complete JSON packet (`DuelStateSnapshot`) with the updated state of all 10 cards on the board and in reserve, ready for arena rendering:
 
 ```json
 {
@@ -184,7 +184,7 @@ Il frontend SvelteKit **non calcola mai** statistiche, danni o regole di combatt
       "passive_skill": null
     }
   ],
-  "player_reserve": [ ...2 CardBattleState con slot 0..1... ],
+  "player_reserve": [ ...2 CardBattleState with slot 0..1... ],
   "enemy_active": [ ...3 CardBattleState... ],
   "enemy_reserve": [ ...2 CardBattleState... ],
   "combat_log": [
@@ -197,44 +197,44 @@ Il frontend SvelteKit **non calcola mai** statistiche, danni o regole di combatt
 }
 ```
 
-#### Persistenza Crash-Safe della Macchina a Stati
-Per garantire che il giocatore possa riprendere **esattamente dall'ultimo stato della FSM** sia in caso di **disconnessione client** sia in caso di **crash/riavvio del server o del container**:
-1. **Salvataggio atomico ad ogni transizione FSM**: ogni volta che la FSM cambia stato (`Setup -> PlayerTurn`, `PlayerTurn -> WaitReplacement`, `SwitchTurn -> PlayerTurn`, ecc.), `duels` serializza l'intero `DuelStateSnapshot` cifrato con chiave per-utente (`AES-256-GCM`) e lo salva atomicamente su:
-   - **`duels-redis`** configurato con persistenza su disco **AOF (`--appendonly yes --appendfsync always`)** su volume Docker persistente (`duel:{duel_id}` + `active_duel:{user_id}`).
-   - **Checkpoint SQLite in `duels.db`** (tabella `active_duels_checkpoint` cifrata at-rest per utente): in caso di riavvio di `duels` o perdita di memoria di Redis, `duels` ricostruisce/legge automaticamente l'ultimo checkpoint salvato su SQLite e ripopola Redis!
-2. **Ripresa esatta su UI**: al riconnettersi, il frontend chiama `GET /api/v1/duels/active`. In base al campo `fsm_state` e `available_actions` restituiti dal JSON (`PlayerTurn` vs `WaitReplacement`), il client riapre esattamente la schermata corretta (turno di gioco normale oppure selezione obbligatoria della carta di riserva) con gli HP aggiornati di tutte le carte.
+#### Crash-Safe State Machine Persistence
+To ensure the player can resume **from the exact last FSM state** in case of either **client disconnect** or **server/container crash/restart**:
+1. **Atomic save on every FSM transition**: whenever the FSM changes state (`Setup -> PlayerTurn`, `PlayerTurn -> WaitReplacement`, `SwitchTurn -> PlayerTurn`, etc.), `duels` serializes the full `DuelStateSnapshot` encrypted with a per-user key (`AES-256-GCM`) and atomically persists it to:
+   - **`duels-redis`** configured with **AOF disk persistence (`--appendonly yes --appendfsync always`)** on a persistent Docker volume (`duel:{duel_id}` + `active_duel:{user_id}`).
+   - **SQLite checkpoint in `duels.db`** (`active_duels_checkpoint` table encrypted at rest per user): if `duels` restarts or Redis loses memory, `duels` automatically reconstructs/reads the latest checkpoint saved in SQLite and repopulates Redis.
+2. **Exact UI recovery**: upon reconnecting, the frontend calls `GET /api/v1/duels/active`. Based on the returned `fsm_state` and `available_actions` fields (`PlayerTurn` vs `WaitReplacement`), the client reopens the exact matching screen (normal player turn or mandatory reserve card selection) with updated HP for all cards.
 
 ---
 
-## 4. Compiti e Contratti REST per Microservizio
+## 4. Microservice Responsibilities & REST Contracts
 
-Tutti gli endpoint pubblici sul **Gateway** usano prefisso `/api/v1/...`. Ogni servizio interno (`gateway`, `registration`, `login`, `cards_team`, `duels`) espone inoltre `GET /health` (pubblico) e `GET /internal/logs?since_id=0&limit=200` (protetto da `X-Internal-Service-Token`) per il polling di `logger`.
+All public endpoints on the **Gateway** use the `/api/v1/...` prefix. Each internal service (`gateway`, `registration`, `login`, `cards_team`, `duels`) also exposes `GET /health` (public) and `GET /internal/logs?since_id=0&limit=200` (protected by `X-Internal-Service-Token`) for `logger` polling.
 
 ---
 
 ### 4.1 API Gateway (`src/backend/gateway` — Owner: **Antonio**)
-- **Porta**: `8443` (HTTPS esposta su `localhost:8443`).
-- **Compiti**:
-  1. Unico entry point per Frontend, Bruno integration e Locust.
-  2. Validazione JWT `RS256` locale (`jwt_public.pem`) + verifica revoca su `login` (`GET /internal/sessions/{jti}`).
-  3. Rate limiting su `/api/v1/auth/*` (`429 Too Many Requests`), security headers, CORS per Frontend (`localhost:4173`), propagazione `X-Request-ID`.
-  4. Buffer eventi locale esposto su `GET /internal/logs` per il pull di `logger`.
+- **Port**: `8443` (HTTPS exposed on `localhost:8443`).
+- **Responsibilities**:
+  1. Single entry point for Frontend, Bruno integration, and Locust.
+  2. Local `RS256` JWT validation (`jwt_public.pem`) + revocation check on `login` (`GET /internal/sessions/{jti}`).
+  3. Rate limiting on `/api/v1/auth/*` (`429 Too Many Requests`), security headers, CORS for Frontend (`localhost:4173`), `X-Request-ID` propagation.
+  4. Local event buffer exposed on `GET /internal/logs` for `logger` pull.
 
-#### Tabella Routing del Gateway
-| Endpoint Pubblico Gateway | Auth | Servizio Target & Path Interno |
+#### Gateway Routing Table
+| Gateway Public Endpoint | Auth | Target Service & Internal Path |
 | :--- | :--- | :--- |
-| `GET /health` | Pubblico | Locale Gateway (`200 OK`) |
-| `POST /api/v1/auth/register` | Pubblico | `registration` `POST /register` |
-| `POST /api/v1/auth/token` | Pubblico | `login` `POST /token` |
+| `GET /health` | Public | Local Gateway (`200 OK`) |
+| `POST /api/v1/auth/register` | Public | `registration` `POST /register` |
+| `POST /api/v1/auth/token` | Public | `login` `POST /token` |
 | `POST /api/v1/auth/logout` | Bearer JWT | `login` `POST /logout` |
 | `GET /api/v1/auth/session` | Bearer JWT | `login` `GET /session` |
 | `POST /api/v1/player/initialize` | Bearer JWT | `cards_team` `POST /player/initialize` |
 | `GET /api/v1/player/profile` | Bearer JWT | `cards_team` `GET /player/profile` |
 | `PUT /api/v1/player/avatar` | Bearer JWT | `cards_team` `PUT /player/avatar` |
 | `GET /api/v1/player/avatar` | Bearer JWT | `cards_team` `GET /player/avatar` |
-| `GET /api/v1/cards` | Pubblico | `cards_team` `GET /cards` |
-| `GET /api/v1/cards/{card_id}` | Pubblico | `cards_team` `GET /cards/{card_id}` |
-| `GET /api/v1/cards/{card_id}/image` | Pubblico | `cards_team` `GET /cards/{card_id}/image` |
+| `GET /api/v1/cards` | Public | `cards_team` `GET /cards` |
+| `GET /api/v1/cards/{card_id}` | Public | `cards_team` `GET /cards/{card_id}` |
+| `GET /api/v1/cards/{card_id}/image` | Public | `cards_team` `GET /cards/{card_id}/image` |
 | `GET /api/v1/collection` | Bearer JWT | `cards_team` `GET /collection` |
 | `GET /api/v1/team` | Bearer JWT | `cards_team` `GET /team` |
 | `PUT /api/v1/team` | Bearer JWT | `cards_team` `PUT /team` |
@@ -251,17 +251,17 @@ Tutti gli endpoint pubblici sul **Gateway** usano prefisso `/api/v1/...`. Ogni s
 ---
 
 ### 4.2 Registration Service (`src/backend/registration` — Owner: **Simone**)
-- **Porta interna**: `8001` (HTTPS) | **Datastore**: `SQLite` (`db/registration.db`) + `Redis` (`registration-redis`).
-- **Compiti & Crittografia**:
-  1. Validazione `username` (`^[a-zA-Z0-9_]{3,24}$`), `password` (>= 8 char), `email` opzionale.
-  2. Password hashata con **Argon2id + PEPPER**.
-  3. **Envelope Encryption per-utente**: genera una `user_dek` AES-256-GCM random alla registrazione, cifra i campi sensibili dell'utente (`email` e PII) con la `user_dek`, e cifra (*wrap*) la `user_dek` tramite KEK derivata dalla password dell'utente (`PBKDF2-HMAC-SHA256` + `kdf_salt` univoco salvato nel record utente).
-  4. Mantiene e serve il **Bloom Filter** (`GET /internal/bloom-filter`) degli username registrati.
-  5. Verifica credenziali su `POST /internal/verify-credentials` (sbloccando/verificando hash + DEK) e bufferizza eventi su `GET /internal/logs`.
+- **Internal Port**: `8001` (HTTPS) | **Datastore**: `SQLite` (`db/registration.db`) + `Redis` (`registration-redis`).
+- **Responsibilities & Cryptography**:
+  1. Validates `username` (`^[a-zA-Z0-9_]{3,24}$`), `password` (>= 8 chars), optional `email`.
+  2. Password hashed with **Argon2id + PEPPER**.
+  3. **Per-user Envelope Encryption**: generates a random AES-256-GCM `user_dek` at registration, encrypts sensitive user fields (`email` and PII) with `user_dek`, and wraps `user_dek` using a KEK derived from the user's password (`PBKDF2-HMAC-SHA256` + unique `kdf_salt` stored in the user record).
+  4. Maintains and serves the **Bloom Filter** (`GET /internal/bloom-filter`) of registered usernames.
+  5. Verifies credentials on `POST /internal/verify-credentials` (unwrapping/verifying hash + DEK) and buffers events on `GET /internal/logs`.
 
-#### Endpoint `registration`
+#### `registration` Endpoints
 - `GET /health` $\rightarrow$ `200 OK`
-- `POST /register` (Pubblico — **US-01**): Body `{"username", "password", "email"}` $\rightarrow$ `201 Created` `{"user_id", "username", "created_at"}` | `409 Conflict` (`USERNAME_ALREADY_EXISTS`) | `422`
+- `POST /register` (Public — **US-01**): Body `{"username", "password", "email"}` $\rightarrow$ `201 Created` `{"user_id", "username", "created_at"}` | `409 Conflict` (`USERNAME_ALREADY_EXISTS`) | `422`
 - `GET /internal/bloom-filter` (`X-Internal-Service-Token`): `200 OK` `{"version", "bit_size", "hash_count", "salt", "bitset_b64"}`
 - `POST /internal/verify-credentials` (`X-Internal-Service-Token`): Body `{"username", "password"}` $\rightarrow$ `200 OK` `{"valid": true, "user_id", "username"}` | `401 Unauthorized`
 - `GET /internal/logs?since_id=0&limit=200` (`X-Internal-Service-Token`): `200 OK` `{"next_cursor": 15, "events": [...]}`
@@ -269,13 +269,13 @@ Tutti gli endpoint pubblici sul **Gateway** usano prefisso `/api/v1/...`. Ogni s
 ---
 
 ### 4.3 Login Service (`src/backend/login` — Owner: **Simone**)
-- **Porta interna**: `8002` (HTTPS) | **Datastore**: `Redis` (`login-redis`).
-- **Compiti**:
-  1. Scarica e aggiorna su `login-redis` il **Bloom Filter** da `registration` (`GET /internal/bloom-filter`).
-  2. `POST /token` OAuth2 Password Grant (`application/x-www-form-urlencoded`): controlla BF locale (con refresh rapido se stale); se assente restituisce subito `401`; se presente chiama `registration` `POST /internal/verify-credentials`.
-  3. Emette JWT `RS256` (`sub`, `username`, `jti`, `iat`, `exp`, `token_type="access"`), registra `session:{jti}` su Redis, gestisce revoca `POST /logout` (`revoked:{jti}` su Redis), espone JWKS e `GET /internal/logs`.
+- **Internal Port**: `8002` (HTTPS) | **Datastore**: `Redis` (`login-redis`).
+- **Responsibilities**:
+  1. Downloads and updates the **Bloom Filter** from `registration` (`GET /internal/bloom-filter`) into `login-redis`.
+  2. `POST /token` OAuth2 Password Grant (`application/x-www-form-urlencoded`): checks local BF (with fast refresh if stale); if absent, returns `401` immediately; if present, calls `registration` `POST /internal/verify-credentials`.
+  3. Issues `RS256` JWTs (`sub`, `username`, `jti`, `iat`, `exp`, `token_type="access"`), stores `session:{jti}` on Redis, handles revocation `POST /logout` (`revoked:{jti}` on Redis), and exposes JWKS and `GET /internal/logs`.
 
-#### Endpoint `login`
+#### `login` Endpoints
 - `GET /health` $\rightarrow$ `200 OK`
 - `POST /token` (**US-02**): `200 OK` `{"access_token", "token_type": "bearer", "expires_in": 1800}` | `401` | `422`
 - `POST /logout` (Bearer JWT — **US-05**): `200 OK` `{"message": "Session revoked successfully."}` | `401`
@@ -287,13 +287,13 @@ Tutti gli endpoint pubblici sul **Gateway** usano prefisso `/api/v1/...`. Ogni s
 ---
 
 ### 4.4 Cards & Team Service (`src/backend/cards_team` — Owner: **Enrico**)
-- **Porta interna**: `8003` (HTTPS) | **Datastore**: `SQLite` cifrato at-rest con chiavi per-utente (`HKDF-SHA256` + `AES-256-GCM`) + avatar + `cards/catalog.json`.
-- **Compiti**:
-  1. Catalogo 20 carte e immagini JPEG.
-  2. Inizializzazione profilo (`DX`/`SX` + 5 starter Lv.1), profilo player, avatar PNG/JPEG max 2 MiB (check magic bytes).
-  3. Collezione, team da 5 `instance_id` posseduti, validazione team, endpoint interni per `duels` e `GET /internal/logs`.
+- **Internal Port**: `8003` (HTTPS) | **Datastore**: `SQLite` encrypted at rest with per-user keys (`HKDF-SHA256` + `AES-256-GCM`) + avatars + `cards/catalog.json`.
+- **Responsibilities**:
+  1. 20-card catalog and JPEG images.
+  2. Profile initialization (`DX`/`SX` + 5 Lv.1 starters), player profile, PNG/JPEG avatar max 2 MiB (magic-byte check).
+  3. Collection, 5-`instance_id` owned team, team validation, internal endpoints for `duels`, and `GET /internal/logs`.
 
-#### Endpoint `cards_team`
+#### `cards_team` Endpoints
 - `GET /health` $\rightarrow$ `200 OK`
 - `GET /cards` (`?level=&faction=` — **US-10**) $\rightarrow$ `200 OK`
 - `GET /cards/{card_id}` (**US-11**) $\rightarrow$ `200 OK` | `404`
@@ -314,14 +314,14 @@ Tutti gli endpoint pubblici sul **Gateway** usano prefisso `/api/v1/...`. Ogni s
 ---
 
 ### 4.5 Duels Service (`src/backend/duels` — Owner: **Enrico**)
-- **Porta interna**: `8004` (HTTPS) | **Datastore**: `Redis` (`duels-redis`) + `SQLite` (`db/duels.db`), entrambi con payload per-utente cifrati a riposo (`AES-256-GCM` + `HKDF-SHA256` per `user_id`).
-- **Compiti**:
-  1. Campagna lineare `stage_1`..`stage_8` (Boss), verifica sblocco (`stage_number <= highest_unlocked_stage`), ripetibilità stage sbloccati.
-  2. Macchina a stati FSM gestita via `match ... case` su azioni (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`).
-  3. Calcolo danno con Carisma, passive Lv.3 e **Faction Bonus di tavolo** (solo se tutte le carte vive in campo hanno lo stesso segno `DX` o `SX`).
-  4. Persistenza attiva su Redis (**US-25**), storico completati su SQLite (**US-23/24**), notifica reward/stats a `cards_team`, buffer eventi su `GET /internal/logs`.
+- **Internal Port**: `8004` (HTTPS) | **Datastore**: `Redis` (`duels-redis`) + `SQLite` (`db/duels.db`), both with per-user payloads encrypted at rest (`AES-256-GCM` + `HKDF-SHA256` per `user_id`).
+- **Responsibilities**:
+  1. Linear campaign `stage_1`..`stage_8` (Boss), unlock check (`stage_number <= highest_unlocked_stage`), repeatability of unlocked stages.
+  2. Combat FSM handled via `match ... case` on actions (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`).
+  3. Damage calculation with Charisma, Lv.3 passives, and **board Faction Bonus** (only when all living cards on the board share the same `DX` or `SX` alignment).
+  4. Active persistence on Redis (**US-25**), completed match history on SQLite (**US-23/24**), reward/stats notification to `cards_team`, event buffer on `GET /internal/logs`.
 
-#### Endpoint `duels`
+#### `duels` Endpoints
 - `GET /health` $\rightarrow$ `200 OK`
 - `GET /encounters` (Bearer JWT — **US-17**) $\rightarrow$ `200 OK` `{"highest_unlocked_stage": 1, "encounters": [...]}`
 - `POST /duels` (Bearer JWT — **US-18**): Body `{"encounter_id": "stage_1", "active_instance_ids": [...3], "reserve_instance_ids": [...2]}` $\rightarrow$ `201 Created` | `403` (`ENCOUNTER_LOCKED`) | `404` | `409` (`ACTIVE_DUEL_EXISTS`) | `422`
@@ -335,23 +335,23 @@ Tutti gli endpoint pubblici sul **Gateway** usano prefisso `/api/v1/...`. Ogni s
 ---
 
 ### 4.6 Logger Service (`src/backend/logger` — Owner: **Mario**)
-- **Porta interna**: `8005` (HTTPS) | **Datastore**: `MongoDB` (`logger-mongo`, database `mesa_logs`, collection `events`).
-- **Compiti (Pull Architecture)**:
-  1. Esegue un background scheduler/task async ogni `5s` che chiama `GET /internal/logs?since_id=<cursor>&limit=200` (con `X-Internal-Service-Token`) su `gateway`, `registration`, `login`, `cards_team`, `duels`.
-  2. Normalizza i payload con `match ... case`, rimuove/maschera eventuali chiavi sensibili (`password`, `token`, `authorization`, `dek`, `kek`, `secret`), e persiste su MongoDB con indici su `(service, event_id)`, `user_id`, `timestamp`, `event_type`.
-  3. Mantiene il cursore per ciascun servizio in MongoDB (`poll_cursors`) così eventuali riavvii di `logger` non perdono né duplicano i log.
-  4. Espone `GET /logs` per consultazione audit/debug filtrata per `sub` (Bearer JWT) o per audit interno (`X-Internal-Service-Token`).
+- **Internal Port**: `8005` (HTTPS) | **Datastore**: `MongoDB` (`logger-mongo`, database `mesa_logs`, collection `events`).
+- **Responsibilities (Pull Architecture)**:
+  1. Runs an async background scheduler/task every `5s` calling `GET /internal/logs?since_id=<cursor>&limit=200` (with `X-Internal-Service-Token`) on `gateway`, `registration`, `login`, `cards_team`, and `duels`.
+  2. Normalizes payloads with `match ... case`, strips/masks sensitive keys (`password`, `token`, `authorization`, `dek`, `kek`, `secret`), and persists to MongoDB with indexes on `(service, event_id)`, `user_id`, `timestamp`, and `event_type`.
+  3. Tracks the per-service cursor in MongoDB (`poll_cursors`) so `logger` restarts neither lose nor duplicate logs.
+  4. Exposes `GET /logs` for audit/debug queries filtered by `sub` (Bearer JWT) or internal audit (`X-Internal-Service-Token`).
 
-#### Endpoint `logger`
-- `GET /health` $\rightarrow$ `200 OK` (include stato ultimo polling per servizio)
-- `GET /logs` (Bearer JWT oppure `X-Internal-Service-Token`): Query `?service=&event_type=&limit=50` $\rightarrow$ `200 OK` `{"count": 10, "logs": [...]}` | `401` | `422`
-- `POST /logs/poll-now` (`X-Internal-Service-Token` — opzionale/utile per Bruno component test): forza un ciclo immediato di pull dai servizi e restituisce il conteggio eventi ingeriti $\rightarrow$ `200 OK` `{"polled_services": 5, "ingested": 12}` | `403`
+#### `logger` Endpoints
+- `GET /health` $\rightarrow$ `200 OK` (includes last poll status per service)
+- `GET /logs` (Bearer JWT or `X-Internal-Service-Token`): Query `?service=&event_type=&limit=50` $\rightarrow$ `200 OK` `{"count": 10, "logs": [...]}` | `401` | `422`
+- `POST /logs/poll-now` (`X-Internal-Service-Token` — optional/useful for Bruno component tests): triggers an immediate pull cycle from all services and returns the ingested event count $\rightarrow$ `200 OK` `{"polled_services": 5, "ingested": 12}` | `403`
 
 ---
 
-## 5. Struttura Completa del Testing
+## 5. Complete Testing Structure
 
-- **Unit (`src/backend/<service>/tests/unit/`)**: `./scripts/run_tests.sh unit [service|all]` (`uv run python -m pytest`) — test su FSM (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`), faction bonus di tavolo omogeneo vs misto, campagna stage `1..8` + Boss, pattern matching `match ... case`, envelope encryption & HKDF, Bloom Filter, buffer log pull.
-- **Bruno Component (`src/backend/<service>/tests/component/`)**: tutti e 5 i servizi interni con almeno 1 test `2xx` e 1 test `4xx` per ogni endpoint (inclusi `GET /internal/logs` e `POST /logs/poll-now` su `logger` con stub/mock dei target in isolamento), eseguibili con `./scripts/run_tests.sh component [service|all]`.
-- **Bruno Integration (`tests/integration/bruno/`)**: flusso completo contro `https://localhost:8443` fino a vittoria stage 1 $\rightarrow$ sblocco stage 2, ripetizione stage 1, `ESCAPE` assicurata, ripresa `US-25`, logout/revoca `US-05` (`./scripts/run_tests.sh integration`).
-- **System & Locust (`tests/system/`)**: test infrastruttura segreti (`tests/system/test_generate_secrets.py`) e test di carico Locust (`tests/system/locust/locustfile.py`) con target esclusivo `https://localhost:8443`.
+- **Unit (`src/backend/<service>/tests/unit/`)**: `./scripts/run_tests.sh unit [service|all]` (`uv run python -m pytest`) — tests for FSM (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`), homogeneous vs. mixed board faction bonus, campaign stages `1..8` + Boss, `match ... case` pattern matching, envelope encryption & HKDF, Bloom Filter, and pull log buffer.
+- **Bruno Component (`src/backend/<service>/tests/component/`)**: all 5 internal services with at least one `2xx` test and one `4xx` test per endpoint (including `GET /internal/logs` and `POST /logs/poll-now` on `logger` with isolated target stubs/mocks), runnable with `./scripts/run_tests.sh component [service|all]`.
+- **Bruno Integration (`tests/integration/bruno/`)**: end-to-end flow against `https://localhost:8443` through stage 1 victory $\rightarrow$ stage 2 unlock, stage 1 replay, guaranteed `ESCAPE`, `US-25` recovery, and `US-05` logout/revocation (`./scripts/run_tests.sh integration`).
+- **System & Locust (`tests/system/`)**: secrets infrastructure tests (`tests/system/test_generate_secrets.py`) and Locust load tests (`tests/system/locust/locustfile.py`) targeting `https://localhost:8443` exclusively.
