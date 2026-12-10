@@ -13,6 +13,9 @@ This directory contains the scripts to locally generate all cryptographic materi
 | :--- | :--- |
 | [generate_secrets.sh](./generate_secrets.sh) | Bash wrapper (`set -euo pipefail`): locates the repository root, enters the project directory to detect `.venv` via `uv`, and invokes `generate_secrets.py` forwarding all CLI arguments. |
 | [generate_secrets.py](./generate_secrets.py) | Python implementation (`cryptography`, `secrets`) that generates a self-signed CA, TLS certificates for the 6 microservices, an `RS256` JWT key pair, and `backend.env`. |
+| [init.sh](./init.sh) | Sets up the local `.venv` (Python 3.12 via `uv`), installs `requirements-dev.txt`, enables `.githooks`, installs Bruno CLI & frontend npm deps, and generates secrets. |
+| [start.sh](./start.sh) | Runs pre-flight checks (Docker, Node, TLS secrets, frontend type-check) and starts both the backend Docker Compose stack and the HTTPS frontend server. |
+| [clean.sh](./clean.sh) | Interactively prompts (`y/N`) before removing generated `.venv`, caches, `node_modules`, `secrets/`, local `.db` files, and optionally Docker Compose volumes. |
 | [run_tests.sh](./run_tests.sh) | Modular runner to execute tests per individual service/component (`unit`, `component`, `service`, `system`, `integration`, `lint`, `security`) up to the full pipeline (`pipeline`). |
 
 ---

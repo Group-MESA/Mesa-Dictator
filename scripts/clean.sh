@@ -2,7 +2,7 @@
 # Clean generated artifacts (venv, caches, node_modules, secrets) after confirmation.
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
 
 echo "The following generated files and directories will be removed:"

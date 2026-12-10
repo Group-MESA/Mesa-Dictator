@@ -15,7 +15,8 @@ This guide explains how to initialize the environment, start the backend microse
 From the repository root:
 
 ```bash
-./init.sh
+make init
+# or directly: ./scripts/init.sh
 ```
 
 This script:
@@ -23,6 +24,15 @@ This script:
 - configures git hooks (`.githooks/pre-commit`);
 - installs frontend npm packages (`src/frontend/node_modules`) and Bruno CLI;
 - generates secrets and self-signed TLS certificates in `secrets/` (`scripts/generate_secrets.sh`).
+
+### Quick One-Command Start (Checks + Backend + Frontend)
+
+```bash
+make start
+# or directly: ./scripts/start.sh
+```
+
+This runs pre-flight checks, starts the Docker Compose backend stack, waits for the Gateway to become healthy, and launches the HTTPS frontend at `https://localhost:4173`. Use `make start-preview` to serve the production preview build instead.
 
 ---
 
