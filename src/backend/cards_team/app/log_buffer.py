@@ -1,4 +1,4 @@
-"""In-memory ring buffer exposing audit events for logger pull polling."""
+"""In-memory ring buffer for audit events pulled by the logger service."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any
 
 
 class AuditLogBuffer:
-    """Thread-safe bounded ring buffer with monotonic integer event cursors."""
+    """Thread-safe bounded ring buffer with incremental event IDs."""
 
     def __init__(self, max_events: int = 1000) -> None:
         if max_events < 1:
@@ -28,7 +28,7 @@ class AuditLogBuffer:
         message: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Append one audit event and return its immutable snapshot dict."""
+        """Record an audit event and return a copy of it."""
         with self._lock:
             self._last_id += 1
             event: dict[str, Any] = {
@@ -47,7 +47,7 @@ class AuditLogBuffer:
     def read_since(
         self, *, since_id: int = 0, limit: int = 200
     ) -> tuple[int, list[dict[str, Any]]]:
-        """Return (next_cursor, events) for events strictly newer than since_id."""
+        """Return (next_cursor, events) for events newer than since_id."""
         with self._lock:
             matched = [dict(ev) for ev in self._events if ev["event_id"] > since_id]
             batch = matched[:limit]

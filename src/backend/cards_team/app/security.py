@@ -1,4 +1,4 @@
-"""Authentication, per-user at-rest encryption, and avatar validation helpers."""
+"""JWT auth, per-user AES-GCM encryption, and avatar validation helpers."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ JPEG_MAGIC = b"\xff\xd8\xff"
 
 
 class AppError(Exception):
-    """Domain/HTTP error rendered using the project's uniform ErrorResponse JSON."""
+    """Application error mapped to a JSON error response."""
 
     def __init__(
         self,
@@ -45,7 +45,7 @@ class AppError(Exception):
 
 @dataclass(frozen=True)
 class AuthenticatedUser:
-    """Verified identity extracted strictly from RS256 JWT claims."""
+    """Authenticated user extracted from a verified RS256 JWT."""
 
     user_id: str
     username: str | None = None
@@ -60,7 +60,7 @@ def verify_internal_token(provided: str | None, expected: str) -> bool:
 
 
 def decode_access_jwt(token: str, public_key_pem: str) -> AuthenticatedUser:
-    """Verify an RS256 access token locally and extract sub/username/jti."""
+    """Verify an RS256 access token and return user claims."""
     if not token or not token.strip():
         raise AppError(401, "UNAUTHORIZED", "Missing bearer token.")
 
@@ -94,7 +94,7 @@ def decode_access_jwt(token: str, public_key_pem: str) -> AuthenticatedUser:
 
 
 def _get_public_key_pem(request: Request, settings: Settings) -> str:
-    """Return cached RSA public key PEM, reading from disk only once."""
+    """Load and cache the RSA public key PEM."""
     cached_pem = getattr(request.app.state, "jwt_public_key_pem", None)
     if isinstance(cached_pem, str) and cached_pem:
         return cached_pem
@@ -112,7 +112,7 @@ async def require_authenticated_user(
     request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> AuthenticatedUser:
-    """FastAPI dependency enforcing Bearer RS256 JWT authentication."""
+    """Require a valid Bearer RS256 JWT."""
     settings: Settings = request.app.state.settings
     match authorization:
         case str() as header_val if header_val.startswith("Bearer "):
@@ -129,7 +129,7 @@ async def require_internal_token(
         default=None, alias=INTERNAL_HEADER_NAME
     ),
 ) -> None:
-    """FastAPI dependency protecting /internal/* endpoints."""
+    """Require a valid internal service token."""
     settings: Settings = request.app.state.settings
     if not verify_internal_token(
         x_internal_service_token, settings.internal_service_token
@@ -161,7 +161,7 @@ def encrypt_json_for_user(
     *,
     aad: bytes,
 ) -> tuple[bytes, bytes]:
-    """Encrypt a JSON-serializable dict for a specific user using AES-256-GCM."""
+    """Encrypt a JSON dict for a user with AES-256-GCM."""
     user_key = derive_user_key(master_key, user_id)
     nonce = os.urandom(AES_GCM_NONCE_LENGTH)
     plaintext = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode(
@@ -179,7 +179,7 @@ def decrypt_json_for_user(
     *,
     aad: bytes,
 ) -> dict[str, Any]:
-    """Decrypt and parse a per-user AES-256-GCM JSON blob."""
+    """Decrypt a per-user AES-256-GCM JSON payload."""
     user_key = derive_user_key(master_key, user_id)
     try:
         plaintext = AESGCM(user_key).decrypt(nonce, ciphertext, aad)
@@ -203,7 +203,7 @@ def decrypt_json_for_user(
 
 
 def detect_avatar_image_format(data: bytes) -> tuple[str, str]:
-    """Validate avatar image magic bytes (PNG or JPEG) and return (mime_type, extension)."""
+    """Check PNG/JPEG magic bytes and return (content_type, extension)."""
     if not data:
         raise AppError(400, "INVALID_AVATAR_IMAGE", "Uploaded avatar file is empty.")
 
@@ -226,7 +226,7 @@ def detect_avatar_image_format(data: bytes) -> tuple[str, str]:
 async def read_and_validate_avatar(
     upload: UploadFile, max_bytes: int
 ) -> tuple[bytes, str, str]:
-    """Stream-read an uploaded avatar enforcing max size and PNG/JPEG magic bytes."""
+    """Read an uploaded avatar in chunks, checking size limit and image magic bytes."""
     chunks: list[bytes] = []
     total = 0
 

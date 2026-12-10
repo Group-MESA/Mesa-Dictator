@@ -1,9 +1,4 @@
-"""Encrypted SQLite repository and safe avatar file storage for Cards & Team.
-
-All user-specific data (profiles, stats, owned cards, teams, and reward records)
-is encrypted at rest with per-user AES-256-GCM keys derived via HKDF-SHA256.
-Every SQL statement uses parameterized `?` placeholders exclusively.
-"""
+"""Encrypted SQLite storage and avatar file repository for Cards & Team."""
 
 from __future__ import annotations
 
@@ -27,7 +22,7 @@ def _aad(table: str, user_id: str, record_id: str) -> bytes:
 
 
 class CardsTeamRepository:
-    """Async SQLite repository with per-user HKDF+AES-256-GCM encryption at rest."""
+    """Async SQLite repository storing per-user AES-256-GCM encrypted records."""
 
     def __init__(
         self,
@@ -43,7 +38,7 @@ class CardsTeamRepository:
         self._write_lock = asyncio.Lock()
 
     async def initialize(self) -> None:
-        """Open SQLite connection, enable WAL/foreign keys, and create schema."""
+        """Open SQLite with WAL mode and create tables if needed."""
         self._sqlite_path.parent.mkdir(parents=True, exist_ok=True)
         self._avatars_dir.mkdir(parents=True, exist_ok=True)
 
@@ -98,7 +93,7 @@ class CardsTeamRepository:
         await self._conn.commit()
 
     async def close(self) -> None:
-        """Close the SQLite connection cleanly."""
+        """Close the SQLite connection."""
         if self._conn is not None:
             await self._conn.close()
             self._conn = None
@@ -109,7 +104,7 @@ class CardsTeamRepository:
         return self._conn
 
     async def ping(self) -> bool:
-        """Return True if SQLite responds to a lightweight SELECT 1 query."""
+        """Check whether the SQLite connection is responsive."""
         if self._conn is None:
             return False
         try:
@@ -120,7 +115,7 @@ class CardsTeamRepository:
             return False
 
     async def get_player(self, user_id: str) -> dict[str, Any] | None:
-        """Fetch and decrypt a player's profile document, or return None if absent."""
+        """Fetch and decrypt a player's profile, or return None."""
         conn = self._require_conn()
         async with conn.execute(
             "SELECT nonce, ciphertext FROM players WHERE user_id = ?",
@@ -138,7 +133,7 @@ class CardsTeamRepository:
         )
 
     async def list_owned_cards(self, user_id: str) -> list[dict[str, Any]]:
-        """Fetch and decrypt all cards owned by a player in chronological order."""
+        """Return all decrypted cards owned by a player."""
         conn = self._require_conn()
         async with conn.execute(
             "SELECT instance_id, nonce, ciphertext FROM owned_cards WHERE user_id = ? ORDER BY created_at ASC, rowid ASC",
@@ -161,7 +156,7 @@ class CardsTeamRepository:
         return cards
 
     async def get_team(self, user_id: str) -> dict[str, Any] | None:
-        """Fetch and decrypt a player's saved team document, or return None."""
+        """Fetch and decrypt a player's saved team, or return None."""
         conn = self._require_conn()
         async with conn.execute(
             "SELECT nonce, ciphertext FROM teams WHERE user_id = ?",
@@ -186,7 +181,7 @@ class CardsTeamRepository:
         faction: str,
         starter_card_ids: list[str],
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        """Atomically initialize a player profile and insert 5 Lv.1 starter cards."""
+        """Initialize a player profile and insert starter cards atomically."""
         async with self._write_lock:
             conn = self._require_conn()
             now_iso = _utc_now_iso()
@@ -199,7 +194,7 @@ class CardsTeamRepository:
                     message="Player profile has already been initialized.",
                 )
 
-            # Preserve avatar metadata if the player uploaded an avatar prior to onboarding.
+            # Keep avatar metadata if uploaded before initialization.
             player_doc: dict[str, Any] = {
                 "user_id": user_id,
                 "username": username
@@ -285,7 +280,7 @@ class CardsTeamRepository:
     async def save_team(
         self, *, user_id: str, card_instance_ids: list[str]
     ) -> dict[str, Any]:
-        """Encrypt and persist a validated 5-card team for user_id."""
+        """Encrypt and save a player's team."""
         async with self._write_lock:
             conn = self._require_conn()
             now_iso = _utc_now_iso()
@@ -322,7 +317,7 @@ class CardsTeamRepository:
         content_type: str,
         extension: str,
     ) -> dict[str, Any]:
-        """Write a UUID-named avatar image to disk and update encrypted player metadata."""
+        """Save an avatar file with a random UUID name and update player metadata."""
         async with self._write_lock:
             conn = self._require_conn()
             now_iso = _utc_now_iso()
@@ -408,7 +403,7 @@ class CardsTeamRepository:
             }
 
     def resolve_avatar_path(self, filename: str | None) -> Path | None:
-        """Resolve an existing stored avatar file inside AVATARS_DIR safely."""
+        """Resolve a stored avatar path while blocking path traversal."""
         if not filename:
             return None
         avatars_root = self._avatars_dir.resolve()
@@ -425,11 +420,7 @@ class CardsTeamRepository:
         outcome: str,
         reward_card_id: str | None,
     ) -> tuple[bool, dict[str, Any], dict[str, Any] | None]:
-        """Atomically record duel outcome, update stats, and grant optional reward card.
-
-        Idempotent on `duel_id`: repeated calls for the same duel_id and user_id
-        return `(True, stats, reward_card_doc)` without double-counting stats or cards.
-        """
+        """Record a duel outcome, update stats, and grant an optional reward card (idempotent by duel_id)."""
         async with self._write_lock:
             conn = self._require_conn()
             now_iso = _utc_now_iso()

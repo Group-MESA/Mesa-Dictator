@@ -1,4 +1,4 @@
-"""Pure business logic for Cards & Team using Python 3.12 match/case."""
+"""Business logic for catalog, player profiles, teams, and duel rewards."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ _CSPRNG = secrets.SystemRandom()
 
 @dataclass(frozen=True)
 class TeamValidationOutcome:
-    """Result of evaluating candidate team rules."""
+    """Outcome of team rule validation."""
 
     valid: bool
     status_code: int
@@ -64,7 +64,7 @@ def _card_to_catalog_schema(card: CatalogCard) -> CardCatalogItem:
 
 
 def _enrich_owned_card(record: dict[str, Any], catalog: CardCatalog) -> OwnedCardItem:
-    """Combine a stored owned card instance with official catalog statistics."""
+    """Merge an owned card record with its catalog stats."""
     match record:
         case {
             "instance_id": str(instance_id),
@@ -108,7 +108,7 @@ def evaluate_team_rules(
     owned_instance_ids: set[str],
     candidate_ids: list[str],
 ) -> TeamValidationOutcome:
-    """Validate team membership, uniqueness, and exact 5-card size with match/case."""
+    """Check team ownership, uniqueness, and 5-card size."""
     missing = [cid for cid in candidate_ids if cid not in owned_instance_ids]
     has_duplicates = len(set(candidate_ids)) != len(candidate_ids)
     size = len(candidate_ids)
@@ -151,7 +151,7 @@ def evaluate_team_rules(
 
 
 class CardsTeamService:
-    """Coordinates catalog lookups, player onboarding, avatars, teams, and rewards."""
+    """Handles catalog queries, profiles, avatars, teams, and rewards."""
 
     def __init__(
         self,
@@ -164,9 +164,7 @@ class CardsTeamService:
         self._repo = repo
         self._log_buffer = log_buffer
 
-    # ------------------------------------------------------------------
-    # Catalog (US-10, US-11)
-    # ------------------------------------------------------------------
+    # Catalog
 
     def list_catalog(
         self,
@@ -202,9 +200,7 @@ class CardsTeamService:
             )
         return image_path
 
-    # ------------------------------------------------------------------
-    # Onboarding, Profile & Avatar (US-03, US-04, US-06, US-08)
-    # ------------------------------------------------------------------
+    # Profile & avatars
 
     async def initialize_player(
         self,
@@ -355,9 +351,7 @@ class CardsTeamService:
             raise AppError(404, "AVATAR_NOT_FOUND", "Player avatar is not set.")
         return avatar_path, content_type
 
-    # ------------------------------------------------------------------
-    # Collection & Team Management (US-09, US-14, US-15, US-16)
-    # ------------------------------------------------------------------
+    # Collection & teams
 
     async def get_collection(self, *, user: AuthenticatedUser) -> CollectionResponse:
         owned_records = await self._repo.list_owned_cards(user.user_id)
@@ -577,9 +571,7 @@ class CardsTeamService:
             updated_at=saved["updated_at"],
         )
 
-    # ------------------------------------------------------------------
-    # Internal Endpoints for Duels (battle-context, rewards)
-    # ------------------------------------------------------------------
+    # Internal endpoints for duels
 
     async def get_battle_context(self, *, user_id: str) -> BattleContextResponse:
         player_doc = await self._repo.get_player(user_id)

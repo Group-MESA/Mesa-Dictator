@@ -1,4 +1,4 @@
-"""Pydantic v2 request and response schemas for Cards & Team service."""
+"""Pydantic request and response schemas for Cards & Team."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ DuelOutcome = Literal["win", "loss", "escaped"]
 
 
 class ErrorDetail(BaseModel):
-    """Uniform inner error object."""
+    """Inner error details."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -24,7 +24,7 @@ class ErrorDetail(BaseModel):
 
 
 class ErrorResponse(BaseModel):
-    """Uniform error wrapper required by GUIDELINE.md."""
+    """Standard error response wrapper."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -44,7 +44,7 @@ class HealthResponse(BaseModel):
 
 
 class PassiveSkillSchema(BaseModel):
-    """Passive ability attached to Lv.3 and Boss cards."""
+    """Passive skill for Lv.3 and Boss cards."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -56,7 +56,7 @@ class PassiveSkillSchema(BaseModel):
 
 
 class CardCatalogItem(BaseModel):
-    """Single card entry returned by /cards and /cards/{card_id}."""
+    """Single card entry from the catalog."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -87,7 +87,7 @@ class CatalogListResponse(BaseModel):
 
 
 class OwnedCardItem(BaseModel):
-    """Owned card instance enriched with official catalog statistics."""
+    """Owned card instance with catalog stats."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -110,7 +110,7 @@ class OwnedCardItem(BaseModel):
 
 
 class PlayerStatsSchema(BaseModel):
-    """Aggregated encounter statistics for a player."""
+    """Encounter statistics for a player."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -129,7 +129,7 @@ class InitializeRequest(BaseModel):
 
 
 class InitializeResponse(BaseModel):
-    """Response body for POST /player/initialize (US-06, US-08)."""
+    """Response body for POST /player/initialize."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -141,7 +141,7 @@ class InitializeResponse(BaseModel):
 
 
 class PlayerProfileResponse(BaseModel):
-    """Response body for GET /player/profile (US-03)."""
+    """Response body for GET /player/profile."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -161,7 +161,7 @@ class PlayerProfileResponse(BaseModel):
 
 
 class AvatarUploadResponse(BaseModel):
-    """Response body for PUT /player/avatar (US-04)."""
+    """Response body for PUT /player/avatar."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -172,7 +172,7 @@ class AvatarUploadResponse(BaseModel):
 
 
 class CollectionResponse(BaseModel):
-    """Response body for GET /collection (US-09)."""
+    """Response body for GET /collection."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -189,7 +189,7 @@ class TeamRequest(BaseModel):
 
 
 class TeamSwapRequest(BaseModel):
-    """Request body for PATCH /team/swap (US-15)."""
+    """Request body for PATCH /team/swap."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -211,7 +211,7 @@ class TeamResponse(BaseModel):
 
 
 class TeamValidationResponse(BaseModel):
-    """Response body for POST /team/validate (US-16)."""
+    """Response body for POST /team/validate."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -255,7 +255,7 @@ class GrantRewardResponse(BaseModel):
 
 
 class InternalLogEvent(BaseModel):
-    """Single audit event exposed to the logger pull service."""
+    """Audit event exposed to the logger service."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

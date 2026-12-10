@@ -1,4 +1,4 @@
-"""Read-only loader and query interface for cards/catalog.json and card images."""
+"""Card catalog loader and lookup helpers."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .config import ConfigurationError
 
 @dataclass(frozen=True)
 class PassiveSkill:
-    """Passive ability attached to Lv.3 and Boss cards."""
+    """Passive skill for Lv.3 and Boss cards."""
 
     code: str
     name: str
@@ -32,7 +32,7 @@ class PassiveSkill:
 
 @dataclass(frozen=True)
 class CatalogCard:
-    """Canonical immutable card entry loaded from cards/catalog.json."""
+    """Card definition loaded from catalog.json."""
 
     card_id: str
     name: str
@@ -74,7 +74,7 @@ class CatalogCard:
 
 
 def _parse_passive(raw: Any) -> PassiveSkill | None:
-    """Parse an optional passive_skill object using match/case."""
+    """Parse an optional passive_skill entry."""
     match raw:
         case None:
             return None
@@ -97,7 +97,7 @@ def _parse_passive(raw: Any) -> PassiveSkill | None:
 
 
 def _parse_card(raw: Any) -> CatalogCard:
-    """Parse and validate a single card dict from catalog.json."""
+    """Parse and validate one card entry from catalog.json."""
     match raw:
         case {
             "card_id": str(card_id),
@@ -142,7 +142,7 @@ def _parse_card(raw: Any) -> CatalogCard:
 
 
 class CardCatalog:
-    """In-memory index of the official card catalog and JPEG image assets."""
+    """In-memory card catalog and image path lookup."""
 
     def __init__(
         self, version: str, cards: list[CatalogCard], images_dir: Path
@@ -209,7 +209,7 @@ class CardCatalog:
         return result
 
     def resolve_image_path(self, card_id: str) -> Path | None:
-        """Resolve the verified local JPEG path for a card, preventing path traversal."""
+        """Resolve a card's JPEG path while blocking path traversal."""
         card = self.get_card(card_id)
         if card is None:
             return None

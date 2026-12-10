@@ -1,1 +1,1 @@
-"""Cards & Team microservice package for Monster Tamers (Gruppo MESA)."""
+"""Cards & Team service package."""

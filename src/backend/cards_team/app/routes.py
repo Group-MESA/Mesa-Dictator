@@ -1,4 +1,4 @@
-"""REST endpoints for Cards & Team service aligned with docs/openapi/cards_team.yaml."""
+"""REST endpoints for the Cards & Team service."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def _get_request_id(request: Request) -> str | None:
 
 @router.get("/health", response_model=HealthResponse, tags=["system"])
 async def health(request: Request) -> HealthResponse:
-    """Service liveness and readiness probe."""
+    """Service health check."""
     catalog: CardCatalog = request.app.state.catalog
     repo: CardsTeamRepository = request.app.state.repo
     db_ok = await repo.ping()
@@ -71,21 +71,21 @@ async def list_cards(
     level: int | None = Query(default=None, ge=1, le=4),
     faction: Literal["DX", "SX"] | None = Query(default=None),
 ) -> CatalogListResponse:
-    """List official cards from catalog.json with optional level/faction filters (US-10)."""
+    """List catalog cards with optional level and faction filters."""
     service = _get_service(request)
     return service.list_catalog(level=level, faction=faction)
 
 
 @router.get("/cards/{card_id}", response_model=CardCatalogItem, tags=["catalog"])
 async def get_card(request: Request, card_id: str) -> CardCatalogItem:
-    """Get full metadata and passive details for a single card (US-11)."""
+    """Return metadata for a single catalog card."""
     service = _get_service(request)
     return service.get_catalog_card(card_id)
 
 
 @router.get("/cards/{card_id}/image", tags=["catalog"])
 async def get_card_image(request: Request, card_id: str) -> FileResponse:
-    """Serve the official JPEG artwork for a card (US-11)."""
+    """Serve the JPEG image for a catalog card."""
     service = _get_service(request)
     image_path = service.get_card_image_path(card_id)
     return FileResponse(path=image_path, media_type="image/jpeg")
@@ -102,7 +102,7 @@ async def initialize_player(
     body: InitializeRequest,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> InitializeResponse:
-    """Choose player faction (DX/SX) and receive 5 random Lv.1 starter cards (US-06, US-08)."""
+    """Set player faction (DX/SX) and grant 5 random Lv.1 starter cards."""
     service = _get_service(request)
     return await service.initialize_player(
         user=user,
@@ -116,7 +116,7 @@ async def get_player_profile(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> PlayerProfileResponse:
-    """Return player profile, faction, stats, team readiness, and card history (US-03)."""
+    """Return player profile, stats, team status, and card history."""
     service = _get_service(request)
     return await service.get_profile(user=user)
 
@@ -127,7 +127,7 @@ async def upload_player_avatar(
     file: UploadFile = File(...),
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> AvatarUploadResponse:
-    """Upload a verified PNG/JPEG avatar up to 2 MiB (US-04)."""
+    """Upload a PNG or JPEG player avatar."""
     settings: Settings = request.app.state.settings
     service = _get_service(request)
     try:
@@ -152,7 +152,7 @@ async def get_player_avatar(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> FileResponse:
-    """Download the authenticated player's avatar binary (US-04)."""
+    """Download the authenticated player's avatar."""
     service = _get_service(request)
     avatar_path, content_type = await service.get_avatar(user=user)
     return FileResponse(path=avatar_path, media_type=content_type)
@@ -163,7 +163,7 @@ async def get_collection(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> CollectionResponse:
-    """Return only the cards owned by the authenticated player (US-09)."""
+    """Return all cards owned by the authenticated player."""
     service = _get_service(request)
     return await service.get_collection(user=user)
 
@@ -173,7 +173,7 @@ async def get_team(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> TeamResponse:
-    """Return the player's currently saved team (US-14)."""
+    """Return the player's saved team."""
     service = _get_service(request)
     return await service.get_team(user=user)
 
@@ -184,7 +184,7 @@ async def put_team(
     body: TeamRequest,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> TeamResponse:
-    """Create or replace the player's 5-card team (US-14, US-15, US-16)."""
+    """Create or replace the player's 5-card team."""
     service = _get_service(request)
     candidate_ids = [str(cid) for cid in body.card_instance_ids]
     return await service.set_team(
@@ -200,7 +200,7 @@ async def swap_team(
     body: TeamSwapRequest,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> TeamResponse:
-    """Swap a single card in the player's current team with another owned card (US-15)."""
+    """Swap one card in the player's team with another owned card."""
     service = _get_service(request)
     return await service.swap_team_card(
         user=user,
@@ -215,7 +215,7 @@ async def validate_team(
     body: TeamRequest,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> TeamValidationResponse:
-    """Validate a candidate team without saving, returning an explicit reason if invalid (US-16)."""
+    """Validate a candidate team without saving it."""
     service = _get_service(request)
     candidate_ids = [str(cid) for cid in body.card_instance_ids]
     return await service.validate_team(user=user, candidate_ids=candidate_ids)
@@ -231,7 +231,7 @@ async def internal_battle_context(
     request: Request,
     user_id: UUID,
 ) -> BattleContextResponse:
-    """Internal endpoint used by duels to fetch player faction and validated 5-card team."""
+    """Return player faction and validated team for the duels service."""
     service = _get_service(request)
     return await service.get_battle_context(user_id=str(user_id))
 
@@ -247,7 +247,7 @@ async def internal_grant_reward(
     user_id: UUID,
     body: GrantRewardRequest,
 ) -> GrantRewardResponse:
-    """Internal endpoint used by duels to update stats and grant reward cards (US-12)."""
+    """Update duel stats and grant an optional reward card."""
     service = _get_service(request)
     return await service.apply_reward(
         user_id=str(user_id),
@@ -267,7 +267,7 @@ async def internal_logs(
     since_id: int = Query(default=0, ge=0),
     limit: int = Query(default=200, ge=1, le=500),
 ) -> InternalLogsResponse:
-    """Internal pull endpoint polled periodically by the logger service."""
+    """Return buffered audit logs for the logger service."""
     log_buffer: AuditLogBuffer = request.app.state.log_buffer
     next_cursor, events = log_buffer.read_since(since_id=since_id, limit=limit)
     return InternalLogsResponse(
