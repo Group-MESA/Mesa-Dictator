@@ -1,4 +1,4 @@
-"""FastAPI application factory, lifespan, security headers, and error handlers."""
+"""FastAPI app setup, lifespan wiring, headers, and error handlers."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ _SECURITY_HEADERS: dict[str, str] = {
 
 
 def _resolve_request_id(request: Request) -> str:
-    """Reuse a validated X-Request-ID header or mint a fresh UUIDv4."""
+    """Reuse a valid X-Request-ID header or generate a new UUID."""
     existing = getattr(request.state, "request_id", None)
     if isinstance(existing, str) and existing:
         return existing
@@ -51,7 +51,7 @@ def _resolve_request_id(request: Request) -> str:
 
 
 def _sanitize_validation_errors(raw_errors: Any) -> list[dict[str, Any]]:
-    """Strip echoed input values from validation errors to avoid leaking secrets."""
+    """Remove raw input values from validation errors so secrets are not echoed."""
     cleaned: list[dict[str, Any]] = []
     if not isinstance(raw_errors, list):
         return cleaned
@@ -72,7 +72,7 @@ def _error_json_response(
     request: Request,
     details: dict[str, Any] | None = None,
 ) -> JSONResponse:
-    """Build a JSON error response adhering to the uniform ErrorResponse contract."""
+    """Build a standard JSON error response with security headers."""
     request_id = _resolve_request_id(request)
     body = ErrorResponse(
         error=ErrorDetail(
@@ -102,7 +102,7 @@ def create_app(
     session_repo: SessionRepository | None = None,
     log_buffer: AuditLogBuffer | None = None,
 ) -> FastAPI:
-    """Construct the Login FastAPI app with optional test dependency injection."""
+    """Create the Login FastAPI app (accepts overrides for testing)."""
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI):
@@ -199,8 +199,7 @@ def create_app(
             },
         ],
         lifespan=lifespan,
-        # Mandatory per WARNING.md: disables FastAPI 0.165 native OpenTelemetry middleware
-        # which clashes with opentelemetry-api 1.46.0; MESA uses pull-based logger instead.
+        # Disable FastAPI's built-in OTel middleware (incompatible with opentelemetry-api 1.46.0).
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
@@ -221,7 +220,7 @@ def create_app(
 
     @fastapi_app.middleware("http")
     async def request_context_and_security_headers(request: Request, call_next):
-        """Attach X-Request-ID and security headers, hiding details on 500 errors."""
+        """Add X-Request-ID and security headers to every response."""
         request_id = _resolve_request_id(request)
         request.state.request_id = request_id
         try:
@@ -361,5 +360,5 @@ def create_app(
     return fastapi_app
 
 
-# Default ASGI app loaded by Uvicorn (`uvicorn app.main:app`).
+# Default ASGI app for Uvicorn.
 app = create_app()

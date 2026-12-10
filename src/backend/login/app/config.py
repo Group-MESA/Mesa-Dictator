@@ -1,4 +1,4 @@
-"""Fail-fast configuration loader for the Login microservice."""
+"""Configuration loader for the Login service."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ DEFAULT_LOG_BUFFER_MAXLEN = 1000
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    """Immutable validated runtime configuration for Login."""
+    """Validated settings for the Login service."""
 
     service_name: str
     redis_url: str
@@ -41,7 +41,7 @@ class Settings:
 
 
 def _read_text_file(file_path: Path, key: str) -> str:
-    """Read and strip UTF-8 text from an existing configuration file."""
+    """Read and strip text from a config file."""
     if not file_path.is_file():
         raise RuntimeError(f"Configuration file for {key} does not exist: {file_path}")
     try:
@@ -53,7 +53,7 @@ def _read_text_file(file_path: Path, key: str) -> str:
 
 
 def _resolve_required_secret(env: Mapping[str, str], key: str, file_key: str) -> str:
-    """Resolve a required secret from an env variable or its *_FILE counterpart."""
+    """Read a required secret from an env var or its *_FILE path."""
     raw_value = env.get(key)
     raw_file = env.get(file_key)
 
@@ -80,7 +80,7 @@ def _resolve_required_secret(env: Mapping[str, str], key: str, file_key: str) ->
 def _resolve_optional_text(
     env: Mapping[str, str], key: str, file_key: str, default: str
 ) -> str:
-    """Resolve a non-empty text configuration from env, *_FILE, or default."""
+    """Read an optional string from env, *_FILE, or a default."""
     raw_value = env.get(key)
     raw_file = env.get(file_key)
 
@@ -101,7 +101,7 @@ def _resolve_optional_text(
 
 
 def _parse_int(env: Mapping[str, str], key: str, default: int) -> int:
-    """Parse an integer environment variable with clear fail-fast errors."""
+    """Parse an integer env var or fall back to default."""
     raw = env.get(key)
     if raw is None or not raw.strip():
         return default
@@ -112,7 +112,7 @@ def _parse_int(env: Mapping[str, str], key: str, default: int) -> int:
 
 
 def _parse_positive_float(env: Mapping[str, str], key: str, default: float) -> float:
-    """Parse a strictly positive finite float environment variable."""
+    """Parse a positive finite float env var or fall back to default."""
     raw = env.get(key)
     if raw is None or not raw.strip():
         return default
@@ -126,7 +126,7 @@ def _parse_positive_float(env: Mapping[str, str], key: str, default: float) -> f
 
 
 def _parse_bool(env: Mapping[str, str], key: str, default: bool) -> bool:
-    """Parse a boolean flag using Python structural pattern matching."""
+    """Parse a boolean env var or fall back to default."""
     raw = env.get(key)
     if raw is None or not raw.strip():
         return default
@@ -141,7 +141,7 @@ def _parse_bool(env: Mapping[str, str], key: str, default: bool) -> bool:
 
 
 def _validate_redis_url(redis_url: str) -> str:
-    """Ensure Redis URL uses redis:// or rediss:// and includes a host."""
+    """Validate that a Redis URL uses redis:// or rediss:// with a host."""
     cleaned = redis_url.strip()
     parsed = urlsplit(cleaned)
     match (parsed.scheme, parsed.hostname):
@@ -154,7 +154,7 @@ def _validate_redis_url(redis_url: str) -> str:
 
 
 def _validate_https_url(url: str, key: str) -> str:
-    """Ensure service URL uses https:// with a valid host and no query/fragment."""
+    """Validate an HTTPS service URL and strip any trailing slash."""
     cleaned = url.strip()
     parsed = urlsplit(cleaned)
     match (parsed.scheme, parsed.hostname, parsed.query, parsed.fragment):
@@ -168,7 +168,7 @@ def _validate_https_url(url: str, key: str) -> str:
 
 
 def _resolve_file_path(env: Mapping[str, str], key: str, default: str) -> Path:
-    """Resolve a non-empty file path configuration and reject directory paths."""
+    """Resolve a file path from env and make sure it is not a directory."""
     raw = env.get(key, default).strip()
     if not raw:
         raise RuntimeError(f"{key} cannot be empty.")
@@ -184,7 +184,7 @@ def load_settings(
     require_tls_files: bool | None = None,
     require_jwt_keys: bool | None = None,
 ) -> Settings:
-    """Load and validate Login settings fail-fast."""
+    """Load and validate all Login service settings."""
     source = os.environ if env is None else env
 
     redis_url = _validate_redis_url(
@@ -281,5 +281,5 @@ def load_settings(
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return cached runtime settings for the Login service."""
+    """Return cached Login settings."""
     return load_settings()

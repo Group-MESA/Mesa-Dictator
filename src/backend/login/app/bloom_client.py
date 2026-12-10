@@ -1,4 +1,4 @@
-"""Bloom Filter cache client and credential verification against Registration."""
+"""Bloom filter client and credential verification against Registration."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class UpstreamServiceError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class CachedBloomSnapshot:
-    """In-memory and Redis-cached Bloom Filter snapshot with fetch timestamp."""
+    """Cached Bloom filter snapshot with its fetch timestamp."""
 
     version: int
     bit_size: int
@@ -100,7 +100,7 @@ def compute_bit_positions(
     hash_count: int,
     salt: str,
 ) -> tuple[int, ...]:
-    """Compute deterministic bit offsets matching Registration BloomFilter."""
+    """Compute bit positions matching Registration's Bloom filter."""
     _validate_bloom_params(bit_size, hash_count, salt)
     positions: list[int] = []
     for idx in range(hash_count):
@@ -128,7 +128,7 @@ def bloom_might_contain(snapshot: CachedBloomSnapshot, item: str) -> bool:
 def parse_bloom_snapshot(
     payload: Mapping[str, Any], *, fetched_at: float
 ) -> CachedBloomSnapshot:
-    """Validate and construct CachedBloomSnapshot from JSON via match/case."""
+    """Parse and validate a Bloom filter snapshot from JSON."""
     if (
         isinstance(fetched_at, bool)
         or not isinstance(fetched_at, (int, float))
@@ -175,7 +175,7 @@ def parse_bloom_snapshot(
 
 
 def parse_cached_snapshot(raw: bytes | str) -> CachedBloomSnapshot | None:
-    """Decode CachedBloomSnapshot stored in Redis, returning None if malformed."""
+    """Decode a cached snapshot from Redis, or return None if invalid."""
     try:
         text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
         decoded = json.loads(text)
@@ -197,7 +197,7 @@ def parse_cached_snapshot(raw: bytes | str) -> CachedBloomSnapshot | None:
 def _build_internal_headers(
     internal_service_token: str, request_id: str | None
 ) -> dict[str, str]:
-    """Construct internal authentication and optional correlation headers."""
+    """Build headers for internal service requests."""
     headers = {INTERNAL_TOKEN_HEADER: internal_service_token}
     if request_id:
         headers[REQUEST_ID_HEADER] = request_id
@@ -205,7 +205,7 @@ def _build_internal_headers(
 
 
 class RegistrationBloomClient:
-    """Async HTTPS + Redis Bloom Filter client for Registration integration."""
+    """HTTPS client for Registration's Bloom filter and credential checks."""
 
     def __init__(
         self,
@@ -224,7 +224,7 @@ class RegistrationBloomClient:
         self._last_refresh_seq = 0
 
     def _get_http_client(self) -> httpx.AsyncClient:
-        """Lazily build the CA-verified HTTPS client targeting Registration."""
+        """Create the HTTPS client lazily with the internal CA bundle."""
         if self._client is None:
             ssl_ctx = ssl.create_default_context(
                 cafile=str(self._settings.ca_cert_path)
@@ -237,13 +237,13 @@ class RegistrationBloomClient:
         return self._client
 
     async def aclose(self) -> None:
-        """Close the underlying HTTP client only if created internally."""
+        """Close the HTTP client if this instance created it."""
         if self._owns_client and self._client is not None:
             await self._client.aclose()
             self._client = None
 
     async def get_cached_snapshot(self) -> CachedBloomSnapshot | None:
-        """Return the cached Bloom Filter snapshot from Redis if valid."""
+        """Fetch the cached Bloom filter snapshot from Redis."""
         raw = await self._redis.get(BF_CACHE_KEY)
         if raw is None:
             return None
@@ -252,7 +252,7 @@ class RegistrationBloomClient:
     async def _refresh_unlocked(
         self, *, request_id: str | None = None
     ) -> CachedBloomSnapshot:
-        """Fetch latest Bloom Filter snapshot from Registration and cache in Redis."""
+        """Fetch the latest Bloom filter from Registration and store it in Redis."""
         client = self._get_http_client()
         url = f"{self._settings.registration_url}/internal/bloom-filter"
         headers = _build_internal_headers(
@@ -296,12 +296,12 @@ class RegistrationBloomClient:
     async def refresh_bloom_filter(
         self, *, request_id: str | None = None
     ) -> CachedBloomSnapshot:
-        """Acquire refresh lock and pull a fresh Bloom Filter snapshot."""
+        """Refresh the cached Bloom filter under the refresh lock."""
         async with self._refresh_lock:
             return await self._refresh_unlocked(request_id=request_id)
 
     async def warmup(self) -> CachedBloomSnapshot | None:
-        """Attempt initial Bloom Filter warmup without failing startup on outage."""
+        """Try warming the Bloom filter cache at startup without blocking boot."""
         try:
             return await self.refresh_bloom_filter()
         except UpstreamServiceError as exc:
@@ -314,11 +314,12 @@ class RegistrationBloomClient:
         *,
         request_id: str | None = None,
     ) -> tuple[bool, bool, CachedBloomSnapshot]:
-        """Check username membership with TTL refresh and coalesced miss refresh."""
+        """Check if a username may exist, refreshing stale or missed snapshots."""
         refreshed = False
         snapshot = await self.get_cached_snapshot()
         now = self._clock()
 
+        # Refresh if missing or expired, coalescing concurrent refreshes under the lock.
         if (
             snapshot is None
             or (now - snapshot.fetched_at) >= self._settings.bf_ttl_seconds
@@ -348,6 +349,7 @@ class RegistrationBloomClient:
         if refreshed:
             return False, True, snapshot
 
+        # On a cache miss, refresh once in case the user just registered.
         seq_before_miss = self._last_refresh_seq
         async with self._refresh_lock:
             if self._last_refresh_seq > seq_before_miss:
@@ -370,7 +372,7 @@ class RegistrationBloomClient:
         password: str,
         request_id: str | None = None,
     ) -> VerifiedUser:
-        """Verify username and password via Registration internal endpoint."""
+        """Verify credentials against Registration."""
         client = self._get_http_client()
         url = f"{self._settings.registration_url}/internal/verify-credentials"
         headers = _build_internal_headers(

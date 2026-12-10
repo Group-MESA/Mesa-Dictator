@@ -1,4 +1,4 @@
-"""Authentication orchestration service combining Bloom pre-check, JWTs, and sessions."""
+"""Core login service coordinating Bloom checks, JWTs, and Redis sessions."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from .security import InvalidTokenError, JWTManager
 
 
 class UnsupportedGrantTypeError(Exception):
-    """Raised when POST /token receives an unsupported OAuth2 grant_type (422)."""
+    """Raised when POST /token gets an unsupported grant_type (422)."""
 
     status_code = 422
     code = "VALIDATION_ERROR"
@@ -46,7 +46,7 @@ class UnsupportedGrantTypeError(Exception):
 
 
 class AuditRecorderProtocol(Protocol):
-    """Minimal structured audit logger interface decoupled from concrete ring buffer."""
+    """Interface for recording audit events."""
 
     def record(
         self,
@@ -58,11 +58,11 @@ class AuditRecorderProtocol(Protocol):
         message: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> Any:
-        """Record a sanitized audit event."""
+        """Record an audit event."""
 
 
 class LoginService:
-    """Coordinate Bloom Filter shortcutting, Registration checks, JWTs, and Redis sessions."""
+    """Handles login, session inspection, logout, JWKS, and internal queries."""
 
     def __init__(
         self,
@@ -120,7 +120,7 @@ class LoginService:
         password: str,
         request_id: str | None = None,
     ) -> VerifiedUser:
-        """Check Bloom Filter first (with miss refresh), then verify with Registration."""
+        """Check the Bloom filter first, then verify credentials with Registration."""
         (
             might_contain,
             refreshed,
@@ -136,6 +136,7 @@ class LoginService:
                 metadata={"bf_version": snapshot.version},
             )
 
+        # Reject early on a Bloom filter miss without calling Registration.
         if not might_contain:
             self._record_event(
                 event_type=EVENT_LOGIN_BF_MISS,
@@ -172,7 +173,7 @@ class LoginService:
         password: str,
         request_id: str | None = None,
     ) -> TokenResponse:
-        """Authenticate player credentials, persist Redis session, and mint RS256 JWT."""
+        """Authenticate credentials, store a Redis session, and issue an RS256 JWT."""
         clean_username = username.strip()
         verified = await self.authenticate_credentials(
             username=clean_username,
@@ -204,7 +205,7 @@ class LoginService:
         )
 
     async def get_session(self, *, token: str) -> SessionInfoResponse:
-        """Verify bearer JWT and ensure its Redis session is still active."""
+        """Verify the JWT and check that its Redis session is still active."""
         jwt_manager = self._require_jwt_manager()
         session_repo = self._require_session_repo()
 
@@ -223,7 +224,7 @@ class LoginService:
     async def logout(
         self, *, token: str, request_id: str | None = None
     ) -> LogoutResponse:
-        """Revoke active JWT session in Redis with residual TTL until expiration."""
+        """Revoke the JWT session in Redis for its remaining lifetime."""
         jwt_manager = self._require_jwt_manager()
         session_repo = self._require_session_repo()
 
@@ -246,7 +247,7 @@ class LoginService:
         return LogoutResponse()
 
     def get_jwks(self) -> JWKSResponse:
-        """Return public RSA JWKS metadata for distributed JWT verification."""
+        """Return the public RSA JWKS."""
         return JWKSResponse.model_validate(self._require_jwt_manager().build_jwks())
 
     async def get_internal_session_status(
@@ -263,7 +264,7 @@ class LoginService:
     def get_logs(
         self, *, since_id: int = 0, limit: int = DEFAULT_LOG_LIMIT
     ) -> InternalLogsResponse:
-        """Read paginated sanitized audit events for the logger service."""
+        """Return buffered audit events for the logger service."""
         payload = self._require_log_buffer().get_logs_payload(
             since_id=since_id, limit=limit
         )

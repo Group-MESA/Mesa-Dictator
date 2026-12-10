@@ -1,1 +1,1 @@
-"""Monster Tamers — Login microservice package."""
+"""Login service package."""

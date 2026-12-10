@@ -1,4 +1,4 @@
-"""Pydantic v2 request and response schemas for the Login service."""
+"""Pydantic schemas for Login requests and responses."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ErrorDetail(BaseModel):
-    """Structured error payload adhering to GUIDELINE.md."""
+    """Error details included in error responses."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -19,7 +19,7 @@ class ErrorDetail(BaseModel):
 
 
 class ErrorResponse(BaseModel):
-    """Uniform error wrapper returned across all endpoints."""
+    """Standard error response wrapper."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -36,7 +36,7 @@ class HealthResponse(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """Response body for POST /token (US-02)."""
+    """Response body for POST /token."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -46,7 +46,7 @@ class TokenResponse(BaseModel):
 
 
 class LogoutResponse(BaseModel):
-    """Response body for POST /logout (US-05)."""
+    """Response body for POST /logout."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -65,7 +65,7 @@ class SessionInfoResponse(BaseModel):
 
 
 class JWKItem(BaseModel):
-    """Single RSA public JWK entry in JWKS."""
+    """Single RSA public key entry in a JWKS document."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -96,7 +96,7 @@ class InternalSessionStatusResponse(BaseModel):
 
 
 class AuditLogEvent(BaseModel):
-    """Single sanitized audit event exposed by GET /internal/logs."""
+    """Single audit log event."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -112,7 +112,7 @@ class AuditLogEvent(BaseModel):
 
 
 class InternalLogsResponse(BaseModel):
-    """Response body for GET /internal/logs polled by logger."""
+    """Response body for GET /internal/logs."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

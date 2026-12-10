@@ -1,4 +1,4 @@
-"""Redis session and JWT revocation repository for the Login service."""
+"""Redis storage for active sessions and revoked JWT IDs."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ REVOKED_KEY_PREFIX = "revoked:"
 
 
 def _normalize_jti(jti: str) -> str:
-    """Validate and normalize a JWT ID (jti) string."""
+    """Strip and validate a JWT ID (jti)."""
     if not isinstance(jti, str):
         raise ValueError("jti must be a string.")
     clean = jti.strip()
@@ -35,7 +35,7 @@ def _revoked_key(jti: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class SessionRecord:
-    """Serialized session payload stored under session:{jti} in login-redis."""
+    """Session payload stored under session:{jti} in Redis."""
 
     user_id: str
     username: str
@@ -44,7 +44,7 @@ class SessionRecord:
     active: bool = True
 
     def to_dict(self) -> dict[str, str | bool]:
-        """Serialize session fields for Redis JSON storage."""
+        """Convert session fields to a JSON-serializable dict."""
         return {
             "user_id": self.user_id,
             "username": self.username,
@@ -55,7 +55,7 @@ class SessionRecord:
 
     @classmethod
     def from_json(cls, raw: bytes | str) -> SessionRecord | None:
-        """Decode and validate a Redis session JSON blob via match/case."""
+        """Parse a session JSON record from Redis, or return None if invalid."""
         try:
             text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
             decoded = json.loads(text)
@@ -95,7 +95,7 @@ class InternalSessionState:
     revoked: bool
 
     def to_dict(self) -> dict[str, str | bool]:
-        """Serialize internal session state to JSON-compatible dict."""
+        """Convert session state to a dict."""
         return {
             "jti": self.jti,
             "active": self.active,
@@ -104,7 +104,7 @@ class InternalSessionState:
 
 
 class SessionRepository:
-    """Manage active JWT sessions and jti revocation tombstones in login-redis."""
+    """Stores active JWT sessions and revocation markers in Redis."""
 
     def __init__(self, redis_client: Redis) -> None:
         self._redis = redis_client
@@ -112,7 +112,7 @@ class SessionRepository:
     async def save_session(
         self, claims: TokenClaims, *, ttl_seconds: int
     ) -> SessionRecord:
-        """Persist an active session record under session:{jti} with TTL."""
+        """Save an active session under session:{jti} with a TTL."""
         if isinstance(ttl_seconds, bool) or ttl_seconds <= 0:
             raise ValueError("ttl_seconds must be a positive integer.")
 
@@ -132,18 +132,18 @@ class SessionRepository:
         return record
 
     async def get_session(self, jti: str) -> SessionRecord | None:
-        """Fetch raw session:{jti} record if present and valid."""
+        """Load a session record from Redis by jti."""
         raw = await self._redis.get(_session_key(jti))
         if raw is None:
             return None
         return SessionRecord.from_json(raw)
 
     async def is_revoked(self, jti: str) -> bool:
-        """Return True when revoked:{jti} marker is present in login-redis."""
+        """Check if revoked:{jti} exists in Redis."""
         return bool(await self._redis.exists(_revoked_key(jti)))
 
     async def get_active_session(self, jti: str) -> SessionRecord | None:
-        """Return active SessionRecord only if session:{jti} exists and is not revoked."""
+        """Return the session only if it exists, is active, and is not revoked."""
         clean_jti = _normalize_jti(jti)
         sess_key = f"{SESSION_KEY_PREFIX}{clean_jti}"
         rev_key = f"{REVOKED_KEY_PREFIX}{clean_jti}"
@@ -162,7 +162,7 @@ class SessionRepository:
         return record
 
     async def revoke_session(self, jti: str, *, remaining_ttl: int) -> None:
-        """Atomically mark revoked:{jti} with residual TTL and delete session:{jti}."""
+        """Mark jti as revoked until token expiry and delete the active session."""
         if isinstance(remaining_ttl, bool):
             raise ValueError("remaining_ttl must be an integer.")
 
@@ -177,7 +177,7 @@ class SessionRepository:
             await pipe.execute()
 
     async def get_internal_status(self, jti: str) -> InternalSessionState:
-        """Inspect whether a jti currently has an active or revoked marker."""
+        """Check whether a jti is currently active or revoked in Redis."""
         clean_jti = _normalize_jti(jti)
         sess_key = f"{SESSION_KEY_PREFIX}{clean_jti}"
         rev_key = f"{REVOKED_KEY_PREFIX}{clean_jti}"

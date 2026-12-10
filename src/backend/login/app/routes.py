@@ -1,4 +1,4 @@
-"""REST API routes for the Login microservice."""
+"""HTTP routes for the Login service."""
 
 from __future__ import annotations
 
@@ -45,12 +45,12 @@ _INTERNAL_TOKEN_HEADER = APIKeyHeader(
 
 
 def _get_service(request: Request) -> LoginService:
-    """Resolve the active LoginService from FastAPI app state."""
+    """Get LoginService from app state."""
     return request.app.state.service
 
 
 def _get_request_id(request: Request) -> str | None:
-    """Return the validated X-Request-ID attached by middleware."""
+    """Read X-Request-ID set by the request middleware."""
     raw = getattr(request.state, "request_id", None)
     return raw if isinstance(raw, str) and raw else None
 
@@ -60,7 +60,7 @@ def _require_bearer_token(
         HTTPAuthorizationCredentials | None, Security(_BEARER_AUTH)
     ] = None,
 ) -> str:
-    """Extract a non-empty Bearer JWT from the Authorization header via match/case."""
+    """Extract the Bearer token from the Authorization header."""
     match credentials:
         case HTTPAuthorizationCredentials(scheme=scheme, credentials=token) if (
             scheme.lower() == "bearer" and token.strip()
@@ -76,7 +76,7 @@ async def _require_internal_service_token(
         str | None, Security(_INTERNAL_TOKEN_HEADER)
     ] = None,
 ) -> None:
-    """Protect /internal/* endpoints and audit rejected access attempts."""
+    """Verify X-Internal-Service-Token on internal routes and log failures."""
     expected = request.app.state.settings.internal_service_token
     if not verify_internal_token(x_internal_service_token, expected):
         log_buffer = getattr(request.app.state, "log_buffer", None)
@@ -98,7 +98,7 @@ async def _require_internal_service_token(
     summary="Healthcheck",
 )
 async def healthcheck() -> HealthResponse:
-    """Return service liveness indicator."""
+    """Healthcheck endpoint."""
     return HealthResponse()
 
 
@@ -120,7 +120,7 @@ async def issue_token(
     password: Annotated[str, Form(min_length=8, max_length=128)],
     grant_type: Annotated[str, Form()] = "password",
 ) -> TokenResponse:
-    """Authenticate player credentials and issue an RS256 access token."""
+    """Validate credentials and return an RS256 access token."""
     match grant_type.strip():
         case "password":
             pass
@@ -164,7 +164,7 @@ async def inspect_session(
     token: Annotated[str, Depends(_require_bearer_token)],
     service: Annotated[LoginService, Depends(_get_service)],
 ) -> SessionInfoResponse:
-    """Return active session metadata for the caller's bearer JWT."""
+    """Return info about the current active session."""
     return await service.get_session(token=token)
 
 
@@ -177,7 +177,7 @@ async def inspect_session(
 async def get_jwks(
     service: Annotated[LoginService, Depends(_get_service)],
 ) -> JWKSResponse:
-    """Expose active RSA public key components in JWKS format."""
+    """Expose the RSA public key in JWKS format."""
     return service.get_jwks()
 
 
@@ -196,7 +196,7 @@ async def get_internal_session_status(
     service: Annotated[LoginService, Depends(_get_service)],
     jti: Annotated[str, Path(min_length=1, max_length=128)],
 ) -> InternalSessionStatusResponse:
-    """Return Redis active/revoked status for a jti."""
+    """Check if a JWT ID is active or revoked."""
     return await service.get_internal_session_status(jti=jti)
 
 

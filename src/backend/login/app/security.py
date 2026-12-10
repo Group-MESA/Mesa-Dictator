@@ -1,4 +1,4 @@
-"""RS256 JWT issuance/verification, RSA JWKS construction, and internal token guard."""
+"""RS256 JWT signing/verification, JWKS building, and internal token checks."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class InvalidInternalTokenError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class TokenClaims:
-    """Validated claims extracted from a verified RS256 access JWT."""
+    """Claims extracted from a verified access JWT."""
 
     user_id: str
     username: str
@@ -57,20 +57,20 @@ class TokenClaims:
 
     @property
     def expires_at(self) -> str:
-        """Return ISO-8601 UTC expiration timestamp ending with Z."""
+        """Return the expiration time as an ISO-8601 UTC string."""
         return (
             datetime.fromtimestamp(self.exp, tz=UTC).isoformat().replace("+00:00", "Z")
         )
 
     def remaining_ttl(self, *, now: float | None = None) -> int:
-        """Compute remaining lifetime in seconds (clamped to >= 0)."""
+        """Return seconds remaining until expiry (at least 0)."""
         current = int(time.time()) if now is None else int(now)
         return max(0, self.exp - current)
 
 
 @dataclass(frozen=True, slots=True)
 class IssuedToken:
-    """Signed access token bundle returned on successful authentication."""
+    """Signed JWT and its claims returned on login."""
 
     access_token: str
     token_type: str
@@ -86,7 +86,7 @@ def verify_internal_token(provided: str | None, expected: str) -> bool:
 
 
 def _int_to_base64url(value: int) -> str:
-    """Encode a positive RSA integer as unpadded RFC 7517 Base64URL."""
+    """Encode a positive integer as unpadded Base64URL for JWK."""
     if value <= 0:
         raise ValueError("RSA integer components must be strictly positive.")
     byte_len = (value.bit_length() + 7) // 8
@@ -95,7 +95,7 @@ def _int_to_base64url(value: int) -> str:
 
 
 def _load_rsa_private_key(path: Path) -> rsa.RSAPrivateKey:
-    """Load an unencrypted PKCS8/RSA PEM private key fail-fast."""
+    """Load an RSA private key from a PEM file."""
     try:
         pem_bytes = path.read_bytes()
         key = serialization.load_pem_private_key(pem_bytes, password=None)
@@ -107,7 +107,7 @@ def _load_rsa_private_key(path: Path) -> rsa.RSAPrivateKey:
 
 
 def _load_rsa_public_key(path: Path) -> rsa.RSAPublicKey:
-    """Load a PEM RSA public key fail-fast."""
+    """Load an RSA public key from a PEM file."""
     try:
         pem_bytes = path.read_bytes()
         key = serialization.load_pem_public_key(pem_bytes)
@@ -119,7 +119,7 @@ def _load_rsa_public_key(path: Path) -> rsa.RSAPublicKey:
 
 
 class JWTManager:
-    """RS256 JWT issuer, verifier, and RFC 7517 JWKS provider."""
+    """Signs and verifies RS256 JWTs and exports the public JWKS."""
 
     def __init__(
         self,
@@ -149,7 +149,7 @@ class JWTManager:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> JWTManager:
-        """Construct JWTManager from validated Login Settings."""
+        """Build a JWTManager from service settings."""
         return cls(
             private_key_path=settings.jwt_private_key_path,
             public_key_path=settings.jwt_public_key_path,
@@ -159,12 +159,12 @@ class JWTManager:
 
     @property
     def key_id(self) -> str:
-        """Return configured JWK kid header value."""
+        """Configured JWK key ID."""
         return self._key_id
 
     @property
     def ttl_seconds(self) -> int:
-        """Return access token TTL in seconds."""
+        """Access token lifetime in seconds."""
         return self._ttl_seconds
 
     def issue_access_token(
@@ -175,7 +175,7 @@ class JWTManager:
         now: int | None = None,
         jti: str | None = None,
     ) -> IssuedToken:
-        """Issue and sign a short-lived RS256 access JWT."""
+        """Create and sign an RS256 access token."""
         clean_user_id = user_id.strip()
         clean_username = username.strip()
         if not clean_user_id:
@@ -219,7 +219,7 @@ class JWTManager:
         )
 
     def verify_access_token(self, token: str) -> TokenClaims:
-        """Verify RS256 signature, expiration, and required claims via match/case."""
+        """Verify the RS256 signature, expiration, and claims of an access token."""
         if not isinstance(token, str) or not token.strip():
             raise InvalidTokenError("Missing bearer token.")
 
@@ -262,7 +262,7 @@ class JWTManager:
                 raise InvalidTokenError("Invalid bearer token claims.")
 
     def build_jwks(self) -> dict[str, Any]:
-        """Build an RFC 7517 JWKS payload exposing the active RSA public key."""
+        """Build a JWKS dict with the active RSA public key."""
         numbers = self._public_key.public_numbers()
         return {
             "keys": [
