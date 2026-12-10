@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Monster Tamers (Gruppo MESA) — Git pre-commit hook
+# Runs `ruff check` and `ruff format --check` on all staged Python files.
+# Enable once per clone with:
+#   git config core.hooksPath .githooks
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+STAGED_PY_FILES=()
+while IFS= read -r -d '' file; do
+  STAGED_PY_FILES+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.py')
+
+if [ "${#STAGED_PY_FILES[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+if [ -x "$REPO_ROOT/.venv/bin/ruff" ]; then
+  RUFF_CMD=("$REPO_ROOT/.venv/bin/ruff")
+elif [ -x "$REPO_ROOT/.venv/Scripts/ruff.exe" ]; then
+  RUFF_CMD=("$REPO_ROOT/.venv/Scripts/ruff.exe")
+elif command -v uv >/dev/null 2>&1; then
+  RUFF_CMD=(uv run ruff)
+elif command -v ruff >/dev/null 2>&1; then
+  RUFF_CMD=(ruff)
+else
+  echo "[pre-commit] ERROR: ruff not found." >&2
+  echo "[pre-commit] Install dev dependencies with: uv pip install -r requirements-dev.txt" >&2
+  exit 1
+fi
+
+echo "[pre-commit] Running ruff check on ${#STAGED_PY_FILES[@]} staged Python file(s)..."
+if ! "${RUFF_CMD[@]}" check "${STAGED_PY_FILES[@]}"; then
+  echo "" >&2
+  echo "[pre-commit] ruff check failed. Fix lint issues (e.g. 'uv run ruff check --fix .') and re-stage." >&2
+  exit 1
+fi
+
+echo "[pre-commit] Running ruff format --check on ${#STAGED_PY_FILES[@]} staged Python file(s)..."
+if ! "${RUFF_CMD[@]}" format --check "${STAGED_PY_FILES[@]}"; then
+  echo "" >&2
+  echo "[pre-commit] ruff format check failed. Format with 'uv run ruff format .' and re-stage." >&2
+  exit 1
+fi
+
+echo "[pre-commit] ruff check & ruff format passed."
