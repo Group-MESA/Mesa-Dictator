@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import ssl
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -27,9 +28,8 @@ def gateway_client() -> Iterator[httpx.Client]:
     assert CA_CERT_PATH.is_file(), (
         f"Missing CA cert at {CA_CERT_PATH}. Run ./scripts/generate_secrets.sh first."
     )
-    with httpx.Client(
-        base_url=BASE_URL, verify=str(CA_CERT_PATH), timeout=15.0
-    ) as client:
+    ssl_ctx = ssl.create_default_context(cafile=str(CA_CERT_PATH))
+    with httpx.Client(base_url=BASE_URL, verify=ssl_ctx, timeout=15.0) as client:
         yield client
 
 

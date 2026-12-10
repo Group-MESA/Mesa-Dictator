@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import ssl
 import subprocess
 import sys
 import time
@@ -90,9 +91,8 @@ def _wait_service_healthy(service: str, *, timeout_s: float = 45.0) -> None:
 def gateway_client() -> Iterator[httpx.Client]:
     """HTTPX client verifying TLS against the project root CA."""
     assert CA_CERT_PATH.is_file(), f"Missing CA cert at {CA_CERT_PATH}."
-    with httpx.Client(
-        base_url=BASE_URL, verify=str(CA_CERT_PATH), timeout=15.0
-    ) as client:
+    ssl_ctx = ssl.create_default_context(cafile=str(CA_CERT_PATH))
+    with httpx.Client(base_url=BASE_URL, verify=ssl_ctx, timeout=15.0) as client:
         yield client
 
 
@@ -303,32 +303,39 @@ def test_logger_pull_ingests_audit_events_into_mongo_without_leaking_secrets(
     assert esc.status_code == 200
 
     # Query logger internally from inside the logger container (since logger is not exposed publicly).
-    probe_script = (
-        "import json, os, sys, httpx; "
-        "ca = os.environ['CA_CERT_PATH']; "
-        "tok = os.environ['INTERNAL_SERVICE_TOKEN']; "
-        "jwt_tok = sys.argv[1]; "
-        "c = httpx.Client(base_url='https://localhost:8005', verify=ca, timeout=10.0); "
-        "p = c.post('/logs/poll-now', headers={'X-Internal-Service-Token': tok}); "
-        "assert p.status_code == 200, p.text; "
-        "all_logs = c.get('/logs?limit=200', headers={'X-Internal-Service-Token': tok}); "
-        "assert all_logs.status_code == 200, all_logs.text; "
-        "user_logs = c.get('/logs?limit=50', headers={'Authorization': f'Bearer {jwt_tok}'}); "
-        "assert user_logs.status_code == 200, user_logs.text; "
-        "print(json.dumps({'poll': p.json(), 'all': all_logs.json(), 'user': user_logs.json(), 'internal_token': tok}))"
-    )
+    probe_script = """
+import json, os, ssl, sys, httpx
+
+ca = ssl.create_default_context(cafile=os.environ["CA_CERT_PATH"])
+tok = os.environ["INTERNAL_SERVICE_TOKEN"]
+jwt_tok = sys.argv[1]
+client = httpx.Client(base_url="https://localhost:8005", verify=ca, timeout=10.0)
+
+poll = client.post("/logs/poll-now", headers={"X-Internal-Service-Token": tok})
+assert poll.status_code == 200, poll.text
+
+by_svc = {}
+for svc in ("gateway", "registration", "login", "cards_team", "duels"):
+    res = client.get(f"/logs?service={svc}&limit=20", headers={"X-Internal-Service-Token": tok})
+    assert res.status_code == 200, res.text
+    by_svc[svc] = res.json()["logs"]
+
+user_logs = client.get("/logs?limit=50", headers={"Authorization": f"Bearer {jwt_tok}"})
+assert user_logs.status_code == 200, user_logs.text
+
+print(json.dumps({"poll": poll.json(), "by_svc": by_svc, "user": user_logs.json(), "internal_token": tok}))
+"""
     proc = _compose(
         "exec", "-T", "logger", "python", "-c", probe_script, player["access_token"]
     )
     result = json.loads(proc.stdout)
 
     assert result["poll"]["polled_services"] == 5
-    all_logs = result["all"]["logs"]
-    assert len(all_logs) > 0
-    seen_services = {entry["service"] for entry in all_logs}
-    assert {"gateway", "registration", "login", "cards_team", "duels"}.issubset(
-        seen_services
-    )
+    by_svc: dict[str, list[dict[str, Any]]] = result["by_svc"]
+    for svc_name in ("gateway", "registration", "login", "cards_team", "duels"):
+        assert len(by_svc[svc_name]) > 0, (
+            f"Expected ingested MongoDB audit logs for service '{svc_name}'."
+        )
 
     # JWT-scoped query returns only events owned by this user.
     user_logs = result["user"]["logs"]
@@ -336,7 +343,7 @@ def test_logger_pull_ingests_audit_events_into_mongo_without_leaking_secrets(
     assert all(entry["user_id"] == player["user_id"] for entry in user_logs)
 
     # Ensure sensitive secrets never leak into MongoDB audit records.
-    serialized_logs = json.dumps(all_logs)
+    serialized_logs = json.dumps(by_svc) + json.dumps(user_logs)
     assert secret_password not in serialized_logs
     assert player["access_token"] not in serialized_logs
     assert result["internal_token"] not in serialized_logs

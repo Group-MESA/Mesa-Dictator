@@ -13,7 +13,7 @@ post {
 body:json {
   {
     "username": "a!",
-    "password": "short",
+    "password": "abc12",
     "email": "not-an-email"
   }
 }
@@ -26,6 +26,6 @@ tests {
   test("returns VALIDATION_ERROR without echoing password", function () {
     const body = res.getBody();
     expect(body.error.code).to.equal("VALIDATION_ERROR");
-    expect(JSON.stringify(body)).to.not.include("short");
+    expect(JSON.stringify(body)).to.not.include("abc12");
   });
 }
