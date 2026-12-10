@@ -7,7 +7,8 @@ on:
     branches: [main, dev]
 
 jobs:
-  python-unit-and-security:
+  unit-tests:
+    name: Code Quality & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,28 +17,42 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install test & security tooling
+      - name: Install Python stack & test tooling
         run: |
-          uv pip install --system -r requirements-common.txt pytest==9.2.0 bandit==1.9.4 pip-audit==2.10.1 ruff==0.17.6
+          uv pip install --system -r requirements-common.txt pytest==9.2.0 ruff==0.17.6
 
       - name: Run Ruff lint and format checks
         run: |
           ruff check .
           ruff format --check .
 
-      - name: Run unit tests
+      - name: Run unit tests per service & system tests
         run: |
-          set +e
-          pytest tests/unit
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then
-            exit "$status"
-          fi
+          for svc in gateway registration login cards_team duels logger; do
+            echo "=== Unit tests: ${svc} ==="
+            pytest "src/backend/${svc}/tests/unit"
+          done
+          echo "=== System tests ==="
+          pytest tests/system
+
+  security-checks:
+    name: Security Checks (Bandit & pip-audit)
+    runs-on: ubuntu-latest
+    needs: [unit-tests]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install security tooling
+        run: |
+          uv pip install --system bandit==1.9.4 pip-audit==2.10.1
 
       - name: Run Bandit static security analysis
         run: |
-          bandit -r src/backend -ll -ii
+          bandit -r src/backend/*/app -ll -ii
 
       - name: Run pip-audit on pinned service requirements
         run: |
@@ -49,6 +64,7 @@ jobs:
           done
 
   frontend-check:
+    name: Frontend Check (SvelteKit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
