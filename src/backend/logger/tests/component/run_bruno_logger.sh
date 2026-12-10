@@ -58,13 +58,15 @@ for tool in docker uv; do
     fi
 done
 
-# Locate Bruno CLI from repository node_modules first, then fall back to PATH.
+# Locate Bruno CLI from repository node_modules, PATH, or fall back to npx.
 if [[ -x "${REPO_ROOT}/node_modules/.bin/bru" ]]; then
-    BRU_BIN="${REPO_ROOT}/node_modules/.bin/bru"
+    BRU_CMD=("${REPO_ROOT}/node_modules/.bin/bru")
 elif command -v bru >/dev/null 2>&1; then
-    BRU_BIN="$(command -v bru)"
+    BRU_CMD=("$(command -v bru)")
+elif command -v npx >/dev/null 2>&1; then
+    BRU_CMD=(npx --yes @usebruno/cli)
 else
-    echo "ERROR: Bruno CLI ('bru') not found. Install @usebruno/cli with npm first." >&2
+    echo "ERROR: Neither 'bru' nor 'npx' found on PATH. Install @usebruno/cli with npm first." >&2
     exit 1
 fi
 
@@ -185,7 +187,7 @@ echo "[4/5] Starting logger service on https://localhost:${LOGGER_PORT}..."
     INTERNAL_SERVICE_TOKEN="${INTERNAL_SERVICE_TOKEN}" \
     POLL_TARGETS="gateway=https://127.0.0.1:${STUB_PORT}" \
     ENABLE_BACKGROUND_POLLER="false" \
-    exec uv run uvicorn src.backend.logger.app.main:app \
+    exec uv run python -m uvicorn src.backend.logger.app.main:app \
         --host 127.0.0.1 --port "${LOGGER_PORT}" \
         --ssl-certfile "${SECRETS_DIR}/logger.crt" \
         --ssl-keyfile "${SECRETS_DIR}/logger.key"
@@ -240,7 +242,7 @@ echo "[5/5] Running Bruno logger component suite (01..09)..."
 set +e
 (
     cd "${SCRIPT_DIR}"
-    "${BRU_BIN}" run \
+    "${BRU_CMD[@]}" run \
         --env local \
         --cacert "${SECRETS_DIR}/ca.crt" \
         --env-var "base_url=https://localhost:${LOGGER_PORT}" \

@@ -230,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "tests.bruno.components.registration.run_component_tests:create_isolated_asgi_app",
+                "src.backend.registration.tests.component.run_component_tests:create_isolated_asgi_app",
                 "--factory",
                 "--host",
                 "127.0.0.1",
