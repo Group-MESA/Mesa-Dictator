@@ -83,7 +83,7 @@ def test_crash_recovery_from_sqlite_checkpoint_and_at_rest_encryption(
         "/duels",
         json={
             "encounter_id": "stage_1",
-            "active_instance_ids": team_ids[:2] + [str(uuid.uuid4())],
+            "active_instance_ids": [*team_ids[:2], str(uuid.uuid4())],
             "reserve_instance_ids": team_ids[3:5],
         },
         headers=headers,

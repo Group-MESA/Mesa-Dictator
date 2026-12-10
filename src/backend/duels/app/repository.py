@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from datetime import datetime, timezone
 import json
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -26,11 +26,11 @@ logger = logging.getLogger(__name__)
 
 
 def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _aad(table: str, user_id: str, record_id: str) -> bytes:
-    return f"duels:{table}:{user_id}:{record_id}".encode("utf-8")
+    return f"duels:{table}:{user_id}:{record_id}".encode()
 
 
 class RedisStoreProtocol(Protocol):
@@ -393,7 +393,7 @@ class DuelsRepository:
 
             progress = await self.get_progress(user_id)
             highest = int(progress["highest_unlocked_stage"])
-            completed = set(int(s) for s in progress["completed_stages"])
+            completed = {int(s) for s in progress["completed_stages"]}
 
             if state.get("outcome") == "win":
                 stage_num = int(state["stage_number"])

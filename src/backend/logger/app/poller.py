@@ -7,7 +7,7 @@ import logging
 import ssl
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
@@ -83,7 +83,7 @@ class LogPoller:
 
     async def _poll_target(self, service: ServiceName, base_url: str) -> ServicePollOutcome:
         """Pull new logs from one service and save them without affecting other targets on failure."""
-        attempted_at = datetime.now(timezone.utc)
+        attempted_at = datetime.now(UTC)
         try:
             # 1. Read where we left off for this service (defaults to 0 on first run).
             last_cursor = await self._repo.get_cursor(service)
@@ -114,7 +114,7 @@ class LogPoller:
                     raise ValueError(f"Malformed poll payload from {service}.")
 
             # 4. Validate and clean each event; skip bad items instead of dropping the whole batch.
-            ingested_at = datetime.now(timezone.utc)
+            ingested_at = datetime.now(UTC)
             normalized_events: list[LogEvent] = []
             for raw_event in raw_events:
                 normalized = normalize_raw_event(service, raw_event, ingested_at=ingested_at)
@@ -178,7 +178,7 @@ class LogPoller:
                     self._stop_event.wait(),
                     timeout=self._settings.poll_interval_seconds,
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 continue
 
     def start(self) -> None:
@@ -199,7 +199,7 @@ class LogPoller:
                         self._task,
                         timeout=self._settings.poll_timeout_seconds + 1.0,
                     )
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     self._task.cancel()
                     await self._task
             self._task = None

@@ -8,7 +8,7 @@ service name comes from the polled target rather than the payload.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -142,8 +142,8 @@ def _parse_iso_timestamp(raw: str) -> datetime | None:
         return None
     # Treat timestamps without an offset as UTC; convert other offsets to UTC.
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _normalize_optional_str(raw: Any, *, sanitize: bool = False) -> str | None:
@@ -223,11 +223,11 @@ def normalize_raw_event(
 
     # Normalize ingested_at to UTC so all stored timestamps share the same timezone.
     if ingested_at is None:
-        ingested_ts = datetime.now(timezone.utc)
+        ingested_ts = datetime.now(UTC)
     elif ingested_at.tzinfo is None:
-        ingested_ts = ingested_at.replace(tzinfo=timezone.utc)
+        ingested_ts = ingested_at.replace(tzinfo=UTC)
     else:
-        ingested_ts = ingested_at.astimezone(timezone.utc)
+        ingested_ts = ingested_at.astimezone(UTC)
 
     try:
         return LogEvent(

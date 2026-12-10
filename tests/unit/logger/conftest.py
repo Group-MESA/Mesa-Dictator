@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -60,7 +60,7 @@ def _generate_self_signed_ca_pem() -> str:
     subject = issuer = x509.Name(
         [x509.NameAttribute(NameOID.COMMON_NAME, "MESA Test CA")]
     )
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cert = (
         x509.CertificateBuilder()
         .subject_name(subject)
@@ -78,8 +78,8 @@ def _generate_self_signed_ca_pem() -> str:
 def _to_utc(dt: datetime) -> datetime:
     """Ensure a datetime has a UTC timezone so timestamps sort consistently."""
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 @dataclass(frozen=True)
@@ -111,7 +111,7 @@ class JWTHelper:
         extra_claims: dict[str, Any] | None = None,
     ) -> str:
         """Build and sign a test JWT with optional overrides for failure cases."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         payload: dict[str, Any] = {
             "exp": int((now + timedelta(seconds=exp_delta_seconds)).timestamp()),
         }

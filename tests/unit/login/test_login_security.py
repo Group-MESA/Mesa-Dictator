@@ -5,14 +5,14 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-from pathlib import Path
 import time
 import uuid
+from pathlib import Path
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 import jwt
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from src.backend.cards_team.app.security import (
     decode_access_jwt as decode_cards_team_jwt,
@@ -151,7 +151,7 @@ def test_verify_access_token_rejects_expired_wrong_key_and_tampered_claims(
         (
             f'{{"sub":"x","username":"x","jti":"j","iat":{int(time.time())},'
             f'"exp":{int(time.time()) + 600},"token_type":"access"}}'
-        ).encode("utf-8")
+        ).encode()
     ).rstrip(b"=")
     signing_input = hs_header + b"." + hs_payload
     hs_sig = base64.urlsafe_b64encode(

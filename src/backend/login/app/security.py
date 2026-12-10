@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import base64
+import hmac
+import time
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-import hmac
 from pathlib import Path
-import time
 from typing import Any
-import uuid
 
+import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-import jwt
 
 from .config import Settings
 

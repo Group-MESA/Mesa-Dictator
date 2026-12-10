@@ -243,7 +243,7 @@ def test_team_management_rewards_battle_context_and_internal_logs(
 
     val_foreign = client.post(
         "/team/validate",
-        json={"card_instance_ids": cards_a[:4] + [cards_b[0]]},
+        json={"card_instance_ids": [*cards_a[:4], cards_b[0]]},
         headers=headers_a,
     )
     assert val_foreign.status_code == 200
@@ -266,7 +266,7 @@ def test_team_management_rewards_battle_context_and_internal_logs(
     assert (
         client.put(
             "/team",
-            json={"card_instance_ids": cards_a[:4] + [cards_b[0]]},
+            json={"card_instance_ids": [*cards_a[:4], cards_b[0]]},
             headers=headers_a,
         ).status_code
         == 403

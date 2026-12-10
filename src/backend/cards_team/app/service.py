@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import secrets
 from dataclasses import dataclass
 from pathlib import Path
-import secrets
 from typing import Any
 
 from .catalog import CardCatalog, CatalogCard

@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterator
 from pathlib import Path
-import sys
-from typing import Any
+from typing import Any, Self
 
+import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
@@ -91,7 +91,7 @@ class FakeAsyncPipeline:
         self._client = client
         self._ops: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
 
-    async def __aenter__(self) -> FakeAsyncPipeline:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, exc_type: object, exc: object, tb: object) -> None:

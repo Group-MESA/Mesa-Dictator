@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections import deque
-from collections.abc import Mapping
 import copy
-from datetime import UTC, datetime
 import re
 import threading
+from collections import deque
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 from .config import DEFAULT_LOG_BUFFER_MAXLEN

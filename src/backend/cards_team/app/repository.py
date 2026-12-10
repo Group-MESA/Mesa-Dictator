@@ -8,10 +8,10 @@ Every SQL statement uses parameterized `?` placeholders exclusively.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-import uuid
 
 import aiosqlite
 
@@ -19,11 +19,11 @@ from .security import AppError, decrypt_json_for_user, encrypt_json_for_user
 
 
 def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _aad(table: str, user_id: str, record_id: str) -> bytes:
-    return f"cards_team:{table}:{user_id}:{record_id}".encode("utf-8")
+    return f"cards_team:{table}:{user_id}:{record_id}".encode()
 
 
 class CardsTeamRepository:

@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi.testclient import TestClient
 import httpx
 import yaml
+from fastapi.testclient import TestClient
 
 from src.backend.login.app.config import Settings
 from src.backend.login.app.log_buffer import AuditLogBuffer

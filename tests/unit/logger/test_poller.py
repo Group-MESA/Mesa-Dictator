@@ -7,7 +7,7 @@ polling, cursor updates, duplicate handling, error isolation, and DB failures.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -473,7 +473,7 @@ def test_poller_skips_malformed_item_and_supports_start_stop_lifecycle(
                     {"event_id": True, "timestamp": "2026-12-04T12:00:00Z", "event_type": "BAD"},
                     {
                         "event_id": 3,
-                        "timestamp": datetime(2026, 12, 4, 12, 0, 0, tzinfo=timezone.utc).isoformat(),
+                        "timestamp": datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC).isoformat(),
                         "event_type": "LOGIN_OK",
                         "user_id": "u-5",
                     },
@@ -512,7 +512,7 @@ def test_poller_cursor_is_monotonic_when_target_reports_lower_cursor(
         repo.update_cursor(
             "gateway",
             25,
-            datetime(2026, 12, 4, 12, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC),
         )
     )
 

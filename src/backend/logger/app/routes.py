@@ -15,7 +15,12 @@ from .schemas import (
     ServiceName,
     ServicePollStatus,
 )
-from .security import AppError, AuthPrincipal, require_internal_token, resolve_logs_principal
+from .security import (
+    AppError,
+    AuthPrincipal,
+    require_internal_token,
+    resolve_logs_principal,
+)
 
 router = APIRouter()
 

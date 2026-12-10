@@ -5,14 +5,14 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 import hashlib
 import json
 import logging
 import math
 import ssl
 import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -104,7 +104,7 @@ def compute_bit_positions(
     _validate_bloom_params(bit_size, hash_count, salt)
     positions: list[int] = []
     for idx in range(hash_count):
-        digest = hashlib.sha256(f"{salt}:{idx}:{item}".encode("utf-8")).digest()
+        digest = hashlib.sha256(f"{salt}:{idx}:{item}".encode()).digest()
         positions.append(int.from_bytes(digest[:8], "big") % bit_size)
     return tuple(positions)
 
@@ -336,9 +336,7 @@ class RegistrationBloomClient:
                     or (now_locked - latest.fetched_at)
                     >= self._settings.bf_ttl_seconds
                 )
-                if not is_stale and latest is not None and self._last_refresh_seq > seq_before_ttl:
-                    snapshot = latest
-                elif not is_stale and latest is not None and snapshot is None:
+                if (not is_stale and latest is not None and self._last_refresh_seq > seq_before_ttl) or (not is_stale and latest is not None and snapshot is None):
                     snapshot = latest
                 else:
                     snapshot = await self._refresh_unlocked(request_id=request_id)

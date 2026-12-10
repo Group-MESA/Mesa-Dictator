@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -203,7 +203,7 @@ def test_sanitize_value_truncates_at_max_depth() -> None:
 def test_normalize_raw_event_valid_and_spoofed_service_overridden() -> None:
     """Valid events are cleaned and a fake 'service' field in the payload is ignored."""
     raw_jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1MSJ9.abc123"
-    ingested_at = datetime(2026, 12, 4, 12, 30, 0, tzinfo=timezone.utc)
+    ingested_at = datetime(2026, 12, 4, 12, 30, 0, tzinfo=UTC)
     raw_event = {
         "service": "login",  # Spoofed service name must be ignored
         "event_id": 42,
@@ -227,7 +227,7 @@ def test_normalize_raw_event_valid_and_spoofed_service_overridden() -> None:
     # Service always comes from the polled target ("gateway"), not from raw_event.
     assert normalized.service == "gateway"
     assert normalized.event_id == 42
-    assert normalized.timestamp == datetime(2026, 12, 4, 12, 0, 0, tzinfo=timezone.utc)
+    assert normalized.timestamp == datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC)
     assert normalized.event_type == "AUTH_CHECK"
     assert normalized.level == "WARN"
     assert normalized.user_id == "user-123"
@@ -260,7 +260,7 @@ def test_normalize_raw_event_naive_timestamp_becomes_utc() -> None:
         },
     )
     assert normalized is not None
-    assert normalized.timestamp == datetime(2026, 12, 4, 10, 15, 0, tzinfo=timezone.utc)
+    assert normalized.timestamp == datetime(2026, 12, 4, 10, 15, 0, tzinfo=UTC)
     assert normalized.level == "INFO"
     assert normalized.ingested_at.tzinfo is not None
 

@@ -15,6 +15,7 @@ import tempfile
 import unittest
 import uuid
 from pathlib import Path
+from typing import Any
 
 import jwt
 
@@ -187,9 +188,8 @@ class TestGatewayConfig(unittest.TestCase):
                 {"UPSTREAM_TIMEOUT_SECONDS": "inf"},
                 {"UPSTREAM_TIMEOUT_SECONDS": "-1"},
             ):
-                with self.subTest(bad_extra=bad_extra):
-                    with self.assertRaises(ConfigError):
-                        load_settings({**base_env, **bad_extra})
+                with self.subTest(bad_extra=bad_extra), self.assertRaises(ConfigError):
+                    load_settings({**base_env, **bad_extra})
 
     def test_load_settings_succeeds_with_compose_style_env_and_temp_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -228,9 +228,8 @@ class TestGatewayConfig(unittest.TestCase):
     def test_upstream_base_url_rejects_logger_and_unknown_service(self) -> None:
         settings = GatewaySettings()
         for bad_service in ("logger", "unknown", ""):
-            with self.subTest(service=bad_service):
-                with self.assertRaises(ConfigError):
-                    settings.upstream_base_url(bad_service)
+            with self.subTest(service=bad_service), self.assertRaises(ConfigError):
+                settings.upstream_base_url(bad_service)
 
     def test_load_settings_supports_token_file_and_inline_escaped_jwt_pem(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -276,9 +275,8 @@ class TestGatewayConfig(unittest.TestCase):
                     "UPSTREAM_TIMEOUT_SECONDS": "not-a-float",
                 },
             ):
-                with self.subTest(bad_env=bad_env):
-                    with self.assertRaises(ConfigError):
-                        load_settings(bad_env)
+                with self.subTest(bad_env=bad_env), self.assertRaises(ConfigError):
+                    load_settings(bad_env)
 
     def test_load_settings_rejects_corrupted_or_non_rsa_jwt_public_key(self) -> None:
         from cryptography.hazmat.primitives import serialization
@@ -496,7 +494,7 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
         if repo_root not in sys.path:
             sys.path.append(repo_root)
         try:
-            from src.backend.logger.app.sanitizer import (  # noqa: E402
+            from src.backend.logger.app.sanitizer import (
                 normalize_raw_event as logger_normalize_raw_event,
             )
         except ImportError:

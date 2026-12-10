@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 import logging
-from typing import Any
 import uuid
+from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -102,11 +102,13 @@ def create_app(
             active_settings = load_settings()
             fastapi_app.state.settings = active_settings
 
-        if getattr(fastapi_app.state, "jwt_public_key_pem", None) is None:
-            if active_settings.jwt_public_key_path.is_file():
-                fastapi_app.state.jwt_public_key_pem = (
-                    active_settings.jwt_public_key_path.read_text(encoding="utf-8")
-                )
+        if (
+            getattr(fastapi_app.state, "jwt_public_key_pem", None) is None
+            and active_settings.jwt_public_key_path.is_file()
+        ):
+            fastapi_app.state.jwt_public_key_pem = (
+                active_settings.jwt_public_key_path.read_text(encoding="utf-8")
+            )
 
         active_catalog: CardCatalog | None = getattr(fastapi_app.state, "catalog", None)
         if active_catalog is None:

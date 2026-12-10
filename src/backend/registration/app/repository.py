@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-import json
 
 import aiosqlite
 from redis.asyncio import Redis
@@ -171,9 +171,11 @@ class RegistrationRepository:
 
     async def _fetch_all_usernames(self) -> list[str]:
         """Load all registered usernames from SQLite for Bloom reconstruction."""
-        async with self._connect_db() as conn:
-            async with conn.execute(_SELECT_ALL_USERNAMES_SQL) as cursor:
-                rows = await cursor.fetchall()
+        async with (
+            self._connect_db() as conn,
+            conn.execute(_SELECT_ALL_USERNAMES_SQL) as cursor,
+        ):
+            rows = await cursor.fetchall()
         return [str(row[0]) for row in rows]
 
     async def _rebuild_bloom_unlocked(self) -> BloomFilterSnapshot:
@@ -274,9 +276,11 @@ class RegistrationRepository:
         self, username: str
     ) -> StoredUserCrypto | None:
         """Load stored cryptographic artifacts for a username via parameterized SQL."""
-        async with self._connect_db() as conn:
-            async with conn.execute(_SELECT_USER_CRYPTO_SQL, (username,)) as cursor:
-                row = await cursor.fetchone()
+        async with (
+            self._connect_db() as conn,
+            conn.execute(_SELECT_USER_CRYPTO_SQL, (username,)) as cursor,
+        ):
+            row = await cursor.fetchone()
 
         match row:
             case None:

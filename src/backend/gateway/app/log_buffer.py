@@ -11,9 +11,9 @@ Fully aligned with the `logger` service contract (`src/backend/logger/app/poller
 from __future__ import annotations
 
 import asyncio
-from collections import deque
-from datetime import datetime, timezone
 import re
+from collections import deque
+from datetime import UTC, datetime
 from typing import Any
 
 SENSITIVE_KEYS: frozenset[str] = frozenset(
@@ -181,7 +181,7 @@ class AuditLogBuffer:
 
         event: dict[str, Any] = {
             "event_id": self._seq,
-            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "service": self.service_name,
             "level": level.strip().upper() if level and level.strip() else "INFO",
             "event_type": event_type.strip(),

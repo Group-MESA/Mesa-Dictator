@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from .campaigns import CAMPAIGN_STAGES, MAX_CAMPAIGN_STAGE, get_stage, roll_reward_card
@@ -26,7 +26,7 @@ from .security import AppError, AuthenticatedUser
 
 
 def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _to_snapshot(state: dict[str, Any]) -> DuelStateSnapshot:
@@ -133,7 +133,7 @@ class DuelsService:
     async def list_encounters(self, *, user: AuthenticatedUser) -> EncountersListResponse:
         progress = await self._repo.get_progress(user.user_id)
         highest = int(progress["highest_unlocked_stage"])
-        completed_set = set(int(s) for s in progress["completed_stages"])
+        completed_set = {int(s) for s in progress["completed_stages"]}
 
         summaries: list[EncounterSummary] = []
         for stage in CAMPAIGN_STAGES:

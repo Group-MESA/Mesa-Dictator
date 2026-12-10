@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
-from functools import lru_cache
 import hashlib
 import hmac
 import os
+from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Annotated
 
 from argon2 import PasswordHasher, Type
@@ -129,12 +129,12 @@ def derive_kek(
 
 def _dek_aad(user_id: str) -> bytes:
     """Return authenticated associated data binding a wrapped DEK to its owner."""
-    return f"registration:dek:{user_id}".encode("utf-8")
+    return f"registration:dek:{user_id}".encode()
 
 
 def _email_aad(user_id: str) -> bytes:
     """Return authenticated associated data binding encrypted email to its owner."""
-    return f"registration:email:{user_id}".encode("utf-8")
+    return f"registration:email:{user_id}".encode()
 
 
 def wrap_user_dek(

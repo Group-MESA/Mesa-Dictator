@@ -32,7 +32,7 @@ def _apply_security_headers(response: Response, *, request_id: str, path: str) -
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Request-ID"] = request_id
-    if path.startswith("/api/v1/auth/") or path.startswith("/internal/"):
+    if path.startswith(("/api/v1/auth/", "/internal/")):
         response.headers["Cache-Control"] = "no-store"
     elif path.startswith(_PRIVATE_NO_STORE_PREFIXES):
         response.headers.setdefault("Cache-Control", "no-store")

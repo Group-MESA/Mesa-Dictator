@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi.testclient import TestClient
 import yaml
+from fastapi.testclient import TestClient
 
 from src.backend.registration.app.config import Settings
 from src.backend.registration.app.log_buffer import AuditLogBuffer

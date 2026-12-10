@@ -16,12 +16,12 @@ import base64
 import datetime
 import ipaddress
 import os
-from pathlib import Path
 import secrets
 import shutil
 import stat
 import subprocess
 import sys
+from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -96,7 +96,7 @@ def build_ca_certificate(ca_key: rsa.RSAPrivateKey) -> x509.Certificate:
     """Create a self-signed X.509 v3 root CA certificate valid for 3650 days."""
     # Build identical subject and issuer names for the self-signed root CA.
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, CA_COMMON_NAME)])
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     ca_public_key = ca_key.public_key()
 
     # Configure CA constraints, key usage, and subject key identifier extensions.
@@ -145,7 +145,7 @@ def build_service_certificate(
     """Create a CA-signed X.509 v3 TLS server certificate for one service."""
     # Set the CommonName to the Compose service name and capture current UTC time.
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, service_name)])
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     service_public_key = service_key.public_key()
     ca_public_key = ca_key.public_key()
 

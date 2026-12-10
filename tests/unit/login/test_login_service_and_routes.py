@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 import json
 import time
 import uuid
+from datetime import UTC, datetime
 
-from fastapi.testclient import TestClient
 import httpx
 import jwt
-import pytest
+from fastapi.testclient import TestClient
 
 from src.backend.logger.app.sanitizer import normalize_raw_event
 from src.backend.login.app.bloom_client import INTERNAL_TOKEN_HEADER
@@ -94,7 +93,7 @@ def _make_client(
 def test_health_security_headers_and_request_id(
     login_settings: Settings, fake_redis: FakeAsyncRedis
 ) -> None:
-    client, _, _, http_client = _make_client(login_settings, fake_redis)
+    client, _, _, _ = _make_client(login_settings, fake_redis)
     with client:
         ok = client.get("/health", headers={"X-Request-ID": "req-login-01"})
         assert ok.status_code == 200

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from src.backend.logger.app.sanitizer import normalize_raw_event
 from src.backend.registration.app.bloom import BloomFilter, BloomFilterSnapshot

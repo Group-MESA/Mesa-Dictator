@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -57,7 +57,7 @@ def _assert_security_headers(response: httpx.Response) -> None:
 
 def _seed_sample_events(repo: InMemoryLogRepository) -> None:
     """Insert four test events across two users and one system event without a user."""
-    base_ts = datetime(2026, 12, 4, 12, 0, 0, tzinfo=timezone.utc)
+    base_ts = datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC)
     # Events 1-2 belong to user-a, event 3 to user-b, and event 4 has user_id=None.
     events = [
         LogEvent(
@@ -125,7 +125,7 @@ def test_health_connected_and_degraded(
     # Seed cursor state for gateway; unpolled services (like login) should still show cursor 0.
     asyncio.run(
         repo.update_cursor(
-            "gateway", 15, datetime(2026, 12, 4, 12, 5, 0, tzinfo=timezone.utc)
+            "gateway", 15, datetime(2026, 12, 4, 12, 5, 0, tzinfo=UTC)
         )
     )
     app = create_app(settings=logger_settings, repo=repo)

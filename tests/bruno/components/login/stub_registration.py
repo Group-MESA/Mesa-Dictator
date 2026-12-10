@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import hmac
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, Request, status

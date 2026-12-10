@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import uuid
+from pathlib import Path
 
 from src.backend.cards_team.app.catalog import CardCatalog
 from src.backend.cards_team.app.log_buffer import AuditLogBuffer
@@ -59,7 +59,7 @@ def test_evaluate_team_rules_match_case_branches() -> None:
     # Card not owned -> 403 CARD_NOT_OWNED.
     unowned = evaluate_team_rules(
         owned_instance_ids=owned_set,
-        candidate_ids=owned[:4] + [foreign_id],
+        candidate_ids=[*owned[:4], foreign_id],
     )
     assert unowned.valid is False
     assert unowned.status_code == 403

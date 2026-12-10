@@ -8,7 +8,7 @@ import shutil
 import stat
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -173,7 +173,7 @@ def test_jwt_rs256_sign_and_verify_round_trip(tmp_path: Path) -> None:
     public_pem = (tmp_path / "jwt_public.pem").read_text(encoding="utf-8")
 
     # Build a sample authentication claim set and sign it using RS256.
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": "user-1234",
         "jti": "jti-roundtrip-check",

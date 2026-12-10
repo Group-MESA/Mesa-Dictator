@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-import hashlib
 
 from .config import (
     DEFAULT_BF_BIT_SIZE,
@@ -36,7 +36,7 @@ def compute_bit_positions(
     _validate_parameters(bit_size, hash_count, salt)
     positions: list[int] = []
     for idx in range(hash_count):
-        digest = hashlib.sha256(f"{salt}:{idx}:{item}".encode("utf-8")).digest()
+        digest = hashlib.sha256(f"{salt}:{idx}:{item}".encode()).digest()
         positions.append(int.from_bytes(digest[:8], "big") % bit_size)
     return tuple(positions)
 

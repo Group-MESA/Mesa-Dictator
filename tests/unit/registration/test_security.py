@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 import uuid
 
+import pytest
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import pytest
 
 from src.backend.registration.app.config import DEFAULT_PBKDF2_ITERATIONS, Settings
 from src.backend.registration.app.security import (
@@ -79,7 +79,7 @@ def test_derive_kek_and_wrap_unwrap_aad() -> None:
 
     short_nonce = os.urandom(12)
     short_ct = AESGCM(kek).encrypt(
-        short_nonce, b"not-32-bytes", f"registration:dek:{uid}".encode("utf-8")
+        short_nonce, b"not-32-bytes", f"registration:dek:{uid}".encode()
     )
     with pytest.raises(ValueError, match="Unwrapped user_dek must be 32 bytes"):
         unwrap_user_dek(short_ct, short_nonce, kek, user_id=uid)

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import math
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
-import math
-import os
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 

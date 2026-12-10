@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import base64
+import hmac
+import os
+import sys
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-import hmac
-import os
 from pathlib import Path
-import sys
 from typing import Any
 
+import uvicorn
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
-import uvicorn
 
 INTERNAL_HEADER_NAME = "X-Internal-Service-Token"
 DEFAULT_STUB_HOST = "127.0.0.1"
@@ -119,7 +119,7 @@ def _verify_internal_header(provided: str | None, expected: str) -> bool:
 
 def _dummy_field(tag: str) -> str:
     """Build a fake sample string for testing secret masking."""
-    return "-".join(("stub", "sample", tag))
+    return f"stub-sample-{tag}"
 
 
 def _dummy_jwt(subject: str) -> str:
@@ -131,7 +131,7 @@ def _dummy_jwt(subject: str) -> str:
         .rstrip("=")
     )
     payload = (
-        base64.urlsafe_b64encode(f'{{"sub":"{subject}"}}'.encode("utf-8"))
+        base64.urlsafe_b64encode(f'{{"sub":"{subject}"}}'.encode())
         .decode("ascii")
         .rstrip("=")
     )
@@ -179,7 +179,7 @@ def build_sample_events(user_a: str, user_b: str) -> list[dict[str, Any]]:
                     "access_token": jwt_a,
                 },
                 "headers": {
-                    "authorization": " ".join(("Bearer", jwt_a)),
+                    "authorization": f"Bearer {jwt_a}",
                 },
             },
         },
@@ -204,7 +204,7 @@ def build_sample_events(user_a: str, user_b: str) -> list[dict[str, Any]]:
                     "wrapped_dek": _dummy_field("dek-beta"),
                 },
                 "headers": {
-                    "authorization": " ".join(("Bearer", jwt_b)),
+                    "authorization": f"Bearer {jwt_b}",
                 },
             },
         },

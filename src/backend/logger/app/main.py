@@ -90,11 +90,13 @@ def create_app(
             fastapi_app.state.settings = active_settings
 
         # 2. Cache the RSA public key in memory so JWT checks avoid reading disk per request.
-        if getattr(fastapi_app.state, "jwt_public_key_pem", None) is None:
-            if active_settings.jwt_public_key_path.is_file():
-                fastapi_app.state.jwt_public_key_pem = (
-                    active_settings.jwt_public_key_path.read_text(encoding="utf-8")
-                )
+        if (
+            getattr(fastapi_app.state, "jwt_public_key_pem", None) is None
+            and active_settings.jwt_public_key_path.is_file()
+        ):
+            fastapi_app.state.jwt_public_key_pem = (
+                active_settings.jwt_public_key_path.read_text(encoding="utf-8")
+            )
 
         # 3. Connect MongoDB repository unless a test double was already attached.
         active_repo: LogRepositoryProtocol | None = getattr(fastapi_app.state, "repo", None)

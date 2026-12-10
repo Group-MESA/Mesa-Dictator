@@ -5,18 +5,22 @@ All state and action transitions are dispatched with Python 3.12 `match ... case
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any
 import uuid
+from datetime import UTC, datetime
+from typing import Any
 
 from .campaigns import CampaignStage
 from .catalog import CardCatalog, CatalogCard
-from .combat import apply_end_of_turn_passives, calculate_damage, recalculate_board_stats
+from .combat import (
+    apply_end_of_turn_passives,
+    calculate_damage,
+    recalculate_board_stats,
+)
 from .security import AppError
 
 
 def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _make_player_battle_card(card: dict[str, Any], *, slot: int) -> dict[str, Any]:

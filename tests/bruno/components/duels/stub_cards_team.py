@@ -3,16 +3,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import hmac
 import json
 import os
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-import uuid
 
-from fastapi import FastAPI, Header, HTTPException
 import uvicorn
+from fastapi import FastAPI, Header, HTTPException
 
 app = FastAPI(
     title="Cards & Team Stub (Duels Component Tests)",
@@ -46,7 +46,7 @@ async def battle_context(
 ) -> dict[str, Any]:
     expected, by_id, instance_ids = _load_state()
     _check_token(x_internal_service_token, expected)
-    now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    now_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     # 5 sturdy cards so ATTACK + SWAP_CARD stay in PlayerTurn cleanly before ESCAPE.
     chosen_cards = ["hitler", "mussolini", "stalin", "mao_zedong", "castro"]
     team = []

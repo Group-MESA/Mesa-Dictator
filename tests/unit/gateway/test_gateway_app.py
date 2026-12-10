@@ -17,10 +17,11 @@ import secrets
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+from unittest.mock import patch
 
 try:
     from .conftest import (
@@ -42,9 +43,8 @@ ensure_gateway_on_syspath()
 try:
     import fastapi  # noqa: F401
     import httpx
-    from fastapi.testclient import TestClient
-
     from app.main import create_app
+    from fastapi.testclient import TestClient
 
     FASTAPI_AVAILABLE = True
 except ImportError:
@@ -60,6 +60,8 @@ if str(REPO_ROOT) not in sys.path:
 try:
     from src.backend.cards_team.app.config import (
         DEFAULT_AVATAR_MAX_BYTES as CARDS_TEAM_AVATAR_MAX_BYTES,
+    )
+    from src.backend.cards_team.app.config import (
         Settings as CardsTeamSettings,
     )
     from src.backend.cards_team.app.main import create_app as create_cards_team_app
@@ -1108,14 +1110,15 @@ class TestGatewayApp(unittest.TestCase):
         )
 
     def test_production_lifespan_loads_env_and_closes_managed_http_client(self) -> None:
+        import datetime
+
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
-        import datetime
 
         ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         subject = issuer = x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, "mesa-test-ca")])
-        now = datetime.datetime.now(datetime.timezone.utc)
+        now = datetime.datetime.now(datetime.UTC)
         ca_cert = (
             x509.CertificateBuilder()
             .subject_name(subject)

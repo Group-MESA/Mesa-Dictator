@@ -39,9 +39,11 @@ async def test_initialize_creates_wal_schema_and_empty_bloom(
     bf = BloomFilter.from_snapshot(snap)
     assert bf.to_bytes() == b"\x00" * (test_settings.bf_bit_size // 8)
 
-    async with aiosqlite.connect(test_settings.sqlite_path) as conn:
-        async with conn.execute("PRAGMA journal_mode;") as cursor:
-            row = await cursor.fetchone()
+    async with (
+        aiosqlite.connect(test_settings.sqlite_path) as conn,
+        conn.execute("PRAGMA journal_mode;") as cursor,
+    ):
+        row = await cursor.fetchone()
     assert row is not None and str(row[0]).lower() == "wal"
 
 

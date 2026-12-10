@@ -11,10 +11,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import contextlib
 import datetime
 import ipaddress
 import os
-from pathlib import Path
 import secrets
 import shutil
 import signal
@@ -27,12 +27,13 @@ import threading
 import time
 import urllib.request
 import uuid
+from pathlib import Path
 
+import jwt
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
-import jwt
 
 COLLECTION_DIR = Path(__file__).resolve().parent
 REPO_ROOT = COLLECTION_DIR.parents[3]
@@ -129,10 +130,8 @@ class _MiniRedisServer:
             async with self._server:
                 await self._server.serve_forever()
 
-        try:
+        with contextlib.suppress(Exception):
             self._loop.run_until_complete(_serve())
-        except Exception:
-            pass
 
     def start(self) -> None:
         self._thread.start()
@@ -189,7 +188,7 @@ def _issue_cert(
 
 
 def _generate_materials(work_dir: Path) -> dict[str, Path | str | list[str]]:
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "MESA-Duels-Bruno-CA")])
     ca_cert = (
@@ -400,7 +399,8 @@ def main(argv: list[str] | None = None) -> int:
                     print("\n[duels] Stopping servers...")
                 return 0
 
-            bru_cmd = _resolve_bruno_command() + [
+            bru_cmd = [
+                *_resolve_bruno_command(),
                 "run",
                 "--env",
                 "local",

@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import base64
-from pathlib import Path
 import sqlite3
 import uuid
+from pathlib import Path
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
-from src.backend.cards_team.app.config import ConfigurationError, decode_master_key, load_settings
+from src.backend.cards_team.app.config import (
+    ConfigurationError,
+    decode_master_key,
+    load_settings,
+)
 from src.backend.cards_team.app.security import (
     AppError,
     decode_access_jwt,
@@ -77,7 +81,7 @@ def test_hkdf_per_user_key_isolation_and_aes_gcm_roundtrip(master_key_bytes: byt
     assert key_a1 != key_b
 
     payload = {"faction": "DX", "username": "enrico", "stats": {"wins": 3}}
-    aad = f"cards_team:players:{user_a}:{user_a}".encode("utf-8")
+    aad = f"cards_team:players:{user_a}:{user_a}".encode()
     nonce, ciphertext = encrypt_json_for_user(master_key_bytes, user_a, payload, aad=aad)
 
     assert b"enrico" not in ciphertext

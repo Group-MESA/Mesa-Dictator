@@ -17,7 +17,6 @@ import argparse
 import datetime
 import ipaddress
 import os
-from pathlib import Path
 import secrets
 import shutil
 import signal
@@ -27,6 +26,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -96,7 +96,7 @@ def _write_server_cert(
 
 def _generate_ephemeral_materials(work_dir: Path) -> dict[str, Path | str]:
     """Generate ephemeral CA, TLS certs (registration + login), RS256 keys, and token."""
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "MESA-Bruno-Login-CA")])
@@ -385,7 +385,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
 
             base_cmd, bin_dir = _resolve_bruno_command()
-            bru_cmd = base_cmd + [
+            bru_cmd = [
+                *base_cmd,
                 "run",
                 "--env",
                 "local",

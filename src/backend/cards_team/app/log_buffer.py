@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections import deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -34,7 +34,7 @@ class AuditLogBuffer:
             event: dict[str, Any] = {
                 "event_id": self._last_id,
                 "event_type": event_type,
-                "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
                 "level": level.upper(),
                 "user_id": user_id,
                 "request_id": request_id,

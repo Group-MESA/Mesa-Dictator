@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import secrets
 import sys
-from typing import Any
 import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
+import jwt
+import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 from fastapi.testclient import TestClient
-import jwt
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
@@ -48,7 +48,7 @@ def _generate_rsa_pair() -> tuple[str, str]:
 def _generate_ca_pem() -> str:
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "MESA-Duels-Test-CA")])
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cert = (
         x509.CertificateBuilder()
         .subject_name(name)
@@ -78,7 +78,7 @@ class JWTHelper:
         self._wrong_private_key_pem = wrong_private_key_pem
 
     def valid(self, sub: str, username: str = "enrico") -> str:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         payload = {
             "sub": sub,
             "username": username,
@@ -141,7 +141,7 @@ class FakeCardsTeamClient:
         chosen_ids = card_ids or ["hitler", "mussolini", "stalin", "mao_zedong", "castro"]
         team: list[dict[str, Any]] = []
         instance_ids: list[str] = []
-        now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        now_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
         for cid in chosen_ids:
             card = self._catalog.get_card(cid)
             assert card is not None

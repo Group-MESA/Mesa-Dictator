@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-import sys
-from typing import Any
+from typing import Any, Self
 
 import pytest
 
@@ -55,7 +55,7 @@ class FakeAsyncPipeline:
         self._client = client
         self._ops: list[tuple[str, tuple[Any, ...]]] = []
 
-    async def __aenter__(self) -> FakeAsyncPipeline:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, exc_type: object, exc: object, tb: object) -> None:

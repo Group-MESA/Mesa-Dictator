@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 import logging
-from typing import Any
 import uuid
+from contextlib import asynccontextmanager
+from typing import Any
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-import httpx
 from redis.asyncio import Redis
 from starlette.exceptions import HTTPException as StarletteHTTPException
 

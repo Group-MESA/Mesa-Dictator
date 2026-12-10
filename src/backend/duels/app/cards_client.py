@@ -8,7 +8,7 @@ from typing import Any, Protocol
 import httpx
 
 from .config import Settings
-from .security import AppError, INTERNAL_HEADER_NAME
+from .security import INTERNAL_HEADER_NAME, AppError
 
 
 class CardsTeamClientProtocol(Protocol):
@@ -127,7 +127,7 @@ class CardsTeamClient:
             ) from exc
 
         match (response.status_code, body):
-            case (200, {"duel_id": str(), "outcome": str(), **rest}):
+            case (200, {"duel_id": str(), "outcome": str()}):
                 return body
             case (status_code, {"error": {"code": str(err_code), "message": str(err_msg)}}):
                 raise AppError(
