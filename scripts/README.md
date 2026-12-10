@@ -1,7 +1,7 @@
 # Script di Provisioning & Segreti (`scripts/`)
 
 **Owner**: Mario Stabile *(Infrastruttura, Segreti & `compose.yaml`)*  
-**Riferimenti**: [GUIDELINE.md](../GUIDELINE.md) · [compose.yaml](../compose.yaml) · [test_generate_secrets.py](../tests/unit/infra/test_generate_secrets.py)
+**Riferimenti**: [GUIDELINE.md](../GUIDELINE.md) · [compose.yaml](../compose.yaml) · [test_generate_secrets.py](../tests/system/test_generate_secrets.py)
 
 Questa directory contiene gli script per generare in locale tutto il materiale crittografico e le variabili d'ambiente richieste dallo stack backend di **Monster Tamers**. Tutti gli artefatti vengono scritti in `./secrets/` (directory esclusa da Git) e non devono mai essere committati.
 
@@ -13,6 +13,7 @@ Questa directory contiene gli script per generare in locale tutto il materiale c
 | :--- | :--- |
 | [generate_secrets.sh](./generate_secrets.sh) | Wrapper Bash (`set -euo pipefail`): individua la root del repository, entra nella directory di progetto per rilevare `.venv` tramite `uv` e invoca `generate_secrets.py` inoltrando tutti gli argomenti CLI. |
 | [generate_secrets.py](./generate_secrets.py) | Implementazione Python (`cryptography`, `secrets`) che genera CA self-signed, certificati TLS dei 6 microservizi, coppia JWT `RS256` e `backend.env`. |
+| [run_tests.sh](./run_tests.sh) | Runner modulare per eseguire test per singolo servizio/componente (`unit`, `component`, `service`, `system`, `integration`, `lint`, `security`) fino alla pipeline completa (`pipeline`). |
 
 ---
 
@@ -105,8 +106,8 @@ Tutti i microservizi Python girano nei container come `USER appuser` (`UID 10001
 ## 6. Verifica
 
 ```bash
-# Test unitari dedicati (esecuzione temporanea in tmp_path, nessun impatto su ./secrets/)
-uv run --with pytest==9.2.0 pytest tests/unit/infra -v
+# System test dedicati (esecuzione temporanea in tmp_path, nessun impatto su ./secrets/)
+./scripts/run_tests.sh system -v
 
 # Scansione sicurezza statica sullo script
 uv run --with bandit==1.9.4 bandit -r scripts -ll -ii

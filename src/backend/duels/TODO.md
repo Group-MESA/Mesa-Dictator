@@ -48,6 +48,6 @@
   - `GET /health`, `GET /encounters`, `POST /duels`, `GET /duels/active`, `GET /duels/history`, `GET /duels/history/{duel_id}`, `GET /duels/{duel_id}`, `POST /duels/{duel_id}/action`, `GET /internal/logs`.
 
 ## 6. Verifica & Testing
-- [x] Unit test in `tests/unit/duels/`: FSM completa (incluso `WaitReplacement` + `ESCAPE`), faction bonus solo con tavolo omogeneo, 4 passive Lv.3, sblocco progressivo fino a `stage_8` Boss + ripetibilità stage, recovery da checkpoint SQLite dopo simulato svuotamento Redis.
-- [x] Bruno component tests in `tests/bruno/components/duels/` (`2xx` e `4xx` per ogni endpoint con stub di `cards_team`).
-- [x] Eseguire `uv run pytest tests/unit/duels` e `uv run bandit -r src/backend/duels/app -ll`.
+- [x] Unit test in `src/backend/duels/tests/unit/`: FSM completa (incluso `WaitReplacement` + `ESCAPE`), faction bonus solo con tavolo omogeneo, 4 passive Lv.3, sblocco progressivo fino a `stage_8` Boss + ripetibilità stage, recovery da checkpoint SQLite dopo simulato svuotamento Redis.
+- [x] Bruno component tests in `src/backend/duels/tests/component/` (`2xx` e `4xx` per ogni endpoint con stub di `cards_team`).
+- [x] Eseguire `./scripts/run_tests.sh service duels` e `./scripts/run_tests.sh security duels`.

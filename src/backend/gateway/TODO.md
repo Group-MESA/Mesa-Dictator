@@ -35,6 +35,6 @@
 - [x] **Non** esporre rotte verso `logger` (mantiene il DAG aciclico!).
 
 ## 5. Verifica & Testing
-- [x] Scrivere unit test in `tests/unit/gateway/` (rate limiter, verifica JWT valido/scaduto/revocato, mapping errori con `match ... case`, `X-Request-ID`).
-- [ ] Collaborare con il team per completare `tests/bruno/integration/` e `tests/locust/locustfile.py` puntando solo a `https://localhost:8443`.
-- [x] Eseguire `uv run pytest tests/unit/gateway` e `uv run bandit -r src/backend/gateway/app -ll`.
+- [x] Scrivere unit test in `src/backend/gateway/tests/unit/` (rate limiter, verifica JWT valido/scaduto/revocato, mapping errori con `match ... case`, `X-Request-ID`).
+- [ ] Collaborare con il team per completare `tests/integration/bruno/` e `tests/system/locust/locustfile.py` puntando solo a `https://localhost:8443`.
+- [x] Eseguire `./scripts/run_tests.sh unit gateway` e `./scripts/run_tests.sh security gateway`.

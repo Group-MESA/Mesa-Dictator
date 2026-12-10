@@ -42,6 +42,6 @@
   - `GET /internal/logs` (`X-Internal-Service-Token`).
 
 ## 6. Verifica & Testing
-- [x] Unit test in `tests/unit/registration/`: Argon2id+pepper, unwrap `user_dek` con password corretta vs errata, cifratura/decifratura `email`, assenza falsi negativi del Bloom Filter.
-- [x] Bruno component tests in `tests/bruno/components/registration/`: almeno un `2xx` e un `4xx` per `/register`, `/internal/bloom-filter`, `/internal/verify-credentials`, `/internal/logs`.
-- [x] Esportare OpenAPI e verificare con `uv run pytest tests/unit/registration` e `uv run bandit -r src/backend/registration/app -ll`.
+- [x] Unit test in `src/backend/registration/tests/unit/`: Argon2id+pepper, unwrap `user_dek` con password corretta vs errata, cifratura/decifratura `email`, assenza falsi negativi del Bloom Filter.
+- [x] Bruno component tests in `src/backend/registration/tests/component/`: almeno un `2xx` e un `4xx` per `/register`, `/internal/bloom-filter`, `/internal/verify-credentials`, `/internal/logs`.
+- [x] Esportare OpenAPI e verificare con `./scripts/run_tests.sh service registration` e `./scripts/run_tests.sh security registration`.

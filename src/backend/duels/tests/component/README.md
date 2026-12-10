@@ -1,4 +1,4 @@
-# Bruno Component Tests — Duels Service (`tests/bruno/components/duels`)
+# Bruno Component Tests — Duels Service (`src/backend/duels/tests/component`)
 
 Suite di component test isolati per **`duels`** (`https://localhost:8004`) con copertura `2xx` e `4xx` su tutti i 9 endpoint di [docs/openapi/duels.yaml](../../../../docs/openapi/duels.yaml).
 
@@ -8,8 +8,8 @@ Lo script [`run_component_tests.sh`](./run_component_tests.sh) avvia automaticam
 
 ```bash
 # Dalla root del repository
-./tests/bruno/components/duels/run_component_tests.sh
+./src/backend/duels/tests/component/run_component_tests.sh
 
 # Modalità Bruno Desktop GUI
-./tests/bruno/components/duels/run_component_tests.sh --keep-alive
+./src/backend/duels/tests/component/run_component_tests.sh --keep-alive
 ```

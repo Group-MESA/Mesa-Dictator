@@ -20,24 +20,24 @@ Per evitare dipendenze da container esterni durante i test di componente:
 
 ```bash
 # Esecuzione isolata standard (HTTPS + stub registration + FakeAsyncRedis)
-./tests/bruno/components/login/run_component_tests.sh
+./src/backend/login/tests/component/run_component_tests.sh
 
 # Usando porte custom (es. in parallelo ad altri test) e export report JSON
-./tests/bruno/components/login/run_component_tests.sh --port 18002 --stub-port 18011 --output /tmp/login_report.json
+./src/backend/login/tests/component/run_component_tests.sh --port 18002 --stub-port 18011 --output /tmp/login_report.json
 ```
 
 ### Esecuzione contro un container Redis reale
 
 ```bash
 docker run -d --name login_test_redis -p 127.0.0.1:6379:6379 redis:7.4.1-alpine
-./tests/bruno/components/login/run_component_tests.sh --redis-url redis://127.0.0.1:6379/0
+./src/backend/login/tests/component/run_component_tests.sh --redis-url redis://127.0.0.1:6379/0
 docker rm -f login_test_redis
 ```
 
 ### Esecuzione manuale con Bruno GUI
 
 ```bash
-./tests/bruno/components/login/run_component_tests.sh --keep-alive
+./src/backend/login/tests/component/run_component_tests.sh --keep-alive
 ```
 Il runner stamperà `base_url`, `internal_token` e `ca_cert_path` da configurare nell'environment `local` della GUI Bruno.
 

@@ -86,8 +86,8 @@ Il `LogPoller` interroga `GET https://<target>/internal/logs?since_id=<cursor>&l
 ## 4. Verifica Locale & Component Test
 
 ```bash
-# Unit test Python (87 test isolati in tests/unit/logger)
-uv run --with pytest==9.2.0 pytest tests/unit/logger -v
+# Unit test Python (isolati in src/backend/logger/tests/unit)
+./scripts/run_tests.sh unit logger -v
 
 # Analisi statica Bandit e audit dipendenze
 uv run --with bandit==1.9.4 bandit -r src/backend/logger/app -ll -ii
@@ -98,4 +98,4 @@ docker build -t mesa-logger-dev ./src/backend/logger
 docker inspect --format '{{.Config.User}}' mesa-logger-dev
 ```
 
-Per eseguire i component test Bruno in isolamento con lo stub HTTPS, vedi [tests/bruno/components/logger/README.md](../../../tests/bruno/components/logger/README.md).
+Per eseguire i component test Bruno in isolamento con lo stub HTTPS, vedi [tests/component/README.md](./tests/component/README.md).

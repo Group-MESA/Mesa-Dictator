@@ -46,6 +46,6 @@
   - `GET /internal/players/{user_id}/battle-context`, `POST /internal/players/{user_id}/rewards`, `GET /internal/logs`
 
 ## 5. Verifica & Testing
-- [x] Unit test in `tests/unit/cards_team/`: catalogo 20 carte, validazione team (5 carte, duplicati, non possedute), magic bytes avatar, cifratura/decifratura HKDF+AESGCM, `apply_reward` con `match`.
-- [x] Bruno component tests in `tests/bruno/components/cards_team/` (`2xx` e `4xx` per ogni endpoint).
-- [x] Eseguire `uv run pytest tests/unit/cards_team` e `uv run bandit -r src/backend/cards_team/app -ll`.
+- [x] Unit test in `src/backend/cards_team/tests/unit/`: catalogo 20 carte, validazione team (5 carte, duplicati, non possedute), magic bytes avatar, cifratura/decifratura HKDF+AESGCM, `apply_reward` con `match`.
+- [x] Bruno component tests in `src/backend/cards_team/tests/component/` (`2xx` e `4xx` per ogni endpoint).
+- [x] Eseguire `./scripts/run_tests.sh service cards_team` e `./scripts/run_tests.sh security cards_team`.

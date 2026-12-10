@@ -351,7 +351,7 @@ Tutti gli endpoint pubblici sul **Gateway** usano prefisso `/api/v1/...`. Ogni s
 
 ## 5. Struttura Completa del Testing
 
-- **Unit (`tests/unit/<service>/`)**: `uv run pytest tests/unit` — test su FSM (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`), faction bonus di tavolo omogeneo vs misto, campagna stage `1..8` + Boss, pattern matching `match ... case`, envelope encryption & HKDF, Bloom Filter, buffer log pull.
-- **Bruno Component (`tests/bruno/components/<service>/`)**: tutti e 5 i servizi interni con almeno 1 test `2xx` e 1 test `4xx` per ogni endpoint (inclusi `GET /internal/logs` e `POST /logs/poll-now` su `logger` con stub/mock dei target in isolamento).
-- **Bruno Integration (`tests/bruno/integration/`)**: flusso completo contro `https://localhost:8443` fino a vittoria stage 1 $\rightarrow$ sblocco stage 2, ripetizione stage 1, `ESCAPE` assicurata, ripresa `US-25`, logout/revoca `US-05`.
-- **Locust (`tests/locust/locustfile.py`)**: target esclusivo `https://localhost:8443`.
+- **Unit (`src/backend/<service>/tests/unit/`)**: `./scripts/run_tests.sh unit [service|all]` (`uv run python -m pytest`) — test su FSM (`ATTACK`, `SWAP_CARD`, `CHOOSE_CARD`, `ESCAPE`), faction bonus di tavolo omogeneo vs misto, campagna stage `1..8` + Boss, pattern matching `match ... case`, envelope encryption & HKDF, Bloom Filter, buffer log pull.
+- **Bruno Component (`src/backend/<service>/tests/component/`)**: tutti e 5 i servizi interni con almeno 1 test `2xx` e 1 test `4xx` per ogni endpoint (inclusi `GET /internal/logs` e `POST /logs/poll-now` su `logger` con stub/mock dei target in isolamento), eseguibili con `./scripts/run_tests.sh component [service|all]`.
+- **Bruno Integration (`tests/integration/bruno/`)**: flusso completo contro `https://localhost:8443` fino a vittoria stage 1 $\rightarrow$ sblocco stage 2, ripetizione stage 1, `ESCAPE` assicurata, ripresa `US-25`, logout/revoca `US-05` (`./scripts/run_tests.sh integration`).
+- **System & Locust (`tests/system/`)**: test infrastruttura segreti (`tests/system/test_generate_secrets.py`) e test di carico Locust (`tests/system/locust/locustfile.py`) con target esclusivo `https://localhost:8443`.

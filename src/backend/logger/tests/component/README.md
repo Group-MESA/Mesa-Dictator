@@ -1,4 +1,4 @@
-# Bruno Component Tests — Logger Service (`tests/bruno/components/logger`)
+# Bruno Component Tests — Logger Service (`src/backend/logger/tests/component`)
 
 Suite di component test isolati per il servizio **`logger`** (`https://localhost:8005`) con copertura `2xx` e `4xx` su tutti gli endpoint dichiarati in [docs/openapi/logger.yaml](../../../../docs/openapi/logger.yaml).
 
@@ -35,7 +35,7 @@ Suite di component test isolati per il servizio **`logger`** (`https://localhost
    TLS_CERT_PATH="<path-cert-stub>" \
    TLS_KEY_PATH="<path-key-stub>" \
    STUB_PORT=9443 \
-   uv run python tests/bruno/components/logger/stub_target.py
+   uv run python src/backend/logger/tests/component/stub_target.py
    ```
 4. **Avviare `logger`** puntando `POLL_TARGETS` allo stub:
    ```bash
@@ -49,4 +49,4 @@ Suite di component test isolati per il servizio **`logger`** (`https://localhost
      --ssl-certfile "<path-cert-logger>" \
      --ssl-keyfile "<path-key-logger>"
    ```
-5. **Configurare Bruno** (importando `tests/bruno/components/logger` con CA locale attendibile o verifica SSL locale per test self-signed), valorizzare nell'environment `local` le variabili `internal_token`, `access_token` (JWT `RS256` con `token_type="access"` e `sub` uguale a `STUB_USER_A`) e `jwt_sub`, quindi eseguire le richieste `01` → `09` in sequenza.
+5. **Configurare Bruno** (importando `src/backend/logger/tests/component` con CA locale attendibile o verifica SSL locale per test self-signed), valorizzare nell'environment `local` le variabili `internal_token`, `access_token` (JWT `RS256` con `token_type="access"` e `sub` uguale a `STUB_USER_A`) e `jwt_sub`, quindi eseguire le richieste `01` → `09` in sequenza.

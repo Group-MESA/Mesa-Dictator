@@ -1,4 +1,4 @@
-# Bruno Component Tests — Cards & Team Service (`tests/bruno/components/cards_team`)
+# Bruno Component Tests — Cards & Team Service (`src/backend/cards_team/tests/component`)
 
 Suite di component test isolati per il servizio **`cards_team`** (`https://localhost:8003`) con copertura completa (`2xx` e `4xx`) su tutti i 15 endpoint definiti in [docs/openapi/cards_team.yaml](../../../../docs/openapi/cards_team.yaml).
 
@@ -33,11 +33,11 @@ Lo script [`run_component_tests.sh`](./run_component_tests.sh) gestisce automati
 
 ```bash
 # Dalla root del repository
-./tests/bruno/components/cards_team/run_component_tests.sh
+./src/backend/cards_team/tests/component/run_component_tests.sh
 
 # Opzionale: porta custom o export report JSON
-./tests/bruno/components/cards_team/run_component_tests.sh --port 18003 --output /tmp/cards_team_report.json
+./src/backend/cards_team/tests/component/run_component_tests.sh --port 18003 --output /tmp/cards_team_report.json
 
 # Opzionale: lascia il server HTTPS attivo e stampa le variabili per Bruno Desktop GUI
-./tests/bruno/components/cards_team/run_component_tests.sh --keep-alive
+./src/backend/cards_team/tests/component/run_component_tests.sh --keep-alive
 ```

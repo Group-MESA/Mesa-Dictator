@@ -1,4 +1,4 @@
-# Bruno Component Tests — Registration Service (`tests/bruno/components/registration`)
+# Bruno Component Tests — Registration Service (`src/backend/registration/tests/component`)
 
 Suite di component test isolati per il servizio **`registration`** (`https://localhost:8001`) con copertura `2xx` e `4xx` su tutti i 5 endpoint definiti in [docs/openapi/registration.yaml](../../../../docs/openapi/registration.yaml).
 
@@ -33,14 +33,14 @@ Lo script [`run_component_tests.sh`](./run_component_tests.sh) genera CA + certi
 
 ```bash
 # Dalla root del repository (modalità isolata completa)
-./tests/bruno/components/registration/run_component_tests.sh
+./src/backend/registration/tests/component/run_component_tests.sh
 
 # Opzionale: contro un Redis locale reale sulla porta 6379
-./tests/bruno/components/registration/run_component_tests.sh --redis-url redis://127.0.0.1:6379/0
+./src/backend/registration/tests/component/run_component_tests.sh --redis-url redis://127.0.0.1:6379/0
 
 # Opzionale: porta custom o salvataggio report JSON
-./tests/bruno/components/registration/run_component_tests.sh --port 18001 --output /tmp/registration_report.json
+./src/backend/registration/tests/component/run_component_tests.sh --port 18001 --output /tmp/registration_report.json
 
 # Opzionale: lascia attivo il server HTTPS e stampa i parametri per Bruno Desktop GUI
-./tests/bruno/components/registration/run_component_tests.sh --keep-alive
+./src/backend/registration/tests/component/run_component_tests.sh --keep-alive
 ```

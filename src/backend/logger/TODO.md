@@ -35,6 +35,6 @@
 - [x] `POST /logs/poll-now` (`X-Internal-Service-Token`): esegue subito un ciclo completo di polling e restituisce `{"polled_services": ..., "ingested": ...}` (fondamentale per rendere deterministici i test Bruno!).
 
 ## 5. Verifica & Testing
-- [x] Unit test in `tests/unit/logger/`: sanitizzazione ricorsiva con `match ... case`, avanzamento cursori, gestione target offline durante il pull.
-- [ ] Bruno component tests in `tests/bruno/components/logger/`: `2xx` e `4xx` per `/health`, `/logs`, `/logs/poll-now` (collection e `stub_target.py` creati; resta l'esecuzione live contro MongoDB + certificati TLS locali).
-- [x] Eseguire `uv run pytest tests/unit/logger` e `uv run bandit -r src/backend/logger/app -ll`.
+- [x] Unit test in `src/backend/logger/tests/unit/`: sanitizzazione ricorsiva con `match ... case`, avanzamento cursori, gestione target offline durante il pull.
+- [ ] Bruno component tests in `src/backend/logger/tests/component/`: `2xx` e `4xx` per `/health`, `/logs`, `/logs/poll-now` (collection e `stub_target.py` creati; resta l'esecuzione live contro MongoDB + certificati TLS locali).
+- [x] Eseguire `./scripts/run_tests.sh unit logger` e `./scripts/run_tests.sh security logger`.

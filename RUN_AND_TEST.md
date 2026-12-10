@@ -132,45 +132,50 @@ npm run dev
 
 ---
 
-## 4. Esecuzione Unit Tests (`pytest`)
+## 4. Esecuzione Unit & System Tests (`pytest` / `scripts/run_tests.sh`)
 
-Tutti gli unit test Python usano le versioni bloccate di [`requirements-dev.txt`](./requirements-dev.txt) e non richiedono database esterni o segreti reali (creano fixture effimere in `tmp_path`).
+Tutti gli unit test vivono dentro la cartella del rispettivo servizio (`src/backend/<service>/tests/unit/`), mentre i test di sistema risiedono in `tests/system/`. Usa [`scripts/run_tests.sh`](./scripts/run_tests.sh) oppure `pytest` direttamente (configurato in [`pytest.ini`](./pytest.ini)):
 
 ```bash
-# Tutti gli unit test di tutti i microservizi
-uv run pytest -v tests/unit
+# Tutti gli unit test di tutti i microservizi + system test
+./scripts/run_tests.sh unit all
+# oppure: uv run python -m pytest -v
 
-# Solo Cards & Team Service
-uv run pytest -v tests/unit/cards_team
+# Singolo servizio (gateway, registration, login, cards_team, duels, logger)
+./scripts/run_tests.sh unit cards_team -v
+./scripts/run_tests.sh unit logger -v
+./scripts/run_tests.sh unit duels -v
 
-# Solo Logger Service
-uv run pytest -v tests/unit/logger
+# Solo system test infrastrutturali (tests/system)
+./scripts/run_tests.sh system -v
 
-# Solo Duels / Registration / Login / Gateway (quando implementati)
-uv run pytest -v tests/unit/<service>
+# Unit + component test di un singolo servizio
+./scripts/run_tests.sh service cards_team
+
+# Intera pipeline locale (Stage 1: Ruff + Unit/System -> Stage 2: Bandit + pip-audit)
+./scripts/run_tests.sh pipeline
 ```
-
-*(Con il `.venv` attivo tramite `source .venv/bin/activate`, puoi anche scrivere direttamente `pytest -v tests/unit/cards_team`.)*
 
 ---
 
-## 5. Esecuzione Bruno Component Tests (via Script Automatici)
+## 5. Esecuzione Bruno Component Tests (per Servizio)
 
-Le collection component sono in `tests/bruno/components/<service>/` (`cards_team`, `duels`, `registration`, `login`, `logger`), con almeno un test `2xx` e uno `4xx` per ogni endpoint.
-
-### Cards & Team (`cards_team`) — Comando Unico Automatico
-
-Non serve generare certificati, JWT o avviare Uvicorn a mano: lo script avvia un'istanza HTTPS isolata con CA/certificati effimeri e DB pulito, esegue tutte le **36 richieste Bruno (`01` → `36`)** con `bru` (o fallback automatico `npx @usebruno/cli`) e ripulisce tutto al termine:
+Le collection component sono in `src/backend/<service>/tests/component/` (`cards_team`, `duels`, `registration`, `login`, `logger`), con almeno un test `2xx` e uno `4xx` per ogni endpoint:
 
 ```bash
-# Esecuzione automatica completa (tutte le 36 richieste + asserzioni)
-./tests/bruno/components/cards_team/run_component_tests.sh
+# Singolo servizio tramite runner unificato
+./scripts/run_tests.sh component cards_team
+./scripts/run_tests.sh component duels
+./scripts/run_tests.sh component registration
+./scripts/run_tests.sh component login
+./scripts/run_tests.sh component logger
 
-# Porta personalizzata o export JSON del report
-./tests/bruno/components/cards_team/run_component_tests.sh --port 18003 --output /tmp/cards_team_bruno_report.json
+# Tutti i 5 servizi interni in sequenza
+./scripts/run_tests.sh component all
 
-# Modalità GUI: lascia il server HTTPS attivo e stampa le variabili pronte per Bruno Desktop
-./tests/bruno/components/cards_team/run_component_tests.sh --keep-alive
+# Oppure direttamente lo script del servizio (es. cards_team con opzioni personalizzate)
+./src/backend/cards_team/tests/component/run_component_tests.sh --port 18003 --output /tmp/cards_team_bruno_report.json
+./src/backend/cards_team/tests/component/run_component_tests.sh --keep-alive
 ```
 
 ---
@@ -185,38 +190,42 @@ Gli integration test verificano l'intera architettura **esclusivamente attravers
    docker compose ps
    ```
    Attendi che tutti i container risultino `healthy`.
-2. Esegui la suite di integrazione con un solo comando (verifica automaticamente `/health`, carica `./secrets/ca.crt` e lancia Bruno su `tests/bruno/integration/`):
+2. Esegui la suite di integrazione con un solo comando (verifica automaticamente `/health`, carica `./secrets/ca.crt` e lancia Bruno su `tests/integration/bruno/`):
    ```bash
-   ./tests/bruno/run_integration_tests.sh
+   ./scripts/run_tests.sh integration
+   # oppure: ./tests/integration/run_integration_tests.sh
    ```
 
 ---
 
-## 7. Performance Test (Locust) & Analisi di Sicurezza
+## 7. System Performance Test (Locust) & Analisi di Sicurezza
 
 ### Locust (solo contro il Gateway `https://localhost:8443`)
 ```bash
 # Interfaccia web su http://localhost:8089
-uv run locust -f tests/locust/locustfile.py --host https://localhost:8443
+uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443
 
 # Modalità headless (es. 20 utenti, spawn rate 5/s per 60s)
-uv run locust -f tests/locust/locustfile.py --host https://localhost:8443 \
+uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443 \
   --headless -u 20 -r 5 -t 60s
 ```
 
 ### Lint, Formattazione & Security Scans (`ruff`, `bandit`, `pip-audit`, `trivy`)
 ```bash
 # Lint & formattazione Python (configurazione in ruff.toml)
-uv run ruff check .
-uv run ruff format --check .
+./scripts/run_tests.sh lint
 
-# Analisi statica Python (zero issue High/Medium)
-uv run bandit -r src/backend -ll -ii
+# Security scans su singolo servizio o su tutto il backend (Bandit solo su app/, + pip-audit)
+./scripts/run_tests.sh security gateway
+./scripts/run_tests.sh security all
+
+# Analisi statica Python manuale (zero issue High/Medium)
+uv run python -m bandit -r src/backend/*/app -ll -ii
 
 # Audit vulnerabilità dipendenze pin-nate per servizio
 for req in src/backend/*/requirements.txt; do
   echo "=== Auditing $req ==="
-  uv run pip-audit -r "$req"
+  uv run python -m pip_audit -r "$req"
 done
 
 # Scansione immagine Docker (es. cards_team)

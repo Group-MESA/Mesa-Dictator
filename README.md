@@ -133,13 +133,14 @@ flowchart LR
 │   └── ci/                     # Copia workflow GitHub Actions
 ├── docs_blob/                  # Requisiti ufficiali del corso e macchina a stati (game_fsm.txt)
 ├── src/
-│   ├── backend/                # gateway, registration, login, cards_team, duels, logger (con TODO.md)
+│   ├── backend/                # gateway, registration, login, cards_team, duels, logger (app/ + tests/{unit,component}/)
 │   └── frontend/               # Applicazione standalone SvelteKit 5 + TypeScript (con TODO.md)
+├── scripts/                    # generate_secrets.* e runner unificato run_tests.sh
 ├── tests/
-│   ├── unit/                   # Unit test pytest per ciascun microservizio
-│   ├── bruno/                  # Component tests (5 servizi) + Integration tests (Gateway)
-│   └── locust/                 # Performance test suite (locustfile.py)
-├── .github/workflows/ci.yml    # Pipeline CI: pytest, bandit, pip-audit, svelte-check
+│   ├── integration/            # Integration tests end-to-end Bruno (contro Gateway :8443)
+│   └── system/                 # System tests (segreti/TLS + Locust performance suite)
+├── .githooks/                  # Git pre-commit hook (ruff check + ruff format --check)
+├── .github/workflows/ci.yml    # Pipeline CI a job separati: unit-tests -> security-checks + frontend-check
 ├── GUIDELINE.md                # Manuale tecnico uniforme per gli sviluppatori
 ├── GEMINI.md                   # Istruzioni operative per assistenti AI
 ├── TODO.md                     # Checklist generale del progetto fino alla consegna
@@ -166,12 +167,15 @@ flowchart LR
 # Check TypeScript & SvelteKit del frontend standalone
 cd src/frontend && npm install && npm run check
 
-# Analisi statica e unit test Python (via uv)
-uv run pytest tests/unit
-uv run bandit -r src/backend -ll -ii
+# Pipeline completa (Stage 1: Ruff + Unit/System -> Stage 2: Bandit + pip-audit)
+./scripts/run_tests.sh pipeline
+
+# Oppure per singolo servizio/componente
+./scripts/run_tests.sh unit duels
+./scripts/run_tests.sh component cards_team
 
 # Performance test Locust (a backend avviato su https://localhost:8443)
-uv run locust -f tests/locust/locustfile.py --host https://localhost:8443
+uv run locust -f tests/system/locust/locustfile.py --host https://localhost:8443
 ```
 
 ### Flusso di Avvio Previsto (Backend + Frontend Standalone)
@@ -187,8 +191,8 @@ uv run locust -f tests/locust/locustfile.py --host https://localhost:8443
    docker run --rm -p 4173:4173 mesa-frontend
    ```
 4. **Verifica suite Bruno**:
-   - Component tests isolati per i 5 servizi interni: [`tests/bruno/components/`](./tests/bruno/components)
-   - Integration tests end-to-end attraverso il Gateway: [`tests/bruno/integration/`](./tests/bruno/integration)
+   - Component tests isolati per i 5 servizi interni: `src/backend/<service>/tests/component/` (`./scripts/run_tests.sh component all`)
+   - Integration tests end-to-end attraverso il Gateway: [`tests/integration/`](./tests/integration) (`./scripts/run_tests.sh integration`)
 
 ---
 

@@ -139,6 +139,9 @@ src/backend/<service>/
 │   ├── routes.py           # Endpoints REST
 │   ├── service.py          # Business logic pura (match ... case su dict/JSON)
 │   └── repository.py       # Accesso DB parametrizzato + cifratura at-rest
+├── tests/
+│   ├── unit/               # Unit test pytest del singolo servizio
+│   └── component/          # Bruno component tests isolati (servizi interni)
 └── db/ (o redis/)
 ```
 
@@ -162,10 +165,11 @@ src/backend/<service>/
 
 ## 6. Testing & Workflow Git
 
-- **Unit Tests (`tests/unit/<service>/`)**: `uv run pytest tests/unit`.
-- **Bruno Component Tests (`tests/bruno/components/<service>/`)**: test isolati per **tutti i 5 servizi interni** (`registration`, `login`, `cards_team`, `duels`, `logger`), con almeno 1 caso `2xx` e 1 caso `4xx` per ogni endpoint.
-- **Bruno Integration Tests (`tests/bruno/integration/`)**: flusso completo contro `https://localhost:8443` (Gateway).
-- **Locust (`tests/locust/locustfile.py`)**: solo contro `https://localhost:8443`.
+- **Unit Tests (`src/backend/<service>/tests/unit/`)**: per singolo servizio (`./scripts/run_tests.sh unit <service>` / `uv run python -m pytest src/backend/<service>/tests/unit`) o completi (`./scripts/run_tests.sh unit all` / `uv run python -m pytest`).
+- **Bruno Component Tests (`src/backend/<service>/tests/component/`)**: test isolati per **tutti i 5 servizi interni** (`registration`, `login`, `cards_team`, `duels`, `logger`), eseguibili singolarmente (`./scripts/run_tests.sh component <service>`) o in blocco (`./scripts/run_tests.sh component all`), con almeno 1 caso `2xx` e 1 caso `4xx` per ogni endpoint.
+- **Bruno Integration Tests (`tests/integration/`)**: flusso completo contro `https://localhost:8443` (Gateway) tramite `./scripts/run_tests.sh integration`.
+- **System & Performance Tests (`tests/system/`)**: test infrastruttura segreti (`./scripts/run_tests.sh system`) e Locust (`tests/system/locust/locustfile.py`) solo contro `https://localhost:8443`.
+- **Pipeline CI & Locale**: `./scripts/run_tests.sh pipeline` e [.github/workflows/ci.yml](./.github/workflows/ci.yml) eseguono **prima** il job `unit-tests` (Ruff + tutti gli unit/system test) e **poi** (`needs: [unit-tests]`) il job `security-checks` (`bandit -r src/backend/*/app -ll -ii` + `pip-audit`).
 - **Lint & Formattazione (`Ruff`)**: controllare e formattare sempre il codice Python con `uv run ruff check .` e `uv run ruff format .` (regole condivise in [ruff.toml](./ruff.toml)).
 - **Git Pre-Commit Hook**: attivare una sola volta per clone con `git config core.hooksPath .githooks`; ad ogni `git commit` l'hook [.githooks/pre-commit](./.githooks/pre-commit) esegue automaticamente `ruff check` e `ruff format --check` sui file `.py` staged.
 - **Git & Commit per ogni implementazione**: mai committare su `main`. Per ogni singola implementazione creare un commit dedicato con un messaggio descrittivo chiaro di quanto svolto. Feature branch $\rightarrow$ PR su `dev` $\rightarrow$ test `docker compose up` $\rightarrow$ merge su `main` entro il **15 Dicembre**, con export aggiornati in `docs/`.

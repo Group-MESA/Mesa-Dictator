@@ -62,15 +62,15 @@
 - `US-07`, `US-13`, `US-26`, `US-27` (già marcate *NOT SUPPORTED* in [docs_blob/acceptance-criteria.pdf](./docs_blob/acceptance-criteria.pdf)).
 
 ## 4. Testing & Analisi di Sicurezza
-- [ ] **Unit Tests**: completare `./tests/unit/<service>/` e verificare `uv run pytest tests/unit`.
-- [ ] **Bruno Component Tests**: completare almeno `2xx` + `4xx` per ogni endpoint in `./tests/bruno/components/<service>/` per tutti e 5 i servizi interni (`registration`, `login`, `cards_team`, `duels`, `logger`) ed esportare i JSON in `./docs/bruno/`.
-- [ ] **Bruno Integration Tests**: completare flusso end-to-end in `./tests/bruno/integration/` contro `https://localhost:8443` ed esportare in `./docs/bruno/`.
-- [ ] **Locust Performance Tests**: aggiornare/testare `./tests/locust/locustfile.py` contro `https://localhost:8443` e mantenere sincronizzato `./docs/locust/locustfile.py`.
-- [ ] **Security Scans**:
-  - `uv run bandit -r src/backend -ll -ii` (0 issue High/Medium).
-  - `uv run pip-audit -r <service>/requirements.txt` (0 CVE note).
+- [x] **Unit Tests**: collocati in `./src/backend/<service>/tests/unit/` e verificabili con `./scripts/run_tests.sh unit [service|all]` (`uv run python -m pytest`).
+- [ ] **Bruno Component Tests**: collocati in `./src/backend/<service>/tests/component/` (`2xx` + `4xx` per ogni endpoint su `registration`, `login`, `cards_team`, `duels`, `logger`, eseguibili con `./scripts/run_tests.sh component [service|all]`) ed esportare i JSON in `./docs/bruno/`.
+- [ ] **Bruno Integration Tests**: completare flusso end-to-end in `./tests/integration/bruno/` contro `https://localhost:8443` (`./scripts/run_tests.sh integration`) ed esportare in `./docs/bruno/`.
+- [ ] **System & Locust Performance Tests**: mantenere `./tests/system/test_generate_secrets.py` e aggiornare/testare `./tests/system/locust/locustfile.py` contro `https://localhost:8443` sincronizzando `./docs/locust/locustfile.py`.
+- [ ] **Security Scans & CI**:
+  - `uv run python -m bandit -r src/backend/*/app -ll -ii` (0 issue High/Medium).
+  - `uv run python -m pip_audit -r src/backend/<service>/requirements.txt` (0 CVE note).
   - `trivy image` / `docker scout` su tutte le immagini Docker (0 vulnerabilità Critical/High fixabili).
-  - Verificare esecuzione verde di `.github/workflows/ci.yml` e sincronia con `./docs/ci/ci.yml`.
+  - Verificare esecuzione verde di `.github/workflows/ci.yml` (`unit-tests` → `security-checks` + `frontend-check`) e sincronia con `./docs/ci/ci.yml`.
 
 ## 5. Documentazione & Consegna Finale (`docs/` + `README.md` + `main`)
 - [ ] **Backlog Completato**: aggiornare/esportare il foglio ufficiale `Monster_Tamers_Backlog` in `./docs/` allineando `US-21` (`ESCAPE` 100%), `US-17` (sequenza lineare + Boss Gabibbo), acceptance criteria e dipendenze.

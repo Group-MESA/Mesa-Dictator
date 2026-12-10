@@ -50,6 +50,7 @@ Prima di progettare, modificare o generare codice in questo repository, **leggi 
 ## 3. Regole per Modifiche, OpenAPI & Test
 
 - Ogni modifica a endpoint/payload deve restare sincronizzata tra codice FastAPI, [docs/api-contracts.md](./docs/api-contracts.md) e [docs/openapi/](./docs/openapi/).
-- Ogni nuovo endpoint deve avere test unitari (`./tests/unit/`), test Bruno component `2xx` + `4xx` (`./tests/bruno/components/<service>/`) e copertura nei test di integrazione (`./tests/bruno/integration/`).
-- Prima di concludere qualsiasi attività sul codice, verifica sempre `uv run ruff check .`, `uv run ruff format --check .`, `pytest`, `bandit` e la coerenza con i requisiti in [docs_blob/](./docs_blob/).
+- Ogni nuovo endpoint deve avere test unitari (`./src/backend/<service>/tests/unit/`), test Bruno component `2xx` + `4xx` (`./src/backend/<service>/tests/component/`) e copertura nei test di integrazione (`./tests/integration/`).
+- I test di integrazione (`./tests/integration/`) e di sistema (`./tests/system/`) restano nella root `./tests/`; usa `./scripts/run_tests.sh` per eseguire test dal singolo servizio/componente fino all'intera pipeline CI (`unit-tests` prima, `security-checks` dopo).
+- Prima di concludere qualsiasi attività sul codice, verifica sempre `uv run ruff check .`, `uv run ruff format --check .`, `uv run python -m pytest`, `uv run python -m bandit -r src/backend/*/app -ll -ii` e la coerenza con i requisiti in [docs_blob/](./docs_blob/).
 - **Commit per ogni implementazione**: dopo ogni singola implementazione verificata, crea un commit dedicato con un commento chiaro che descrive esattamente cosa è stato fatto, lasciando eseguire l'hook [.githooks/pre-commit](./.githooks/pre-commit) (`ruff check` + `ruff format --check`, mai `--no-verify`).
