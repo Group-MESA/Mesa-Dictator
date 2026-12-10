@@ -31,7 +31,9 @@ from tests.unit.logger.conftest import (
 
 
 def _assert_uniform_error(
-    payload: dict[str, object], expected_code: str, expected_request_id: str | None = None
+    payload: dict[str, object],
+    expected_code: str,
+    expected_request_id: str | None = None,
 ) -> None:
     """Check that an error payload matches the project's standard ErrorResponse shape."""
     # Every error response must have {"error": {"code", "message", "details", "request_id"}}.
@@ -124,9 +126,7 @@ def test_health_connected_and_degraded(
     """GET /health returns 200 when MongoDB responds and 503 when it is unreachable."""
     # Seed cursor state for gateway; unpolled services (like login) should still show cursor 0.
     asyncio.run(
-        repo.update_cursor(
-            "gateway", 15, datetime(2026, 12, 4, 12, 5, 0, tzinfo=UTC)
-        )
+        repo.update_cursor("gateway", 15, datetime(2026, 12, 4, 12, 5, 0, tzinfo=UTC))
     )
     app = create_app(settings=logger_settings, repo=repo)
 
@@ -141,7 +141,9 @@ def test_health_connected_and_degraded(
         assert ok_body["service"] == "logger"
         assert ok_body["mongodb_connected"] is True
         assert ok_body["poll_interval_seconds"] == logger_settings.poll_interval_seconds
-        assert set(ok_body["services"].keys()) == set(logger_settings.poll_targets.keys())
+        assert set(ok_body["services"].keys()) == set(
+            logger_settings.poll_targets.keys()
+        )
         assert ok_body["services"]["gateway"]["last_cursor"] == 15
         assert ok_body["services"]["gateway"]["last_error"] is None
         assert ok_body["services"]["login"]["last_cursor"] == 0
@@ -304,7 +306,9 @@ def test_get_logs_401_on_invalid_missing_and_fail_closed_auth(
     with TestClient(app) as client:
         for headers in invalid_header_sets:
             resp = client.get("/logs", headers=headers)
-            assert resp.status_code == 401, f"Expected 401 for headers={list(headers.keys())}"
+            assert resp.status_code == 401, (
+                f"Expected 401 for headers={list(headers.keys())}"
+            )
             _assert_security_headers(resp)
             _assert_uniform_error(resp.json(), "UNAUTHORIZED")
 
@@ -514,7 +518,9 @@ def test_load_settings_valid_and_fail_fast_errors(
         load_settings({**base_env, "CA_CERT_PATH": str(tmp_path / "missing-ca.crt")})
 
     with pytest.raises(ConfigurationError):
-        load_settings({**base_env, "JWT_PUBLIC_KEY_PATH": str(tmp_path / "missing-jwt.pem")})
+        load_settings(
+            {**base_env, "JWT_PUBLIC_KEY_PATH": str(tmp_path / "missing-jwt.pem")}
+        )
 
     # Passing a folder instead of a file must also fail.
     with pytest.raises(ConfigurationError):
@@ -549,7 +555,13 @@ def test_fastapi_native_telemetry_is_disabled(tmp_path: Path) -> None:
     assert logger_app._telemetry["logs"] is False
 
     # Dynamically load the Bruno stub target module (no __init__.py in tests/bruno).
-    stub_path = Path(__file__).resolve().parents[2] / "bruno" / "components" / "logger" / "stub_target.py"
+    stub_path = (
+        Path(__file__).resolve().parents[2]
+        / "bruno"
+        / "components"
+        / "logger"
+        / "stub_target.py"
+    )
     spec = importlib.util.spec_from_file_location("logger_stub_target", stub_path)
     assert spec is not None and spec.loader is not None
     # Register the module in sys.modules before exec so @dataclass resolves string annotations.

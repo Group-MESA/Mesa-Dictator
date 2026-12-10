@@ -198,7 +198,9 @@ def test_verify_access_token_rejects_expired_wrong_key_and_tampered_claims(
 def test_jwt_manager_rejects_mismatched_or_corrupt_key_files(
     tmp_path: Path, login_settings: Settings
 ) -> None:
-    other_pub = rsa.generate_private_key(public_exponent=65537, key_size=2048).public_key()
+    other_pub = rsa.generate_private_key(
+        public_exponent=65537, key_size=2048
+    ).public_key()
     mismatched_pub_path = tmp_path / "other_pub.pem"
     mismatched_pub_path.write_bytes(
         other_pub.public_bytes(

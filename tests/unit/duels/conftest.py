@@ -138,7 +138,13 @@ class FakeCardsTeamClient:
         faction: str = "DX",
         card_ids: list[str] | None = None,
     ) -> list[str]:
-        chosen_ids = card_ids or ["hitler", "mussolini", "stalin", "mao_zedong", "castro"]
+        chosen_ids = card_ids or [
+            "hitler",
+            "mussolini",
+            "stalin",
+            "mao_zedong",
+            "castro",
+        ]
         team: list[dict[str, Any]] = []
         instance_ids: list[str] = []
         now_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
@@ -164,7 +170,9 @@ class FakeCardsTeamClient:
                     "image_url": card.image_url,
                     "is_boss": card.is_boss,
                     "obtainable": card.obtainable,
-                    "passive_skill": card.passive_skill.to_dict() if card.passive_skill else None,
+                    "passive_skill": card.passive_skill.to_dict()
+                    if card.passive_skill
+                    else None,
                 }
             )
         self.contexts[user_id] = {
@@ -211,7 +219,12 @@ class FakeCardsTeamClient:
             "duel_id": duel_id,
             "outcome": outcome,
             "already_processed": False,
-            "stats": {"total_encounters": len(self.reward_calls), "wins": 1, "losses": 0, "escapes": 0},
+            "stats": {
+                "total_encounters": len(self.reward_calls),
+                "wins": 1,
+                "losses": 0,
+                "escapes": 0,
+            },
             "reward_card": reward_card,
         }
 
@@ -228,7 +241,9 @@ def _session_duels_crypto() -> tuple[str, str, str, str]:
 
 
 @pytest.fixture
-def key_bundle(tmp_path: Path, _session_duels_crypto: tuple[str, str, str, str]) -> EphemeralKeyBundle:
+def key_bundle(
+    tmp_path: Path, _session_duels_crypto: tuple[str, str, str, str]
+) -> EphemeralKeyBundle:
     priv, pub, wrong_priv, ca_pem = _session_duels_crypto
     ca_path = tmp_path / "ca.crt"
     pub_path = tmp_path / "jwt_public.pem"

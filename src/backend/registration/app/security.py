@@ -137,9 +137,7 @@ def _email_aad(user_id: str) -> bytes:
     return f"registration:email:{user_id}".encode()
 
 
-def wrap_user_dek(
-    user_dek: bytes, kek: bytes, *, user_id: str
-) -> tuple[bytes, bytes]:
+def wrap_user_dek(user_dek: bytes, kek: bytes, *, user_id: str) -> tuple[bytes, bytes]:
     """Wrap a per-user 256-bit DEK with AES-256-GCM under the derived KEK."""
     if len(user_dek) != DEK_BYTES or len(kek) != DEK_BYTES:
         raise ValueError("Both user_dek and kek must be 32 bytes.")
@@ -160,9 +158,7 @@ def unwrap_user_dek(
     return dek
 
 
-def encrypt_email(
-    email: str, user_dek: bytes, *, user_id: str
-) -> tuple[bytes, bytes]:
+def encrypt_email(email: str, user_dek: bytes, *, user_id: str) -> tuple[bytes, bytes]:
     """Encrypt optional user email at rest using the per-user DEK."""
     if len(user_dek) != DEK_BYTES:
         raise ValueError("user_dek must be 32 bytes.")
@@ -230,9 +226,7 @@ def prepare_registration_crypto_sync(
         case None:
             email_ct, email_nonce = None, None
         case str() as email_str:
-            email_ct, email_nonce = encrypt_email(
-                email_str, user_dek, user_id=user_id
-            )
+            email_ct, email_nonce = encrypt_email(email_str, user_dek, user_id=user_id)
 
     return EncryptedUserArtifacts(
         user_id=user_id,

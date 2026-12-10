@@ -89,7 +89,9 @@ async def _forward_to_upstream(
     request_id = getattr(request.state, "request_id", None) or resolve_request_id(
         request.headers.get("X-Request-ID")
     )
-    user_claims: VerifiedTokenClaims | None = getattr(request.state, "user_claims", None)
+    user_claims: VerifiedTokenClaims | None = getattr(
+        request.state, "user_claims", None
+    )
     user_id = user_claims.user_id if user_claims is not None else None
 
     effective_max_body = (
@@ -203,7 +205,12 @@ async def _forward_to_upstream(
 
         case (False, True):
             passthrough_headers: dict[str, str] = {}
-            for header_name in ("Cache-Control", "Content-Disposition", "ETag", "Last-Modified"):
+            for header_name in (
+                "Cache-Control",
+                "Content-Disposition",
+                "ETag",
+                "Last-Modified",
+            ):
                 header_val = upstream_response.headers.get(header_name.lower())
                 if header_val:
                     passthrough_headers[header_name] = header_val
@@ -244,7 +251,9 @@ async def _forward_to_upstream(
             )
 
 
-def _resolve_for_request(request: Request, canonical_path: str | None = None) -> UpstreamRouteTarget:
+def _resolve_for_request(
+    request: Request, canonical_path: str | None = None
+) -> UpstreamRouteTarget:
     settings: GatewaySettings = request.app.state.settings
     return resolve_gateway_route(
         request.method,

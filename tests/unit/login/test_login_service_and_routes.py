@@ -221,7 +221,10 @@ def test_token_validation_bf_miss_wrong_password_and_upstream_error(
         assert upstream.status_code == 503
         assert upstream.json()["error"]["code"] == "UPSTREAM_UNAVAILABLE"
 
-        events = [e["event_type"] for e in buf.get_logs_payload(since_id=0, limit=50)["events"]]
+        events = [
+            e["event_type"]
+            for e in buf.get_logs_payload(since_id=0, limit=50)["events"]
+        ]
         assert EVENT_BF_REFRESHED in events
         assert EVENT_LOGIN_BF_MISS in events
         assert EVENT_LOGIN_FAILED_CREDENTIALS in events
@@ -304,7 +307,10 @@ def test_session_logout_and_internal_session_status_lifecycle(
         assert bad_int.status_code == 403
         assert bad_int.json()["error"]["code"] == "INVALID_INTERNAL_TOKEN"
 
-        events = [e["event_type"] for e in buf.get_logs_payload(since_id=0, limit=50)["events"]]
+        events = [
+            e["event_type"]
+            for e in buf.get_logs_payload(since_id=0, limit=50)["events"]
+        ]
         assert EVENT_LOGOUT in events
         assert EVENT_INTERNAL_AUTH_REJECTED in events
 
@@ -338,7 +344,9 @@ def test_internal_logs_endpoint_pagination_validation_and_logger_contract(
         assert no_tok.json()["error"]["code"] == "INVALID_INTERNAL_TOKEN"
 
         # Invalid query params -> 422
-        bad_query = client.get("/internal/logs?since_id=-1&limit=999", headers=internal_headers)
+        bad_query = client.get(
+            "/internal/logs?since_id=-1&limit=999", headers=internal_headers
+        )
         assert bad_query.status_code == 422
         assert bad_query.json()["error"]["code"] == "VALIDATION_ERROR"
 
@@ -425,7 +433,8 @@ def test_just_registered_user_recovers_after_bf_refresh_over_http(
         assert stub.verify_calls == 1
 
         ev_types = [
-            e["event_type"] for e in buf.get_logs_payload(since_id=0, limit=20)["events"]
+            e["event_type"]
+            for e in buf.get_logs_payload(since_id=0, limit=20)["events"]
         ]
         assert EVENT_BF_REFRESHED in ev_types
         assert EVENT_LOGIN_SUCCESS in ev_types

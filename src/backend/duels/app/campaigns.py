@@ -103,7 +103,9 @@ CAMPAIGN_STAGES: tuple[CampaignStage, ...] = (
     ),
 )
 
-STAGES_BY_ID: dict[str, CampaignStage] = {stage.encounter_id: stage for stage in CAMPAIGN_STAGES}
+STAGES_BY_ID: dict[str, CampaignStage] = {
+    stage.encounter_id: stage for stage in CAMPAIGN_STAGES
+}
 
 
 def get_stage(encounter_id: str) -> CampaignStage | None:

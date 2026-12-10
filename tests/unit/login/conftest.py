@@ -60,9 +60,7 @@ def rsa_keypair_files(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, P
 
 
 @pytest.fixture
-def login_settings(
-    tmp_path: Path, rsa_keypair_files: tuple[Path, Path]
-) -> Settings:
+def login_settings(tmp_path: Path, rsa_keypair_files: tuple[Path, Path]) -> Settings:
     """Return isolated Settings for Login unit tests with ephemeral RS256 keys."""
     priv_path, pub_path = rsa_keypair_files
     ca_cert = tmp_path / "ca.crt"
@@ -151,9 +149,7 @@ class FakeAsyncRedis:
         self._purge_if_expired(key)
         return self._kv.get(key)
 
-    async def set(
-        self, key: str, value: bytes | str, ex: int | None = None
-    ) -> bool:
+    async def set(self, key: str, value: bytes | str, ex: int | None = None) -> bool:
         self._kv[key] = self._to_bytes(value)
         if ex is not None:
             if ex <= 0:

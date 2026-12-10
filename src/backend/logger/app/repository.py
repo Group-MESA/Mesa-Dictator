@@ -75,8 +75,12 @@ class MongoLogRepository:
         )
         # Indexes matching the filters and sort order used by GET /logs.
         await self._events.create_index([("user_id", ASCENDING)], name="idx_user_id")
-        await self._events.create_index([("timestamp", DESCENDING)], name="idx_timestamp_desc")
-        await self._events.create_index([("event_type", ASCENDING)], name="idx_event_type")
+        await self._events.create_index(
+            [("timestamp", DESCENDING)], name="idx_timestamp_desc"
+        )
+        await self._events.create_index(
+            [("event_type", ASCENDING)], name="idx_event_type"
+        )
         await self._events.create_index(
             [("user_id", ASCENDING), ("timestamp", DESCENDING)],
             name="idx_user_timestamp",
@@ -96,7 +100,9 @@ class MongoLogRepository:
         doc = await self._cursors.find_one({"_id": service}, {"last_cursor": 1})
         # Reject booleans or negative values if a cursor doc was manually corrupted.
         match doc:
-            case {"last_cursor": int(cursor)} if not isinstance(cursor, bool) and cursor >= 0:
+            case {"last_cursor": int(cursor)} if (
+                not isinstance(cursor, bool) and cursor >= 0
+            ):
                 return cursor
             case _:
                 return 0

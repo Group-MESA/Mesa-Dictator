@@ -44,7 +44,9 @@ class AuditLogBuffer:
             self._events.append(event)
             return dict(event)
 
-    def read_since(self, *, since_id: int = 0, limit: int = 200) -> tuple[int, list[dict[str, Any]]]:
+    def read_since(
+        self, *, since_id: int = 0, limit: int = 200
+    ) -> tuple[int, list[dict[str, Any]]]:
         """Return (next_cursor, events) for events strictly newer than since_id."""
         with self._lock:
             matched = [dict(ev) for ev in self._events if ev["event_id"] > since_id]

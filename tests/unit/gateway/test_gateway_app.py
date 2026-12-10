@@ -74,11 +74,15 @@ except ImportError:
     CARDS_TEAM_AVAILABLE = False
 
 
-FAKE_JPEG_BYTES = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
+FAKE_JPEG_BYTES = (
+    b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
+)
 FAKE_PNG_BYTES = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00"
 
 
-@unittest.skipUnless(FASTAPI_AVAILABLE, "Requires fastapi and httpx (run via uv run pytest)")
+@unittest.skipUnless(
+    FASTAPI_AVAILABLE, "Requires fastapi and httpx (run via uv run pytest)"
+)
 class TestGatewayApp(unittest.TestCase):
     """End-to-end in-process tests for FastAPI routes, middleware, and proxy behavior."""
 
@@ -169,7 +173,9 @@ class TestGatewayApp(unittest.TestCase):
                 case _:
                     return httpx.Response(404, json={"detail": "Not found"})
 
-        app, settings = self._build_app(handler, rate_limit_requests=2, rate_limit_window=60)
+        app, settings = self._build_app(
+            handler, rate_limit_requests=2, rate_limit_window=60
+        )
         register_body = {
             "username": "antonio",
             "password": "SuperSecretPassword!99",
@@ -239,7 +245,9 @@ class TestGatewayApp(unittest.TestCase):
         req = captured[0]
         self.assertEqual(req.url.host, "login")
         self.assertEqual(req.url.path, "/token")
-        self.assertIn("application/x-www-form-urlencoded", req.headers.get("content-type", ""))
+        self.assertIn(
+            "application/x-www-form-urlencoded", req.headers.get("content-type", "")
+        )
         raw_body = req.content.decode("utf-8")
         self.assertIn("username=antonio", raw_body)
         self.assertIn("grant_type=password", raw_body)
@@ -273,7 +281,9 @@ class TestGatewayApp(unittest.TestCase):
                         json={"jti": jti, "active": False, "revoked": True},
                     )
                 case _:
-                    raise AssertionError(f"Unexpected upstream request after revocation: {request.url}")
+                    raise AssertionError(
+                        f"Unexpected upstream request after revocation: {request.url}"
+                    )
 
         app, settings = self._build_app(handler)
         with TestClient(app) as client:
@@ -291,7 +301,9 @@ class TestGatewayApp(unittest.TestCase):
             settings.internal_service_token,
         )
 
-    def test_protected_collection_allows_active_session_and_strips_internal_headers(self) -> None:
+    def test_protected_collection_allows_active_session_and_strips_internal_headers(
+        self,
+    ) -> None:
         jti = str(uuid.uuid4())
         token = mint_test_jwt(self.private_pem, jti=jti)
         captured: list[Any] = []
@@ -345,7 +357,11 @@ class TestGatewayApp(unittest.TestCase):
                 case ("GET", "cards_team", "/cards"):
                     return httpx.Response(
                         200,
-                        json={"cards": [{"card_id": "pinochet", "level": 1, "faction": "DX"}]},
+                        json={
+                            "cards": [
+                                {"card_id": "pinochet", "level": 1, "faction": "DX"}
+                            ]
+                        },
                     )
                 case ("GET", "cards_team", "/cards/pinochet/image"):
                     return httpx.Response(
@@ -368,7 +384,9 @@ class TestGatewayApp(unittest.TestCase):
         self.assertEqual(captured[0].url.params.get("faction"), "DX")
 
         self.assertEqual(img_resp.status_code, 200)
-        self.assertTrue(img_resp.headers.get("content-type", "").startswith("image/jpeg"))
+        self.assertTrue(
+            img_resp.headers.get("content-type", "").startswith("image/jpeg")
+        )
         self.assertEqual(img_resp.content, FAKE_JPEG_BYTES)
 
     def test_avatar_upload_preserves_multipart_and_enforces_size_limit(self) -> None:
@@ -428,7 +446,9 @@ class TestGatewayApp(unittest.TestCase):
                         json={"jti": jti, "active": True, "revoked": False},
                     )
                 case ("PUT", "cards_team", "/player/avatar"):
-                    raise AssertionError("Oversized avatar must not be forwarded to cards_team")
+                    raise AssertionError(
+                        "Oversized avatar must not be forwarded to cards_team"
+                    )
                 case _:
                     return httpx.Response(404, json={"detail": "Not found"})
 
@@ -437,7 +457,9 @@ class TestGatewayApp(unittest.TestCase):
             too_large_resp = client.put(
                 "/api/v1/player/avatar",
                 headers={"Authorization": f"Bearer {token}"},
-                files={"file": ("huge.png", FAKE_PNG_BYTES + (b"X" * 512), "image/png")},
+                files={
+                    "file": ("huge.png", FAKE_PNG_BYTES + (b"X" * 512), "image/png")
+                },
             )
 
         self.assertEqual(too_large_resp.status_code, 413)
@@ -471,7 +493,9 @@ class TestGatewayApp(unittest.TestCase):
         with TestClient(app) as client:
             r_active = client.get("/api/v1/duels/active", headers=auth_headers)
             r_history = client.get("/api/v1/duels/history", headers=auth_headers)
-            r_history_item = client.get(f"/api/v1/duels/history/{duel_id}", headers=auth_headers)
+            r_history_item = client.get(
+                f"/api/v1/duels/history/{duel_id}", headers=auth_headers
+            )
             r_detail = client.get(f"/api/v1/duels/{duel_id}", headers=auth_headers)
             r_action = client.post(
                 f"/api/v1/duels/{duel_id}/action",
@@ -684,7 +708,9 @@ class TestGatewayApp(unittest.TestCase):
             )
             logs_login = client.get(
                 "/internal/logs",
-                headers={"X-Internal-Service-Token": settings_login_to.internal_service_token},
+                headers={
+                    "X-Internal-Service-Token": settings_login_to.internal_service_token
+                },
             )
 
         self.assertEqual(resp_login.status_code, 504)
@@ -714,7 +740,9 @@ class TestGatewayApp(unittest.TestCase):
             )
             logs_duels = client.get(
                 "/internal/logs",
-                headers={"X-Internal-Service-Token": settings_duels_to.internal_service_token},
+                headers={
+                    "X-Internal-Service-Token": settings_duels_to.internal_service_token
+                },
             )
 
         self.assertEqual(resp_duels.status_code, 504)
@@ -824,7 +852,11 @@ class TestGatewayApp(unittest.TestCase):
             resp = client.post(
                 "/api/v1/auth/token",
                 headers={"X-Request-ID": "req-login-503"},
-                data={"grant_type": "password", "username": "antonio", "password": "Password123!"},
+                data={
+                    "grant_type": "password",
+                    "username": "antonio",
+                    "password": "Password123!",
+                },
             )
 
         self.assertEqual(resp.status_code, 503)
@@ -903,7 +935,9 @@ class TestGatewayApp(unittest.TestCase):
                 case ("GET", "duels", "/encounters"):
                     return httpx.Response(200, json={"encounters": [{"id": "stage_1"}]})
                 case ("POST", "duels", "/duels"):
-                    return httpx.Response(201, json={"duel_id": duel_id, "state": "PlayerTurn"})
+                    return httpx.Response(
+                        201, json={"duel_id": duel_id, "state": "PlayerTurn"}
+                    )
                 case _:
                     return httpx.Response(404, json={"detail": "Not found"})
 
@@ -935,13 +969,18 @@ class TestGatewayApp(unittest.TestCase):
                 with self.subTest(unauth_method=method, unauth_path=path):
                     unauth_resp = getattr(client, method)(path)
                     self.assertEqual(unauth_resp.status_code, 401)
-                    self.assertEqual(unauth_resp.json()["error"]["code"], "MISSING_TOKEN")
+                    self.assertEqual(
+                        unauth_resp.json()["error"]["code"], "MISSING_TOKEN"
+                    )
 
             auth = {"Authorization": f"Bearer {token}"}
             swap_resp = client.patch(
                 "/api/v1/team/swap",
                 headers=auth,
-                json={"remove_instance_id": duel_id, "add_instance_id": str(uuid.uuid4())},
+                json={
+                    "remove_instance_id": duel_id,
+                    "add_instance_id": str(uuid.uuid4()),
+                },
             )
             enc_resp = client.get("/api/v1/encounters", headers=auth)
             start_resp = client.post(
@@ -961,7 +1000,9 @@ class TestGatewayApp(unittest.TestCase):
         self.assertIn(("GET", "duels", "/encounters"), seen_upstream)
         self.assertIn(("POST", "duels", "/duels"), seen_upstream)
 
-    def test_login_session_check_connect_error_non_json_and_mismatched_jti_fail_closed(self) -> None:
+    def test_login_session_check_connect_error_non_json_and_mismatched_jti_fail_closed(
+        self,
+    ) -> None:
         jti = str(uuid.uuid4())
         token = mint_test_jwt(self.private_pem, jti=jti)
         expired_token = mint_test_jwt(self.private_pem, exp_offset_seconds=-120)
@@ -973,7 +1014,9 @@ class TestGatewayApp(unittest.TestCase):
 
         app_conn, settings_conn = self._build_app(connect_err_handler)
         with TestClient(app_conn) as client:
-            r_conn = client.get("/api/v1/collection", headers={"Authorization": f"Bearer {token}"})
+            r_conn = client.get(
+                "/api/v1/collection", headers={"Authorization": f"Bearer {token}"}
+            )
             r_exp = client.get(
                 "/api/v1/collection",
                 headers={"Authorization": f"Bearer {expired_token}"},
@@ -988,7 +1031,9 @@ class TestGatewayApp(unittest.TestCase):
             )
             logs_conn = client.get(
                 "/internal/logs",
-                headers={"X-Internal-Service-Token": settings_conn.internal_service_token},
+                headers={
+                    "X-Internal-Service-Token": settings_conn.internal_service_token
+                },
             )
 
         self.assertEqual(r_conn.status_code, 502)
@@ -1016,7 +1061,9 @@ class TestGatewayApp(unittest.TestCase):
 
         app_bad, settings_bad = self._build_app(bad_login_payload_handler)
         with TestClient(app_bad) as client:
-            r_html = client.get("/api/v1/collection", headers={"Authorization": f"Bearer {token}"})
+            r_html = client.get(
+                "/api/v1/collection", headers={"Authorization": f"Bearer {token}"}
+            )
             mode["step"] = "mismatch"
             r_mismatch = client.get(
                 "/api/v1/collection",
@@ -1024,7 +1071,9 @@ class TestGatewayApp(unittest.TestCase):
             )
             logs_bad = client.get(
                 "/internal/logs",
-                headers={"X-Internal-Service-Token": settings_bad.internal_service_token},
+                headers={
+                    "X-Internal-Service-Token": settings_bad.internal_service_token
+                },
             )
 
         self.assertEqual(r_html.status_code, 502)
@@ -1033,7 +1082,9 @@ class TestGatewayApp(unittest.TestCase):
         self.assertEqual(r_mismatch.json()["error"]["code"], "AUTH_UPSTREAM_ERROR")
         self.assertEqual(len(logs_bad.json()["events"]), 2)
 
-    def test_upstream_500_html_204_no_content_and_binary_headers_passthrough(self) -> None:
+    def test_upstream_500_html_204_no_content_and_binary_headers_passthrough(
+        self,
+    ) -> None:
         jti = str(uuid.uuid4())
         token = mint_test_jwt(self.private_pem, jti=jti)
         scenario_mode = {"kind": "html500"}
@@ -1103,7 +1154,9 @@ class TestGatewayApp(unittest.TestCase):
         self.assertEqual(r_text.content, b"plain-ok")
         self.assertEqual(r_bin.status_code, 200)
         self.assertEqual(r_bin.headers.get("cache-control"), "private, max-age=60")
-        self.assertEqual(r_bin.headers.get("content-disposition"), 'inline; filename="avatar.png"')
+        self.assertEqual(
+            r_bin.headers.get("content-disposition"), 'inline; filename="avatar.png"'
+        )
         self.assertIn(
             "GATEWAY_UPSTREAM_ERROR",
             [ev["event_type"] for ev in logs_resp.json()["events"]],
@@ -1117,7 +1170,9 @@ class TestGatewayApp(unittest.TestCase):
         from cryptography.hazmat.primitives.asymmetric import rsa
 
         ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        subject = issuer = x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, "mesa-test-ca")])
+        subject = issuer = x509.Name(
+            [x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, "mesa-test-ca")]
+        )
         now = datetime.datetime.now(datetime.UTC)
         ca_cert = (
             x509.CertificateBuilder()
@@ -1127,7 +1182,9 @@ class TestGatewayApp(unittest.TestCase):
             .serial_number(x509.random_serial_number())
             .not_valid_before(now - datetime.timedelta(minutes=5))
             .not_valid_after(now + datetime.timedelta(days=1))
-            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(
+                x509.BasicConstraints(ca=True, path_length=None), critical=True
+            )
             .sign(ca_key, hashes.SHA256())
         )
         ca_pem = ca_cert.public_bytes(serialization.Encoding.PEM).decode("utf-8")
@@ -1155,7 +1212,9 @@ class TestGatewayApp(unittest.TestCase):
                 self.assertEqual(health_resp.json()["service"], "gateway")
                 self.assertTrue(managed_client.is_closed)
 
-    def test_unhandled_exception_returns_uniform_500_json_with_security_headers_and_cors(self) -> None:
+    def test_unhandled_exception_returns_uniform_500_json_with_security_headers_and_cors(
+        self,
+    ) -> None:
         def boom_handler(request: Any) -> Any:
             raise RuntimeError("secret-internal-stack-detail")
 
@@ -1182,7 +1241,9 @@ class TestGatewayApp(unittest.TestCase):
         self.assertIn("strict-transport-security", resp.headers)
         self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
         self.assertEqual(resp.headers.get("x-frame-options"), "DENY")
-        self.assertEqual(resp.headers.get("access-control-allow-origin"), "http://localhost:4173")
+        self.assertEqual(
+            resp.headers.get("access-control-allow-origin"), "http://localhost:4173"
+        )
         self.assertIn(
             "GATEWAY_INTERNAL_ERROR",
             [ev["event_type"] for ev in logs_resp.json()["events"]],
@@ -1259,7 +1320,9 @@ class TestGatewayApp(unittest.TestCase):
 
         self.assertEqual(r_200.status_code, 200)
         self.assertEqual(r_200.headers.get("etag"), '"card-etag-1"')
-        self.assertEqual(r_200.headers.get("last-modified"), "Fri, 04 Dec 2026 13:36:43 GMT")
+        self.assertEqual(
+            r_200.headers.get("last-modified"), "Fri, 04 Dec 2026 13:36:43 GMT"
+        )
 
         self.assertEqual(r_304.status_code, 304)
         self.assertEqual(r_304.content, b"")
@@ -1275,13 +1338,23 @@ class TestGatewayApp(unittest.TestCase):
                 case ("POST", "registration", "/register"):
                     return httpx.Response(
                         429,
-                        json={"error": {"code": "UPSTREAM_RATE_LIMIT", "message": "Slow down"}},
+                        json={
+                            "error": {
+                                "code": "UPSTREAM_RATE_LIMIT",
+                                "message": "Slow down",
+                            }
+                        },
                         headers={"Retry-After": "42"},
                     )
                 case ("POST", "login", "/token"):
                     return httpx.Response(
                         401,
-                        json={"error": {"code": "INVALID_CREDENTIALS", "message": "Bad creds"}},
+                        json={
+                            "error": {
+                                "code": "INVALID_CREDENTIALS",
+                                "message": "Bad creds",
+                            }
+                        },
                         headers={"WWW-Authenticate": "Bearer"},
                     )
                 case _:
@@ -1289,9 +1362,15 @@ class TestGatewayApp(unittest.TestCase):
 
         app, _ = self._build_app(handler)
         with TestClient(app) as client:
-            r_405 = client.delete("/api/v1/cards", headers={"X-Request-ID": "req-405-del"})
-            r_429 = client.post("/api/v1/auth/register", json={"username": "a", "password": "b"})
-            r_401 = client.post("/api/v1/auth/token", data={"username": "a", "password": "b"})
+            r_405 = client.delete(
+                "/api/v1/cards", headers={"X-Request-ID": "req-405-del"}
+            )
+            r_429 = client.post(
+                "/api/v1/auth/register", json={"username": "a", "password": "b"}
+            )
+            r_401 = client.post(
+                "/api/v1/auth/token", data={"username": "a", "password": "b"}
+            )
 
         self.assertEqual(r_405.status_code, 405)
         self.assertEqual(r_405.json()["error"]["code"], "METHOD_NOT_ALLOWED")
@@ -1343,7 +1422,9 @@ class TestGatewayApp(unittest.TestCase):
                 await gw_app(scope, receive, send)
 
             start = next(m for m in sent if m["type"] == "http.response.start")
-            body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+            body = b"".join(
+                m.get("body", b"") for m in sent if m["type"] == "http.response.body"
+            )
             return start["status"], body
 
         status_code, raw_body = asyncio.run(run_asgi())
@@ -1366,10 +1447,14 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.private_pem, cls.public_pem = generate_rsa_keypair_pem()
 
-    def test_gateway_proxies_catalog_player_team_and_avatar_to_real_cards_team(self) -> None:
+    def test_gateway_proxies_catalog_player_team_and_avatar_to_real_cards_team(
+        self,
+    ) -> None:
         user_id = str(uuid.uuid4())
         jti = str(uuid.uuid4())
-        token = mint_test_jwt(self.private_pem, sub=user_id, jti=jti, username="antonio_tamer")
+        token = mint_test_jwt(
+            self.private_pem, sub=user_id, jti=jti, username="antonio_tamer"
+        )
 
         async def scenario() -> None:
             with tempfile.TemporaryDirectory() as tmp_dir:
@@ -1395,13 +1480,17 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                         request: httpx.Request,
                     ) -> httpx.Response:
                         match (request.method, request.url.host, request.url.path):
-                            case ("GET", "login", path) if path == f"/internal/sessions/{jti}":
+                            case ("GET", "login", path) if (
+                                path == f"/internal/sessions/{jti}"
+                            ):
                                 return httpx.Response(
                                     200,
                                     json={"jti": jti, "active": True, "revoked": False},
                                 )
                             case (_, "cards_team", _):
-                                return await cards_transport.handle_async_request(request)
+                                return await cards_transport.handle_async_request(
+                                    request
+                                )
                             case _:
                                 return httpx.Response(404, json={"detail": "Not found"})
 
@@ -1418,7 +1507,9 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                     cards_app.router.lifespan_context(cards_app),
                     httpx.AsyncClient(transport=_RouterTransport()) as upstream_client,
                 ):
-                    gw_app = create_app(settings=gw_settings, http_client=upstream_client)
+                    gw_app = create_app(
+                        settings=gw_settings, http_client=upstream_client
+                    )
                     async with (
                         gw_app.router.lifespan_context(gw_app),
                         httpx.AsyncClient(
@@ -1427,7 +1518,9 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                         ) as client,
                     ):
                         # 1. Public catalog + query params + real JPEG artwork
-                        cards_resp = await client.get("/api/v1/cards?level=1&faction=DX")
+                        cards_resp = await client.get(
+                            "/api/v1/cards?level=1&faction=DX"
+                        )
                         self.assertEqual(cards_resp.status_code, 200)
                         cards_body = cards_resp.json()
                         self.assertGreater(cards_body["count"], 0)
@@ -1439,14 +1532,20 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                             f"/api/v1/cards/{first_card['card_id']}/image",
                         )
 
-                        detail_resp = await client.get(f"/api/v1/cards/{first_card['card_id']}")
+                        detail_resp = await client.get(
+                            f"/api/v1/cards/{first_card['card_id']}"
+                        )
                         self.assertEqual(detail_resp.status_code, 200)
-                        self.assertEqual(detail_resp.json()["card_id"], first_card["card_id"])
+                        self.assertEqual(
+                            detail_resp.json()["card_id"], first_card["card_id"]
+                        )
 
                         img_resp = await client.get(first_card["image_url"])
                         self.assertEqual(img_resp.status_code, 200)
                         self.assertTrue(
-                            img_resp.headers.get("content-type", "").startswith("image/jpeg")
+                            img_resp.headers.get("content-type", "").startswith(
+                                "image/jpeg"
+                            )
                         )
                         self.assertTrue(img_resp.content.startswith(b"\xff\xd8\xff"))
 
@@ -1475,9 +1574,13 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                         self.assertEqual(init_data["user_id"], user_id)
                         self.assertEqual(init_data["faction"], "DX")
                         self.assertEqual(len(init_data["starter_cards"]), 5)
-                        starter_ids = [c["instance_id"] for c in init_data["starter_cards"]]
+                        starter_ids = [
+                            c["instance_id"] for c in init_data["starter_cards"]
+                        ]
 
-                        profile_resp = await client.get("/api/v1/player/profile", headers=auth)
+                        profile_resp = await client.get(
+                            "/api/v1/player/profile", headers=auth
+                        )
                         self.assertEqual(profile_resp.status_code, 200)
                         self.assertTrue(profile_resp.json()["initialized"])
 
@@ -1504,7 +1607,9 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
 
                         get_team_resp = await client.get("/api/v1/team", headers=auth)
                         self.assertEqual(get_team_resp.status_code, 200)
-                        self.assertEqual(get_team_resp.json()["card_instance_ids"], starter_ids)
+                        self.assertEqual(
+                            get_team_resp.json()["card_instance_ids"], starter_ids
+                        )
 
                         # 3. Avatar upload/download & two-tier size limits (2 MiB cards_team vs 2.5 MiB gateway)
                         avatar_ok = await client.put(
@@ -1513,13 +1618,19 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                             files={"file": ("avatar.png", FAKE_PNG_BYTES, "image/png")},
                         )
                         self.assertEqual(avatar_ok.status_code, 200)
-                        self.assertEqual(avatar_ok.json()["avatar_url"], "/api/v1/player/avatar")
+                        self.assertEqual(
+                            avatar_ok.json()["avatar_url"], "/api/v1/player/avatar"
+                        )
                         self.assertEqual(avatar_ok.json()["content_type"], "image/png")
 
-                        avatar_get = await client.get("/api/v1/player/avatar", headers=auth)
+                        avatar_get = await client.get(
+                            "/api/v1/player/avatar", headers=auth
+                        )
                         self.assertEqual(avatar_get.status_code, 200)
                         self.assertTrue(
-                            avatar_get.headers.get("content-type", "").startswith("image/png")
+                            avatar_get.headers.get("content-type", "").startswith(
+                                "image/png"
+                            )
                         )
                         self.assertEqual(avatar_get.content, FAKE_PNG_BYTES)
 
@@ -1535,7 +1646,9 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                         )
 
                         # > 2 MiB but < 2.5 MiB: passes gateway headroom, rejected by cards_team (413 AVATAR_TOO_LARGE)
-                        over_cards_limit = FAKE_PNG_BYTES + (b"\x00" * (CARDS_TEAM_AVATAR_MAX_BYTES + 1024))
+                        over_cards_limit = FAKE_PNG_BYTES + (
+                            b"\x00" * (CARDS_TEAM_AVATAR_MAX_BYTES + 1024)
+                        )
                         avatar_over_cards = await client.put(
                             "/api/v1/player/avatar",
                             headers=auth,
@@ -1548,7 +1661,9 @@ class TestGatewayCardsTeamContract(unittest.TestCase):
                         )
 
                         # > 2.5 MiB: blocked early at gateway anti-DoS cap (413 PAYLOAD_TOO_LARGE)
-                        over_gw_limit = FAKE_PNG_BYTES + (b"\x00" * gw_settings.max_avatar_upload_bytes)
+                        over_gw_limit = FAKE_PNG_BYTES + (
+                            b"\x00" * gw_settings.max_avatar_upload_bytes
+                        )
                         avatar_over_gw = await client.put(
                             "/api/v1/player/avatar",
                             headers=auth,

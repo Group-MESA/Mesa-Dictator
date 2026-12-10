@@ -152,9 +152,7 @@ def parse_bloom_snapshot(
         ):
             _validate_bloom_params(bit_size, hash_count, salt)
             try:
-                raw_bits = base64.b64decode(
-                    bitset_b64.encode("ascii"), validate=True
-                )
+                raw_bits = base64.b64decode(bitset_b64.encode("ascii"), validate=True)
             except (binascii.Error, UnicodeEncodeError, ValueError) as exc:
                 raise ValueError("Invalid base64 encoding in bitset_b64.") from exc
 
@@ -185,9 +183,9 @@ def parse_cached_snapshot(raw: bytes | str) -> CachedBloomSnapshot | None:
         return None
 
     match decoded:
-        case {"fetched_at": int() | float() as fetched_at, **_rest} if (
-            not isinstance(fetched_at, bool) and math.isfinite(float(fetched_at))
-        ):
+        case {"fetched_at": int() | float() as fetched_at, **_rest} if not isinstance(
+            fetched_at, bool
+        ) and math.isfinite(float(fetched_at)):
             try:
                 return parse_bloom_snapshot(decoded, fetched_at=float(fetched_at))
             except ValueError:
@@ -281,9 +279,7 @@ class RegistrationBloomClient:
         match (response.status_code, payload):
             case (200, Mapping() as mapping):
                 try:
-                    snapshot = parse_bloom_snapshot(
-                        mapping, fetched_at=self._clock()
-                    )
+                    snapshot = parse_bloom_snapshot(mapping, fetched_at=self._clock())
                 except ValueError as exc:
                     raise UpstreamServiceError(
                         "Registration returned malformed Bloom Filter payload."
@@ -333,10 +329,13 @@ class RegistrationBloomClient:
                 now_locked = self._clock()
                 is_stale = (
                     latest is None
-                    or (now_locked - latest.fetched_at)
-                    >= self._settings.bf_ttl_seconds
+                    or (now_locked - latest.fetched_at) >= self._settings.bf_ttl_seconds
                 )
-                if (not is_stale and latest is not None and self._last_refresh_seq > seq_before_ttl) or (not is_stale and latest is not None and snapshot is None):
+                if (
+                    not is_stale
+                    and latest is not None
+                    and self._last_refresh_seq > seq_before_ttl
+                ) or (not is_stale and latest is not None and snapshot is None):
                     snapshot = latest
                 else:
                     snapshot = await self._refresh_unlocked(request_id=request_id)

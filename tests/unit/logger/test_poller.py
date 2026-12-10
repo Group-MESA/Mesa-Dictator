@@ -176,13 +176,34 @@ def test_poller_multi_service_pull_sanitization_and_cursor_progression(
 
     # Check that since_id moved from 0 to 2 (gateway) and 0 to 5 (login).
     assert len(recorded_requests) == 4
-    first_poll_by_host = {host: (path, since_id, limit, tok) for host, path, since_id, limit, tok in recorded_requests[:2]}
-    second_poll_by_host = {host: (path, since_id, limit, tok) for host, path, since_id, limit, tok in recorded_requests[2:]}
+    first_poll_by_host = {
+        host: (path, since_id, limit, tok)
+        for host, path, since_id, limit, tok in recorded_requests[:2]
+    }
+    second_poll_by_host = {
+        host: (path, since_id, limit, tok)
+        for host, path, since_id, limit, tok in recorded_requests[2:]
+    }
 
-    assert first_poll_by_host["gateway"] == ("/internal/logs", "0", "150", internal_token)
+    assert first_poll_by_host["gateway"] == (
+        "/internal/logs",
+        "0",
+        "150",
+        internal_token,
+    )
     assert first_poll_by_host["login"] == ("/internal/logs", "0", "150", internal_token)
-    assert second_poll_by_host["gateway"] == ("/internal/logs", "2", "150", internal_token)
-    assert second_poll_by_host["login"] == ("/internal/logs", "5", "150", internal_token)
+    assert second_poll_by_host["gateway"] == (
+        "/internal/logs",
+        "2",
+        "150",
+        internal_token,
+    )
+    assert second_poll_by_host["login"] == (
+        "/internal/logs",
+        "5",
+        "150",
+        internal_token,
+    )
 
 
 def test_poller_idempotent_on_duplicate_and_overlapping_events(
@@ -470,10 +491,16 @@ def test_poller_skips_malformed_item_and_supports_start_stop_lifecycle(
             json={
                 "next_cursor": 3,
                 "events": [
-                    {"event_id": True, "timestamp": "2026-12-04T12:00:00Z", "event_type": "BAD"},
+                    {
+                        "event_id": True,
+                        "timestamp": "2026-12-04T12:00:00Z",
+                        "event_type": "BAD",
+                    },
                     {
                         "event_id": 3,
-                        "timestamp": datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC).isoformat(),
+                        "timestamp": datetime(
+                            2026, 12, 4, 12, 0, 0, tzinfo=UTC
+                        ).isoformat(),
                         "event_type": "LOGIN_OK",
                         "user_id": "u-5",
                     },

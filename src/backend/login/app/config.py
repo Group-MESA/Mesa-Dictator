@@ -47,7 +47,9 @@ def _read_text_file(file_path: Path, key: str) -> str:
     try:
         return file_path.read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError) as exc:
-        raise RuntimeError(f"Unable to read file for {key} ({file_path}): {exc}") from exc
+        raise RuntimeError(
+            f"Unable to read file for {key} ({file_path}): {exc}"
+        ) from exc
 
 
 def _resolve_required_secret(env: Mapping[str, str], key: str, file_key: str) -> str:
@@ -185,7 +187,9 @@ def load_settings(
     """Load and validate Login settings fail-fast."""
     source = os.environ if env is None else env
 
-    redis_url = _validate_redis_url(source.get("REDIS_URL", "redis://login-redis:6379/0"))
+    redis_url = _validate_redis_url(
+        source.get("REDIS_URL", "redis://login-redis:6379/0")
+    )
     registration_url = _validate_https_url(
         source.get("REGISTRATION_URL", "https://registration:8001"),
         "REGISTRATION_URL",
@@ -198,7 +202,9 @@ def load_settings(
     jwt_public_key_path = _resolve_file_path(
         source, "JWT_PUBLIC_KEY_PATH", "/app/secrets/jwt_public.pem"
     )
-    tls_cert_path = _resolve_file_path(source, "TLS_CERT_PATH", "/app/secrets/login.crt")
+    tls_cert_path = _resolve_file_path(
+        source, "TLS_CERT_PATH", "/app/secrets/login.crt"
+    )
     tls_key_path = _resolve_file_path(source, "TLS_KEY_PATH", "/app/secrets/login.key")
 
     internal_service_token = _resolve_required_secret(
@@ -225,15 +231,14 @@ def load_settings(
     )
     if must_check_jwt:
         if not jwt_private_key_path.is_file():
-            raise RuntimeError(f"JWT private key file not found: {jwt_private_key_path}")
+            raise RuntimeError(
+                f"JWT private key file not found: {jwt_private_key_path}"
+            )
         if not jwt_public_key_path.is_file():
             raise RuntimeError(f"JWT public key file not found: {jwt_public_key_path}")
 
     jwt_ttl_seconds = _parse_int(source, "JWT_TTL_SECONDS", DEFAULT_JWT_TTL_SECONDS)
-    if (
-        jwt_ttl_seconds < MIN_JWT_TTL_SECONDS
-        or jwt_ttl_seconds > MAX_JWT_TTL_SECONDS
-    ):
+    if jwt_ttl_seconds < MIN_JWT_TTL_SECONDS or jwt_ttl_seconds > MAX_JWT_TTL_SECONDS:
         raise RuntimeError(
             "JWT_TTL_SECONDS must be between "
             f"{MIN_JWT_TTL_SECONDS} and {MAX_JWT_TTL_SECONDS}."

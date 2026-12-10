@@ -178,14 +178,12 @@ class RegistrationService:
         )
         return response
 
-    def get_logs(
-        self, *, since_id: int = 0, limit: int = 200
-    ) -> InternalLogsResponse:
+    def get_logs(self, *, since_id: int = 0, limit: int = 200) -> InternalLogsResponse:
         """Return buffered audit events starting after since_id."""
         payload = self._log_buffer.get_logs_payload(since_id=since_id, limit=limit)
         match payload:
-            case {"next_cursor": int(next_cursor), "events": list(events)} if not isinstance(
-                next_cursor, bool
+            case {"next_cursor": int(next_cursor), "events": list(events)} if (
+                not isinstance(next_cursor, bool)
             ):
                 return InternalLogsResponse(next_cursor=next_cursor, events=events)
             case _:

@@ -185,9 +185,7 @@ class AuditLogBuffer:
 
         with self._lock:
             matched = [
-                copy.deepcopy(ev)
-                for ev in self._events
-                if ev["event_id"] > since_id
+                copy.deepcopy(ev) for ev in self._events if ev["event_id"] > since_id
             ]
             batch = matched[:limit]
             if batch:

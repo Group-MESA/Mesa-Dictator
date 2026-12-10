@@ -56,14 +56,18 @@ def _generate_ephemeral_materials(work_dir: Path) -> dict[str, Path | str]:
     srv_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     srv_cert = (
         x509.CertificateBuilder()
-        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "cards_team")]))
+        .subject_name(
+            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "cards_team")])
+        )
         .issuer_name(ca_cert.subject)
         .public_key(srv_key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - datetime.timedelta(minutes=5))
         .not_valid_after(now + datetime.timedelta(days=1))
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+        .add_extension(
+            x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False
+        )
         .add_extension(
             x509.SubjectAlternativeName(
                 [
@@ -123,7 +127,9 @@ def _generate_ephemeral_materials(work_dir: Path) -> dict[str, Path | str]:
         "cert_path": cert_path,
         "key_path": key_path,
         "jwt_pub_path": jwt_pub_path,
-        "db_master_key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii"),
+        "db_master_key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(
+            "ascii"
+        ),
         "internal_token": secrets.token_urlsafe(32),
         "user_id": user_id,
         "access_token": access_token,
@@ -138,7 +144,9 @@ def _wait_for_health(base_url: str, ca_path: Path, proc: subprocess.Popen[str]) 
     for _ in range(60):
         if proc.poll() is not None:
             stderr_out = proc.stderr.read() if proc.stderr else ""
-            raise RuntimeError(f"cards_team exited early (code {proc.returncode}):\n{stderr_out}")
+            raise RuntimeError(
+                f"cards_team exited early (code {proc.returncode}):\n{stderr_out}"
+            )
         try:
             with urllib.request.urlopen(health_url, context=ssl_ctx, timeout=2) as resp:  # nosec B310
                 if resp.status == 200:
@@ -247,7 +255,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"duel_id        : {materials['duel_id']}")
                 print(f"ca_cert_path   : {materials['ca_path']}")
                 print("---------------------------------------")
-                print("Press Ctrl+C to stop the isolated server and clean up temporary data.")
+                print(
+                    "Press Ctrl+C to stop the isolated server and clean up temporary data."
+                )
                 try:
                     signal.pause()
                 except KeyboardInterrupt:
@@ -273,7 +283,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"duel_id={materials['duel_id']}",
             ]
             if args.output is not None:
-                bru_cmd.extend(["--output", str(args.output.resolve()), "--format", "json"])
+                bru_cmd.extend(
+                    ["--output", str(args.output.resolve()), "--format", "json"]
+                )
 
             bru_env = dict(os.environ)
             bru_env["NODE_EXTRA_CA_CERTS"] = str(materials["ca_path"])

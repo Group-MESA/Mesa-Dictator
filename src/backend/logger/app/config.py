@@ -53,13 +53,19 @@ def _validate_target_entry(service: Any, url: Any) -> tuple[ServiceName, str]:
             parsed = urlparse(clean_url)
 
             # Reject plain HTTP, missing scheme, or empty host to enforce TLS everywhere.
-            if not clean_url.startswith("https://") or parsed.scheme != "https" or not parsed.netloc:
+            if (
+                not clean_url.startswith("https://")
+                or parsed.scheme != "https"
+                or not parsed.netloc
+            ):
                 raise ConfigurationError(
                     f"Poll target URL for {svc!r} must use https:// with a valid host."
                 )
             return cast(ServiceName, svc), clean_url
         case _:
-            raise ConfigurationError("Poll target entries must map service names to URL strings.")
+            raise ConfigurationError(
+                "Poll target entries must map service names to URL strings."
+            )
 
 
 def parse_poll_targets(raw: str | None) -> dict[ServiceName, str]:
@@ -79,7 +85,9 @@ def parse_poll_targets(raw: str | None) -> dict[ServiceName, str]:
                     try:
                         decoded = json.loads(json_text)
                     except json.JSONDecodeError as exc:
-                        raise ConfigurationError("POLL_TARGETS contains invalid JSON.") from exc
+                        raise ConfigurationError(
+                            "POLL_TARGETS contains invalid JSON."
+                        ) from exc
                     match decoded:
                         case dict() as mapping if mapping:
                             targets: dict[ServiceName, str] = {}
@@ -97,11 +105,15 @@ def parse_poll_targets(raw: str | None) -> dict[ServiceName, str]:
                     for part in csv_text.split(","):
                         entry = part.strip()
                         if not entry:
-                            raise ConfigurationError("POLL_TARGETS contains an empty entry.")
+                            raise ConfigurationError(
+                                "POLL_TARGETS contains an empty entry."
+                            )
                         # Split only on the first '=' in case the URL itself ever contains '='.
                         match entry.split("=", 1):
                             case [svc_part, url_part]:
-                                svc, clean_url = _validate_target_entry(svc_part, url_part)
+                                svc, clean_url = _validate_target_entry(
+                                    svc_part, url_part
+                                )
                                 if svc in targets:
                                     raise ConfigurationError(
                                         f"Duplicate poll target service: {svc!r}."
@@ -112,7 +124,9 @@ def parse_poll_targets(raw: str | None) -> dict[ServiceName, str]:
                                     "POLL_TARGETS CSV entries must use 'service=https://...' format."
                                 )
                     if not targets:
-                        raise ConfigurationError("POLL_TARGETS must define at least one service.")
+                        raise ConfigurationError(
+                            "POLL_TARGETS must define at least one service."
+                        )
                     return targets
         case _:
             raise ConfigurationError("POLL_TARGETS must be a string or None.")
@@ -140,12 +154,16 @@ class Settings(BaseModel):
         """Reject NaN, infinity, or zero/negative durations."""
         # Pydantic's gt=0 check does not catch NaN/inf in all edge cases, so check isfinite.
         if not math.isfinite(value) or value <= 0:
-            raise ValueError("Duration settings must be finite numbers greater than zero.")
+            raise ValueError(
+                "Duration settings must be finite numbers greater than zero."
+            )
         return value
 
     @field_validator("poll_targets")
     @classmethod
-    def _validate_poll_targets(cls, value: dict[ServiceName, str]) -> dict[ServiceName, str]:
+    def _validate_poll_targets(
+        cls, value: dict[ServiceName, str]
+    ) -> dict[ServiceName, str]:
         """Make sure poll_targets is not empty and every entry uses HTTPS."""
         if not value:
             raise ValueError("poll_targets must not be empty.")
@@ -161,7 +179,9 @@ def _require_non_empty_env(source: Mapping[str, str], name: str) -> str:
     """Return a required environment variable or fail if missing or blank."""
     value = source.get(name)
     if value is None or not value.strip():
-        raise ConfigurationError(f"Missing or empty required environment variable: {name}.")
+        raise ConfigurationError(
+            f"Missing or empty required environment variable: {name}."
+        )
     return value.strip()
 
 

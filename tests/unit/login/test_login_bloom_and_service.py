@@ -83,13 +83,55 @@ def test_bloom_compatibility_with_registration_zero_false_negatives() -> None:
     "bad_payload",
     [
         {},
-        {"version": True, "bit_size": 8192, "hash_count": 5, "salt": "s", "bitset_b64": "AA=="},
-        {"version": -1, "bit_size": 8192, "hash_count": 5, "salt": "s", "bitset_b64": "AA=="},
-        {"version": 1, "bit_size": 100, "hash_count": 5, "salt": "s", "bitset_b64": "AA=="},
-        {"version": 1, "bit_size": 8, "hash_count": 0, "salt": "s", "bitset_b64": "AA=="},
-        {"version": 1, "bit_size": 8, "hash_count": 1, "salt": "  ", "bitset_b64": "AA=="},
-        {"version": 1, "bit_size": 8, "hash_count": 1, "salt": "s", "bitset_b64": "!!!"},
-        {"version": 1, "bit_size": 16, "hash_count": 1, "salt": "s", "bitset_b64": "AA=="},
+        {
+            "version": True,
+            "bit_size": 8192,
+            "hash_count": 5,
+            "salt": "s",
+            "bitset_b64": "AA==",
+        },
+        {
+            "version": -1,
+            "bit_size": 8192,
+            "hash_count": 5,
+            "salt": "s",
+            "bitset_b64": "AA==",
+        },
+        {
+            "version": 1,
+            "bit_size": 100,
+            "hash_count": 5,
+            "salt": "s",
+            "bitset_b64": "AA==",
+        },
+        {
+            "version": 1,
+            "bit_size": 8,
+            "hash_count": 0,
+            "salt": "s",
+            "bitset_b64": "AA==",
+        },
+        {
+            "version": 1,
+            "bit_size": 8,
+            "hash_count": 1,
+            "salt": "  ",
+            "bitset_b64": "AA==",
+        },
+        {
+            "version": 1,
+            "bit_size": 8,
+            "hash_count": 1,
+            "salt": "s",
+            "bitset_b64": "!!!",
+        },
+        {
+            "version": 1,
+            "bit_size": 16,
+            "hash_count": 1,
+            "salt": "s",
+            "bitset_b64": "AA==",
+        },
     ],
 )
 def test_parse_bloom_snapshot_rejects_malformed_inputs(
@@ -103,7 +145,9 @@ def test_parse_cached_snapshot_handles_corrupt_redis_entries() -> None:
     assert parse_cached_snapshot(b"\xff\xfe") is None
     assert parse_cached_snapshot("not-json") is None
     assert parse_cached_snapshot(json.dumps({"fetched_at": True})) is None
-    assert parse_cached_snapshot(json.dumps({"fetched_at": 10.0, "version": -1})) is None
+    assert (
+        parse_cached_snapshot(json.dumps({"fetched_at": 10.0, "version": -1})) is None
+    )
 
 
 @pytest.mark.anyio
@@ -123,7 +167,10 @@ async def test_warmup_caches_snapshot_and_handles_outage_gracefully(
     clock = _ManualClock(500.0)
     async with httpx.AsyncClient(transport=httpx.MockTransport(ok_handler)) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         warmed = await client.warmup()
         assert warmed is not None
@@ -139,7 +186,10 @@ async def test_warmup_caches_snapshot_and_handles_outage_gracefully(
         transport=httpx.MockTransport(failing_handler)
     ) as fail_http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=fail_http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=fail_http,
+            clock=clock,  # type: ignore[arg-type]
         )
         assert await client.warmup() is None
 
@@ -159,7 +209,8 @@ async def test_fresh_cache_hit_and_stale_ttl_refresh(
         if request.url.path == "/internal/bloom-filter":
             bf_calls += 1
             return httpx.Response(
-                200, json=_snapshot_from_usernames(current_users, version=current_version)
+                200,
+                json=_snapshot_from_usernames(current_users, version=current_version),
             )
         if request.url.path == "/internal/verify-credentials":
             verify_calls += 1
@@ -176,7 +227,10 @@ async def test_fresh_cache_hit_and_stale_ttl_refresh(
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         service = LoginService(bloom_client=client, log_buffer=_FakeLogRecorder())
 
@@ -231,13 +285,18 @@ async def test_bf_miss_refreshes_once_and_skips_verify_when_absent(
             )
         if request.url.path == "/internal/verify-credentials":
             verify_calls += 1
-            return httpx.Response(200, json={"valid": True, "user_id": "x", "username": "x"})
+            return httpx.Response(
+                200, json={"valid": True, "user_id": "x", "username": "x"}
+            )
         raise AssertionError(f"Unexpected path {request.url.path}")
 
     recorder = _FakeLogRecorder()
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         service = LoginService(bloom_client=client, log_buffer=recorder)
 
@@ -278,7 +337,9 @@ async def test_bf_miss_recovers_just_registered_user_after_refresh(
             bf_calls += 1
             return httpx.Response(
                 200,
-                json=_snapshot_from_usernames(["existing_tamer", "new_tamer"], version=2),
+                json=_snapshot_from_usernames(
+                    ["existing_tamer", "new_tamer"], version=2
+                ),
             )
         if request.url.path == "/internal/verify-credentials":
             verify_calls += 1
@@ -295,7 +356,10 @@ async def test_bf_miss_recovers_just_registered_user_after_refresh(
     recorder = _FakeLogRecorder()
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         service = LoginService(bloom_client=client, log_buffer=recorder)
 
@@ -334,7 +398,10 @@ async def test_concurrent_misses_coalesce_to_single_bloom_refresh(
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(async_handler)) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         results = await asyncio.gather(
             *(client.might_contain_username(f"ghost_{idx}") for idx in range(5)),
@@ -348,10 +415,30 @@ async def test_concurrent_misses_coalesce_to_single_bloom_refresh(
 @pytest.mark.parametrize(
     ("status_code", "response_body", "expected_exc", "expected_event"),
     [
-        (401, {"error": {"code": "INVALID_CREDENTIALS", "message": "bad"}}, InvalidCredentialsError, EVENT_LOGIN_FAILED_CREDENTIALS),
-        (200, {"valid": False, "user_id": "u", "username": "alice"}, UpstreamServiceError, None),
-        (200, {"valid": True, "user_id": "", "username": "alice"}, UpstreamServiceError, None),
-        (403, {"error": {"code": "INVALID_INTERNAL_TOKEN"}}, UpstreamServiceError, None),
+        (
+            401,
+            {"error": {"code": "INVALID_CREDENTIALS", "message": "bad"}},
+            InvalidCredentialsError,
+            EVENT_LOGIN_FAILED_CREDENTIALS,
+        ),
+        (
+            200,
+            {"valid": False, "user_id": "u", "username": "alice"},
+            UpstreamServiceError,
+            None,
+        ),
+        (
+            200,
+            {"valid": True, "user_id": "", "username": "alice"},
+            UpstreamServiceError,
+            None,
+        ),
+        (
+            403,
+            {"error": {"code": "INVALID_INTERNAL_TOKEN"}},
+            UpstreamServiceError,
+            None,
+        ),
         (500, {"error": {"code": "INTERNAL_SERVER_ERROR"}}, UpstreamServiceError, None),
     ],
 )
@@ -377,7 +464,10 @@ async def test_verify_credentials_match_case_and_audit_safety(
     recorder = _FakeLogRecorder()
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         service = LoginService(bloom_client=client, log_buffer=recorder)
 
@@ -413,7 +503,10 @@ async def test_verify_credentials_network_error_raises_upstream_without_leaking(
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         service = LoginService(bloom_client=client)
 
@@ -442,7 +535,10 @@ async def test_upstream_non_json_and_bloom_filter_errors_raise_upstream_service_
             transport=httpx.MockTransport(lambda _req, r=resp: r)
         ) as http:
             client = RegistrationBloomClient(
-                login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+                login_settings,
+                fake_redis,
+                http_client=http,
+                clock=clock,  # type: ignore[arg-type]
             )
             with pytest.raises(UpstreamServiceError) as exc_info:
                 await client.refresh_bloom_filter()
@@ -460,7 +556,10 @@ async def test_upstream_non_json_and_bloom_filter_errors_raise_upstream_service_
         )
     ) as http:
         client = RegistrationBloomClient(
-            login_settings, fake_redis, http_client=http, clock=clock  # type: ignore[arg-type]
+            login_settings,
+            fake_redis,
+            http_client=http,
+            clock=clock,  # type: ignore[arg-type]
         )
         with pytest.raises(UpstreamServiceError) as exc_info:
             await client.verify_credentials(

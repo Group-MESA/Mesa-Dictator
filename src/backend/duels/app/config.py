@@ -52,7 +52,11 @@ def validate_https_url(raw_url: str, *, name: str) -> str:
     """Ensure inter-service URLs strictly use HTTPS with a valid host."""
     clean = raw_url.strip().rstrip("/")
     parsed = urlparse(clean)
-    if not clean.startswith("https://") or parsed.scheme != "https" or not parsed.netloc:
+    if (
+        not clean.startswith("https://")
+        or parsed.scheme != "https"
+        or not parsed.netloc
+    ):
         raise ConfigurationError(f"{name} must use https:// with a valid host.")
     return clean
 
@@ -71,13 +75,17 @@ class Settings(BaseModel):
     db_master_key: bytes = Field(min_length=MIN_MASTER_KEY_BYTES)
     internal_service_token: str = Field(min_length=1)
     http_timeout_seconds: float = Field(default=DEFAULT_HTTP_TIMEOUT_SECONDS, gt=0)
-    log_buffer_max_events: int = Field(default=DEFAULT_LOG_BUFFER_MAX_EVENTS, ge=1, le=10000)
+    log_buffer_max_events: int = Field(
+        default=DEFAULT_LOG_BUFFER_MAX_EVENTS, ge=1, le=10000
+    )
 
 
 def _require_non_empty_env(source: Mapping[str, str], name: str) -> str:
     value = source.get(name)
     if value is None or not value.strip():
-        raise ConfigurationError(f"Missing or empty required environment variable: {name}.")
+        raise ConfigurationError(
+            f"Missing or empty required environment variable: {name}."
+        )
     return value.strip()
 
 
@@ -100,7 +108,9 @@ def _parse_int_env(
             except ValueError as exc:
                 raise ConfigurationError(f"Invalid integer value for {name}.") from exc
             if parsed < minimum or parsed > maximum:
-                raise ConfigurationError(f"{name} must be between {minimum} and {maximum}.")
+                raise ConfigurationError(
+                    f"{name} must be between {minimum} and {maximum}."
+                )
             return parsed
         case _:
             raise ConfigurationError(f"Invalid integer value for {name}.")
@@ -129,12 +139,17 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     source = os.environ if env is None else env
 
     redis_url = source.get("REDIS_URL", DEFAULT_REDIS_URL).strip() or DEFAULT_REDIS_URL
-    sqlite_path = Path(source.get("SQLITE_PATH", DEFAULT_SQLITE_PATH).strip() or DEFAULT_SQLITE_PATH)
+    sqlite_path = Path(
+        source.get("SQLITE_PATH", DEFAULT_SQLITE_PATH).strip() or DEFAULT_SQLITE_PATH
+    )
     cards_team_url = validate_https_url(
-        source.get("CARDS_TEAM_URL", DEFAULT_CARDS_TEAM_URL).strip() or DEFAULT_CARDS_TEAM_URL,
+        source.get("CARDS_TEAM_URL", DEFAULT_CARDS_TEAM_URL).strip()
+        or DEFAULT_CARDS_TEAM_URL,
         name="CARDS_TEAM_URL",
     )
-    catalog_path = Path(source.get("CATALOG_PATH", DEFAULT_CATALOG_PATH).strip() or DEFAULT_CATALOG_PATH)
+    catalog_path = Path(
+        source.get("CATALOG_PATH", DEFAULT_CATALOG_PATH).strip() or DEFAULT_CATALOG_PATH
+    )
 
     ca_cert_path = Path(_require_non_empty_env(source, "CA_CERT_PATH"))
     jwt_public_key_path = Path(_require_non_empty_env(source, "JWT_PUBLIC_KEY_PATH"))
@@ -144,7 +159,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if not ca_cert_path.is_file():
         raise ConfigurationError(f"CA_CERT_PATH file does not exist: {ca_cert_path}.")
     if not jwt_public_key_path.is_file():
-        raise ConfigurationError(f"JWT_PUBLIC_KEY_PATH file does not exist: {jwt_public_key_path}.")
+        raise ConfigurationError(
+            f"JWT_PUBLIC_KEY_PATH file does not exist: {jwt_public_key_path}."
+        )
     if not catalog_path.is_file():
         raise ConfigurationError(f"CATALOG_PATH file does not exist: {catalog_path}.")
 

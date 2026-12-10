@@ -167,7 +167,9 @@ def normalize_upstream_error(
             )
         case {"detail": list(items)}:
             return build_error_payload(
-                "VALIDATION_ERROR" if status_code == 422 else _default_error_code(status_code),
+                "VALIDATION_ERROR"
+                if status_code == 422
+                else _default_error_code(status_code),
                 "Request validation failed.",
                 request_id=request_id,
                 details={"errors": items},
@@ -175,8 +177,16 @@ def normalize_upstream_error(
         case {"detail": dict() as detail_map}:
             raw_code = detail_map.get("code")
             raw_msg = detail_map.get("message")
-            code = raw_code if isinstance(raw_code, str) and raw_code else _default_error_code(status_code)
-            msg = raw_msg if isinstance(raw_msg, str) and raw_msg else f"Upstream service returned HTTP {status_code}."
+            code = (
+                raw_code
+                if isinstance(raw_code, str) and raw_code
+                else _default_error_code(status_code)
+            )
+            msg = (
+                raw_msg
+                if isinstance(raw_msg, str) and raw_msg
+                else f"Upstream service returned HTTP {status_code}."
+            )
             return build_error_payload(
                 code,
                 msg,
@@ -402,7 +412,12 @@ def validate_card_id(card_id: str) -> str:
 
 def validate_duel_id(duel_id: str) -> str:
     """Validate and canonicalize duel_id as a UUID to prevent path traversal."""
-    if not isinstance(duel_id, str) or "/" in duel_id or "\\" in duel_id or ".." in duel_id:
+    if (
+        not isinstance(duel_id, str)
+        or "/" in duel_id
+        or "\\" in duel_id
+        or ".." in duel_id
+    ):
         raise GatewayError(
             422,
             "INVALID_DUEL_ID",

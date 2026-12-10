@@ -42,7 +42,9 @@ class CardsTeamClient:
 
     def _get_client(self) -> httpx.AsyncClient:
         if self._client is None:
-            ssl_ctx = ssl.create_default_context(cafile=str(self._settings.ca_cert_path))
+            ssl_ctx = ssl.create_default_context(
+                cafile=str(self._settings.ca_cert_path)
+            )
             self._client = httpx.AsyncClient(
                 base_url=self._settings.cards_team_url,
                 verify=ssl_ctx,
@@ -129,7 +131,10 @@ class CardsTeamClient:
         match (response.status_code, body):
             case (200, {"duel_id": str(), "outcome": str()}):
                 return body
-            case (status_code, {"error": {"code": str(err_code), "message": str(err_msg)}}):
+            case (
+                status_code,
+                {"error": {"code": str(err_code), "message": str(err_msg)}},
+            ):
                 raise AppError(
                     status_code=502 if status_code >= 500 else status_code,
                     code=err_code,

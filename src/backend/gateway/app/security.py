@@ -44,7 +44,9 @@ async def require_internal_service_token(
     log_buffer: AuditLogBuffer = request.app.state.log_buffer
     request_id = _get_request_id(request)
 
-    if not verify_internal_token(x_internal_service_token, settings.internal_service_token):
+    if not verify_internal_token(
+        x_internal_service_token, settings.internal_service_token
+    ):
         await log_buffer.record(
             "GATEWAY_INTERNAL_AUTH_REJECTED",
             level="WARNING",
@@ -107,7 +109,9 @@ async def require_authenticated_user(
                 "path": request.url.path,
             },
         )
-        raise GatewayError(401, "INVALID_TOKEN", "Malformed session identifier in token.")
+        raise GatewayError(
+            401, "INVALID_TOKEN", "Malformed session identifier in token."
+        )
 
     safe_jti = quote(claims.jti, safe="")
     session_url = f"{settings.login_url}/internal/sessions/{safe_jti}"

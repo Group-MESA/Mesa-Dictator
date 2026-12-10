@@ -303,9 +303,7 @@ class RegistrationRepository:
                     wrapped_dek=wrapped_dek,
                     dek_nonce=dek_nonce,
                     email_ct=bytes(email_ct) if email_ct is not None else None,
-                    email_nonce=bytes(email_nonce)
-                    if email_nonce is not None
-                    else None,
+                    email_nonce=bytes(email_nonce) if email_nonce is not None else None,
                 )
             case _:
                 raise RuntimeError("Unexpected row structure loaded from users table.")

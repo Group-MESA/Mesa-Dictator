@@ -62,7 +62,9 @@ class LogPoller:
     def _get_client(self) -> httpx.AsyncClient:
         """Create the shared HTTPS client on first use, verifying certs against CA_CERT_PATH."""
         if self._client is None:
-            ssl_ctx = ssl.create_default_context(cafile=str(self._settings.ca_cert_path))
+            ssl_ctx = ssl.create_default_context(
+                cafile=str(self._settings.ca_cert_path)
+            )
             self._client = httpx.AsyncClient(
                 verify=ssl_ctx,
                 timeout=self._settings.poll_timeout_seconds,
@@ -75,13 +77,18 @@ class LogPoller:
         raw_message = f"{type(exc).__name__}: {exc}"
         redacted = sanitize_string_value(raw_message)
         # Replace exact secret strings in case an exception message includes headers or URIs.
-        for secret_val in (self._settings.internal_service_token, self._settings.mongo_uri):
+        for secret_val in (
+            self._settings.internal_service_token,
+            self._settings.mongo_uri,
+        ):
             if secret_val:
                 redacted = redacted.replace(secret_val, MASKED_VALUE)
         # Keep the stored error message short so health responses stay compact.
         return redacted[:500]
 
-    async def _poll_target(self, service: ServiceName, base_url: str) -> ServicePollOutcome:
+    async def _poll_target(
+        self, service: ServiceName, base_url: str
+    ) -> ServicePollOutcome:
         """Pull new logs from one service and save them without affecting other targets on failure."""
         attempted_at = datetime.now(UTC)
         try:
@@ -102,7 +109,9 @@ class LogPoller:
                 case 200:
                     payload = response.json()
                 case status_code:
-                    raise RuntimeError(f"Unexpected HTTP status {status_code} from {service}.")
+                    raise RuntimeError(
+                        f"Unexpected HTTP status {status_code} from {service}."
+                    )
 
             # 3. Check the response shape and reject booleans for next_cursor.
             match payload:
@@ -117,12 +126,16 @@ class LogPoller:
             ingested_at = datetime.now(UTC)
             normalized_events: list[LogEvent] = []
             for raw_event in raw_events:
-                normalized = normalize_raw_event(service, raw_event, ingested_at=ingested_at)
+                normalized = normalize_raw_event(
+                    service, raw_event, ingested_at=ingested_at
+                )
                 if normalized is not None:
                     normalized_events.append(normalized)
 
             # 5. Save events to MongoDB first, and only move the cursor forward if saving succeeds.
-            ingested_count = await self._repo.insert_events_idempotent(normalized_events)
+            ingested_count = await self._repo.insert_events_idempotent(
+                normalized_events
+            )
             effective_cursor = max(last_cursor, next_cursor)
             await self._repo.update_cursor(service, effective_cursor, ingested_at)
             return ServicePollOutcome(

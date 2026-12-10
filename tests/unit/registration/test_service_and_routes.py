@@ -272,14 +272,14 @@ def test_internal_logs_endpoint_pagination_and_logger_contract(
             == 422
         )
         assert (
-            client.get(
-                "/internal/logs?limit=501", headers=internal_headers
-            ).status_code
+            client.get("/internal/logs?limit=501", headers=internal_headers).status_code
             == 422
         )
 
         # Paginated pull
-        page1 = client.get("/internal/logs?since_id=0&limit=3", headers=internal_headers)
+        page1 = client.get(
+            "/internal/logs?since_id=0&limit=3", headers=internal_headers
+        )
         assert page1.status_code == 200
         d1 = page1.json()
         assert d1["next_cursor"] == 3
@@ -337,9 +337,7 @@ def test_unknown_route_404_and_unhandled_500_hide_internals(
         monkeypatch.setattr(repo, "get_bloom_snapshot", _boom)
         internal_err = client.get(
             "/internal/bloom-filter",
-            headers={
-                "X-Internal-Service-Token": test_settings.internal_service_token
-            },
+            headers={"X-Internal-Service-Token": test_settings.internal_service_token},
         )
         assert internal_err.status_code == 500
         err_body = internal_err.json()

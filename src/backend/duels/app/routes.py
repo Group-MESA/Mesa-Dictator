@@ -135,7 +135,9 @@ async def get_duel(
     return await service.get_duel(user=user, duel_id=str(duel_id))
 
 
-@router.post("/duels/{duel_id}/action", response_model=DuelStateSnapshot, tags=["duels"])
+@router.post(
+    "/duels/{duel_id}/action", response_model=DuelStateSnapshot, tags=["duels"]
+)
 async def duel_action(
     request: Request,
     duel_id: UUID,

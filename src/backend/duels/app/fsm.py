@@ -44,7 +44,9 @@ def _make_player_battle_card(card: dict[str, Any], *, slot: int) -> dict[str, An
     }
 
 
-def _make_enemy_battle_card(card: CatalogCard, *, slot: int, prefix: str) -> dict[str, Any]:
+def _make_enemy_battle_card(
+    card: CatalogCard, *, slot: int, prefix: str
+) -> dict[str, Any]:
     return {
         "slot": slot,
         "instance_id": f"{prefix}-{slot}-{card.card_id}",
@@ -71,13 +73,18 @@ def _count_alive(cards: list[dict[str, Any]]) -> int:
 
 def _compute_player_turn_actions(state: dict[str, Any]) -> list[str]:
     actions = ["ATTACK"]
-    if _count_alive(state["player_reserve"]) > 0 and _count_alive(state["player_active"]) > 0:
+    if (
+        _count_alive(state["player_reserve"]) > 0
+        and _count_alive(state["player_active"]) > 0
+    ):
         actions.append("SWAP_CARD")
     actions.append("ESCAPE")
     return actions
 
 
-def _count_pending_replacements(active_cards: list[dict[str, Any]], reserve_cards: list[dict[str, Any]]) -> int:
+def _count_pending_replacements(
+    active_cards: list[dict[str, Any]], reserve_cards: list[dict[str, Any]]
+) -> int:
     ko_active = sum(1 for card in active_cards if not card["alive"])
     alive_reserve = _count_alive(reserve_cards)
     return min(ko_active, alive_reserve)
@@ -89,7 +96,11 @@ def _auto_promote_enemy_reserves(state: dict[str, Any]) -> None:
         if active_card["alive"]:
             continue
         replacement_idx = next(
-            (idx for idx, res_card in enumerate(state["enemy_reserve"]) if res_card["alive"]),
+            (
+                idx
+                for idx, res_card in enumerate(state["enemy_reserve"])
+                if res_card["alive"]
+            ),
             None,
         )
         if replacement_idx is None:
@@ -143,8 +154,12 @@ def _execute_ai_turn(state: dict[str, Any]) -> None:
 
 def _finish_round_after_ai(state: dict[str, Any]) -> None:
     """Evaluate CheckWin -> CheckReplacements -> WaitReplacement / SwitchTurn."""
-    enemy_alive_total = _count_alive(state["enemy_active"]) + _count_alive(state["enemy_reserve"])
-    player_alive_total = _count_alive(state["player_active"]) + _count_alive(state["player_reserve"])
+    enemy_alive_total = _count_alive(state["enemy_active"]) + _count_alive(
+        state["enemy_reserve"]
+    )
+    player_alive_total = _count_alive(state["player_active"]) + _count_alive(
+        state["player_reserve"]
+    )
 
     match (enemy_alive_total, player_alive_total):
         case (0, _):
@@ -158,7 +173,9 @@ def _finish_round_after_ai(state: dict[str, Any]) -> None:
             state["pending_replacements"] = 0
             state["available_actions"] = []
         case _:
-            pending = _count_pending_replacements(state["player_active"], state["player_reserve"])
+            pending = _count_pending_replacements(
+                state["player_active"], state["player_reserve"]
+            )
             if pending > 0:
                 state["fsm_state"] = "WaitReplacement"
                 state["pending_replacements"] = pending
@@ -187,11 +204,19 @@ def build_initial_duel_state(
     for cid in stage.enemy_card_ids:
         found = catalog.get_card(cid)
         if found is None:
-            raise AppError(500, "CATALOG_MISMATCH", f"Stage references unknown card: {cid}.")
+            raise AppError(
+                500, "CATALOG_MISMATCH", f"Stage references unknown card: {cid}."
+            )
         enemy_catalog_cards.append(found)
 
-    player_active = [_make_player_battle_card(card, slot=idx) for idx, card in enumerate(active_cards)]
-    player_reserve = [_make_player_battle_card(card, slot=idx) for idx, card in enumerate(reserve_cards)]
+    player_active = [
+        _make_player_battle_card(card, slot=idx)
+        for idx, card in enumerate(active_cards)
+    ]
+    player_reserve = [
+        _make_player_battle_card(card, slot=idx)
+        for idx, card in enumerate(reserve_cards)
+    ]
     enemy_active = [
         _make_enemy_battle_card(card, slot=idx, prefix="enemy-active")
         for idx, card in enumerate(enemy_catalog_cards[:3])
@@ -232,7 +257,9 @@ def build_initial_duel_state(
     return state
 
 
-def apply_duel_action(state: dict[str, Any], action_payload: dict[str, Any]) -> dict[str, Any]:
+def apply_duel_action(
+    state: dict[str, Any], action_payload: dict[str, Any]
+) -> dict[str, Any]:
     """Advance the duel FSM by one player action using Python 3.12 match/case."""
     fsm_state = state["fsm_state"]
 
@@ -271,7 +298,11 @@ def apply_duel_action(state: dict[str, Any], action_payload: dict[str, Any]) -> 
             },
         ) if not isinstance(slot, bool) and 0 <= slot <= 2:
             attacker = next(
-                (c for c in state["player_active"] if c["instance_id"] == atk_id and c["alive"]),
+                (
+                    c
+                    for c in state["player_active"]
+                    if c["instance_id"] == atk_id and c["alive"]
+                ),
                 None,
             )
             if attacker is None:
@@ -420,7 +451,9 @@ def apply_duel_action(state: dict[str, Any], action_payload: dict[str, Any]) -> 
             )
             recalculate_board_stats(state)
 
-            pending = _count_pending_replacements(state["player_active"], state["player_reserve"])
+            pending = _count_pending_replacements(
+                state["player_active"], state["player_reserve"]
+            )
             if pending > 0:
                 state["fsm_state"] = "WaitReplacement"
                 state["pending_replacements"] = pending

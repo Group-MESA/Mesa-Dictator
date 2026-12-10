@@ -93,14 +93,20 @@ def _parse_positive_float(raw: str | None, *, default: float, env_name: str) -> 
     except ValueError as exc:
         raise ConfigError(f"Invalid float value for {env_name}: {raw!r}") from exc
     if not math.isfinite(value) or value <= 0:
-        raise ConfigError(f"{env_name} must be a finite number greater than 0, got {value}.")
+        raise ConfigError(
+            f"{env_name} must be a finite number greater than 0, got {value}."
+        )
     return value
 
 
 def _validate_https_url(raw: str, *, env_name: str) -> str:
     cleaned = raw.strip().rstrip("/")
     parsed = urlparse(cleaned)
-    if not cleaned.startswith("https://") or parsed.scheme != "https" or not parsed.netloc:
+    if (
+        not cleaned.startswith("https://")
+        or parsed.scheme != "https"
+        or not parsed.netloc
+    ):
         raise ConfigError(
             f"{env_name} must be a valid HTTPS URL starting with 'https://', got {raw!r}."
         )
@@ -116,7 +122,9 @@ def _parse_allowed_origins(
         return default
     origins = tuple(item.strip().rstrip("/") for item in raw.split(",") if item.strip())
     if not origins:
-        raise ConfigError("ALLOWED_ORIGIN / ALLOWED_ORIGINS cannot be empty when explicitly set.")
+        raise ConfigError(
+            "ALLOWED_ORIGIN / ALLOWED_ORIGINS cannot be empty when explicitly set."
+        )
     if "*" in origins:
         raise ConfigError(
             "Wildcard '*' is not allowed in ALLOWED_ORIGIN; specify explicit frontend origins."
@@ -179,7 +187,11 @@ def _load_jwt_public_key(
 ) -> str:
     raw_pem = source.get("JWT_PUBLIC_KEY_PEM", "").strip()
     if raw_pem:
-        normalized_pem = raw_pem.replace("\\n", "\n") if "\\n" in raw_pem and "\n" not in raw_pem else raw_pem
+        normalized_pem = (
+            raw_pem.replace("\\n", "\n")
+            if "\\n" in raw_pem and "\n" not in raw_pem
+            else raw_pem
+        )
         return _validate_jwt_public_key_pem(normalized_pem)
 
     if jwt_public_key_path.is_file():
@@ -198,7 +210,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> GatewaySettings:
     source: Mapping[str, str] = os.environ if env is None else env
     defaults = GatewaySettings()
 
-    service_name = source.get("SERVICE_NAME", defaults.service_name).strip() or defaults.service_name
+    service_name = (
+        source.get("SERVICE_NAME", defaults.service_name).strip()
+        or defaults.service_name
+    )
     port = _parse_positive_int(
         source.get("PORT"),
         default=defaults.port,
@@ -228,9 +243,13 @@ def load_settings(env: Mapping[str, str] | None = None) -> GatewaySettings:
         raise ConfigError("CA_CERT_PATH cannot be empty.")
     ca_cert_path = Path(ca_cert_raw)
     if not ca_cert_path.is_file():
-        raise ConfigError(f"CA certificate file not found at CA_CERT_PATH: {ca_cert_path}")
+        raise ConfigError(
+            f"CA certificate file not found at CA_CERT_PATH: {ca_cert_path}"
+        )
 
-    tls_cert_path = Path(source.get("TLS_CERT_PATH", str(defaults.tls_cert_path)).strip())
+    tls_cert_path = Path(
+        source.get("TLS_CERT_PATH", str(defaults.tls_cert_path)).strip()
+    )
     tls_key_path = Path(source.get("TLS_KEY_PATH", str(defaults.tls_key_path)).strip())
     jwt_public_key_path = Path(
         source.get("JWT_PUBLIC_KEY_PATH", str(defaults.jwt_public_key_path)).strip()
@@ -271,7 +290,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> GatewaySettings:
     raw_origins = source.get("ALLOWED_ORIGINS")
     if raw_origins is None:
         raw_origins = source.get("ALLOWED_ORIGIN")
-    allowed_origins = _parse_allowed_origins(raw_origins, default=defaults.allowed_origins)
+    allowed_origins = _parse_allowed_origins(
+        raw_origins, default=defaults.allowed_origins
+    )
 
     internal_cred = _load_internal_credential(source)
     jwt_public_key_pem = _load_jwt_public_key(

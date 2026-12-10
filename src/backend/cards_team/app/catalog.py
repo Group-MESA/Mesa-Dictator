@@ -67,7 +67,9 @@ class CatalogCard:
             "image_url": self.image_url,
             "is_boss": self.is_boss,
             "obtainable": self.obtainable,
-            "passive_skill": self.passive_skill.to_dict() if self.passive_skill else None,
+            "passive_skill": self.passive_skill.to_dict()
+            if self.passive_skill
+            else None,
         }
 
 
@@ -112,7 +114,9 @@ def _parse_card(raw: Any) -> CatalogCard:
         } if (
             card_id.strip()
             and image_file.strip()
-            and not any(isinstance(v, bool) for v in (level, attack, defense, hp, charisma_pct))
+            and not any(
+                isinstance(v, bool) for v in (level, attack, defense, hp, charisma_pct)
+            )
             and level in (1, 2, 3, 4)
         ):
             is_boss = bool(rest.get("is_boss", False))
@@ -140,7 +144,9 @@ def _parse_card(raw: Any) -> CatalogCard:
 class CardCatalog:
     """In-memory index of the official card catalog and JPEG image assets."""
 
-    def __init__(self, version: str, cards: list[CatalogCard], images_dir: Path) -> None:
+    def __init__(
+        self, version: str, cards: list[CatalogCard], images_dir: Path
+    ) -> None:
         self.version = version
         self._cards: tuple[CatalogCard, ...] = tuple(cards)
         self._by_id: dict[str, CatalogCard] = {card.card_id: card for card in cards}
@@ -152,7 +158,9 @@ class CardCatalog:
         try:
             raw_data = json.loads(catalog_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            raise ConfigurationError(f"Failed to read card catalog: {catalog_path}.") from exc
+            raise ConfigurationError(
+                f"Failed to read card catalog: {catalog_path}."
+            ) from exc
 
         match raw_data:
             case {"version": str(version), "cards": list(raw_cards)} if raw_cards:
@@ -161,7 +169,9 @@ class CardCatalog:
                 for item in raw_cards:
                     card = _parse_card(item)
                     if card.card_id in seen_ids:
-                        raise ConfigurationError(f"Duplicate card_id in catalog: {card.card_id}.")
+                        raise ConfigurationError(
+                            f"Duplicate card_id in catalog: {card.card_id}."
+                        )
                     seen_ids.add(card.card_id)
                     cards.append(card)
                 return cls(version=version, cards=cards, images_dir=images_dir)

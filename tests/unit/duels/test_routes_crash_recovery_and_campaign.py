@@ -278,4 +278,6 @@ def test_full_win_unlock_repeatability_escape_ownership_and_logs(
     )
     assert logs.status_code == 200
     ev_types = {ev["event_type"] for ev in logs.json()["events"]}
-    assert {"DUEL_STARTED", "DUEL_FINISHED", "STAGE_UNLOCKED", "DUEL_ESCAPED"}.issubset(ev_types)
+    assert {"DUEL_STARTED", "DUEL_FINISHED", "STAGE_UNLOCKED", "DUEL_ESCAPED"}.issubset(
+        ev_types
+    )

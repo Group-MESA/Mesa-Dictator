@@ -62,14 +62,22 @@ class MonsterTamersPlayer(HttpUser):
     def view_collection_and_profile(self) -> None:
         if not self.headers:
             return
-        self.client.get("/api/v1/player/profile", headers=self.headers, name="/api/v1/player/profile")
-        self.client.get("/api/v1/collection", headers=self.headers, name="/api/v1/collection")
+        self.client.get(
+            "/api/v1/player/profile",
+            headers=self.headers,
+            name="/api/v1/player/profile",
+        )
+        self.client.get(
+            "/api/v1/collection", headers=self.headers, name="/api/v1/collection"
+        )
 
     @task(2)
     def list_encounters(self) -> None:
         if not self.headers:
             return
-        self.client.get("/api/v1/encounters", headers=self.headers, name="/api/v1/encounters")
+        self.client.get(
+            "/api/v1/encounters", headers=self.headers, name="/api/v1/encounters"
+        )
 
     @task(1)
     def short_duel_flow(self) -> None:
@@ -94,4 +102,8 @@ class MonsterTamersPlayer(HttpUser):
                     headers=self.headers,
                     name="/api/v1/duels/{duel_id}/action",
                 )
-                self.client.get("/api/v1/duels/history", headers=self.headers, name="/api/v1/duels/history")
+                self.client.get(
+                    "/api/v1/duels/history",
+                    headers=self.headers,
+                    name="/api/v1/duels/history",
+                )

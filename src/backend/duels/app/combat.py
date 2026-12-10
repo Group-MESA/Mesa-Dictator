@@ -51,7 +51,14 @@ def _compute_side_bonuses(
             case _:
                 pass
 
-    return faction_bonus_active, faction_atk, faction_def, team_charisma_pct, aura_atk, aura_def
+    return (
+        faction_bonus_active,
+        faction_atk,
+        faction_def,
+        team_charisma_pct,
+        aura_atk,
+        aura_def,
+    )
 
 
 def _apply_effective_stats_to_side(
@@ -83,8 +90,12 @@ def _apply_effective_stats_to_side(
 
         atk_pct = team_charisma_pct + faction_atk + aura_atk + personal_atk
         def_pct = team_charisma_pct + faction_def + aura_def
-        card["effective_attack"] = max(1, round(card["base_attack"] * (1 + atk_pct / 100.0)))
-        card["effective_defense"] = max(1, round(card["base_defense"] * (1 + def_pct / 100.0)))
+        card["effective_attack"] = max(
+            1, round(card["base_attack"] * (1 + atk_pct / 100.0))
+        )
+        card["effective_defense"] = max(
+            1, round(card["base_defense"] * (1 + def_pct / 100.0))
+        )
 
     for card in reserve_cards:
         card["effective_attack"] = int(card["base_attack"])
@@ -119,8 +130,12 @@ def apply_end_of_turn_passives(
     actor_side: Literal["player", "enemy"],
 ) -> None:
     """Trigger end-of-turn passives (Mao Zedong heal, Boss Gabibbo drain) via match/case."""
-    allied_active = state["player_active"] if actor_side == "player" else state["enemy_active"]
-    opposing_active = state["enemy_active"] if actor_side == "player" else state["player_active"]
+    allied_active = (
+        state["player_active"] if actor_side == "player" else state["enemy_active"]
+    )
+    opposing_active = (
+        state["enemy_active"] if actor_side == "player" else state["player_active"]
+    )
 
     for card in allied_active:
         if not card["alive"]:

@@ -81,7 +81,9 @@ class JWTHelper:
             payload["username"] = username
         if token_type is not None:
             payload["token_type"] = token_type
-        signing_key = self._wrong_private_key_pem if use_wrong_key else self._private_key_pem
+        signing_key = (
+            self._wrong_private_key_pem if use_wrong_key else self._private_key_pem
+        )
         return jwt.encode(payload, signing_key, algorithm="RS256")
 
     def valid(self, sub: str, username: str = "enrico_tamer") -> str:
@@ -105,7 +107,9 @@ def _session_rsa_materials() -> tuple[str, str, str]:
 
 
 @pytest.fixture
-def jwt_keys(tmp_path: Path, _session_rsa_materials: tuple[str, str, str]) -> EphemeralJWTKeys:
+def jwt_keys(
+    tmp_path: Path, _session_rsa_materials: tuple[str, str, str]
+) -> EphemeralJWTKeys:
     priv, pub, wrong_priv = _session_rsa_materials
     pub_path = tmp_path / "jwt_public.pem"
     pub_path.write_text(pub, encoding="utf-8")

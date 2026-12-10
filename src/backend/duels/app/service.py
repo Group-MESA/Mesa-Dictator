@@ -130,7 +130,9 @@ class DuelsService:
     # Encounters Catalogue (US-17)
     # ------------------------------------------------------------------
 
-    async def list_encounters(self, *, user: AuthenticatedUser) -> EncountersListResponse:
+    async def list_encounters(
+        self, *, user: AuthenticatedUser
+    ) -> EncountersListResponse:
         progress = await self._repo.get_progress(user.user_id)
         highest = int(progress["highest_unlocked_stage"])
         completed_set = {int(s) for s in progress["completed_stages"]}
@@ -141,7 +143,9 @@ class DuelsService:
             for card_id in stage.enemy_card_ids:
                 card = self._catalog.get_card(card_id)
                 if card is None:
-                    raise AppError(500, "CATALOG_MISMATCH", f"Unknown enemy card: {card_id}.")
+                    raise AppError(
+                        500, "CATALOG_MISMATCH", f"Unknown enemy card: {card_id}."
+                    )
                 enemy_previews.append(EnemyCardPreview(**card.to_summary()))
 
             summaries.append(
@@ -259,13 +263,17 @@ class DuelsService:
             )
         return _to_snapshot(state)
 
-    async def get_duel(self, *, user: AuthenticatedUser, duel_id: str) -> DuelStateSnapshot:
+    async def get_duel(
+        self, *, user: AuthenticatedUser, duel_id: str
+    ) -> DuelStateSnapshot:
         found = await self._repo.get_duel_by_id(duel_id)
         if found is None:
             raise AppError(404, "DUEL_NOT_FOUND", f"Duel '{duel_id}' was not found.")
         _kind, owner_id, doc = found
         if owner_id != user.user_id:
-            raise AppError(403, "NOT_DUEL_OWNER", "You do not have permission to view this duel.")
+            raise AppError(
+                403, "NOT_DUEL_OWNER", "You do not have permission to view this duel."
+            )
         return _to_snapshot(doc)
 
     # ------------------------------------------------------------------
@@ -283,7 +291,9 @@ class DuelsService:
         async with self._get_user_lock(user.user_id):
             found = await self._repo.get_duel_by_id(duel_id)
             if found is None:
-                raise AppError(404, "DUEL_NOT_FOUND", f"Duel '{duel_id}' was not found.")
+                raise AppError(
+                    404, "DUEL_NOT_FOUND", f"Duel '{duel_id}' was not found."
+                )
 
             kind, owner_id, state = found
             if owner_id != user.user_id:
@@ -321,7 +331,9 @@ class DuelsService:
             outcome = str(updated_state["outcome"])
             stage = get_stage(str(updated_state["encounter_id"]))
             if stage is None:
-                raise AppError(500, "STAGE_MISSING", "Encounter stage definition missing.")
+                raise AppError(
+                    500, "STAGE_MISSING", "Encounter stage definition missing."
+                )
 
             reward_card_id: str | None = None
             unlocked_stage: int | None = None
@@ -345,7 +357,9 @@ class DuelsService:
             updated_state["unlocked_stage"] = unlocked_stage
 
             history_record = _build_history_record(updated_state)
-            await self._repo.finalize_duel(state=updated_state, history_record=history_record)
+            await self._repo.finalize_duel(
+                state=updated_state, history_record=history_record
+            )
 
             if outcome == "escaped":
                 self._log_buffer.record(
@@ -415,10 +429,14 @@ class DuelsService:
     ) -> DuelHistoryDetailResponse:
         found = await self._repo.get_history_record(duel_id)
         if found is None:
-            raise AppError(404, "DUEL_NOT_FOUND", f"Completed duel '{duel_id}' was not found.")
+            raise AppError(
+                404, "DUEL_NOT_FOUND", f"Completed duel '{duel_id}' was not found."
+            )
         owner_id, rec = found
         if owner_id != user.user_id:
-            raise AppError(403, "NOT_DUEL_OWNER", "You do not have permission to view this duel.")
+            raise AppError(
+                403, "NOT_DUEL_OWNER", "You do not have permission to view this duel."
+            )
         return DuelHistoryDetailResponse(
             duel_id=rec["duel_id"],
             encounter_id=rec["encounter_id"],

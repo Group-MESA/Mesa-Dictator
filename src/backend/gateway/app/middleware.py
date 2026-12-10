@@ -69,7 +69,9 @@ class RequestContextAndSecurityMiddleware(BaseHTTPMiddleware):
                 else "unknown"
             )
             rate_limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
-            allowed, retry_after = rate_limiter.check(client_ip, route_bucket=rate_bucket)
+            allowed, retry_after = rate_limiter.check(
+                client_ip, route_bucket=rate_bucket
+            )
             if not allowed:
                 log_buffer: AuditLogBuffer = request.app.state.log_buffer
                 await log_buffer.record(

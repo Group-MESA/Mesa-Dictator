@@ -75,7 +75,9 @@ async def get_logs(
     match principal.kind:
         case "user":
             if not principal.user_id:
-                raise AppError(401, "UNAUTHORIZED", "Missing subject claim in bearer token.")
+                raise AppError(
+                    401, "UNAUTHORIZED", "Missing subject claim in bearer token."
+                )
             scoped_user_id: str | None = principal.user_id
         case "internal":
             scoped_user_id = None

@@ -64,7 +64,9 @@ class CatalogCard:
             "charisma_pct": self.charisma_pct,
             "is_boss": self.is_boss,
             "image_url": self.image_url,
-            "passive_skill": self.passive_skill.to_dict() if self.passive_skill else None,
+            "passive_skill": self.passive_skill.to_dict()
+            if self.passive_skill
+            else None,
         }
 
 
@@ -106,7 +108,9 @@ def _parse_card(raw: Any) -> CatalogCard:
             **rest,
         } if (
             card_id.strip()
-            and not any(isinstance(v, bool) for v in (level, attack, defense, hp, charisma_pct))
+            and not any(
+                isinstance(v, bool) for v in (level, attack, defense, hp, charisma_pct)
+            )
             and level in (1, 2, 3, 4)
         ):
             is_boss = bool(rest.get("is_boss", False))
@@ -143,7 +147,9 @@ class CardCatalog:
         try:
             raw_data = json.loads(catalog_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            raise ConfigurationError(f"Failed to read card catalog: {catalog_path}.") from exc
+            raise ConfigurationError(
+                f"Failed to read card catalog: {catalog_path}."
+            ) from exc
 
         match raw_data:
             case {"version": str(version), "cards": list(raw_cards)} if raw_cards:
@@ -152,7 +158,9 @@ class CardCatalog:
                 for entry in raw_cards:
                     card = _parse_card(entry)
                     if card.card_id in seen:
-                        raise ConfigurationError(f"Duplicate card_id in catalog: {card.card_id}.")
+                        raise ConfigurationError(
+                            f"Duplicate card_id in catalog: {card.card_id}."
+                        )
                     seen.add(card.card_id)
                     cards.append(card)
                 return cls(version=version, cards=cards)

@@ -74,7 +74,9 @@ def is_sensitive_key(key: str) -> bool:
 
     # Also match multi-word names wrapped with prefixes/suffixes (e.g. "user_access_token_v1").
     wrapped_normalized = f"_{normalized}_"
-    if any(f"_{compound}_" in wrapped_normalized for compound in _SENSITIVE_MULTIWORD_KEYS):
+    if any(
+        f"_{compound}_" in wrapped_normalized for compound in _SENSITIVE_MULTIWORD_KEYS
+    ):
         return True
 
     # Finally check individual word tokens so "deck" or "card_id" stay unmasked.
@@ -114,7 +116,9 @@ def sanitize_value(value: Any, *, _depth: int = 0) -> Any:
                 if is_sensitive_key(key_str):
                     sanitized_dict[safe_key] = MASKED_VALUE
                 else:
-                    sanitized_dict[safe_key] = sanitize_value(raw_val, _depth=_depth + 1)
+                    sanitized_dict[safe_key] = sanitize_value(
+                        raw_val, _depth=_depth + 1
+                    )
             return sanitized_dict
         case list() | tuple() as seq:
             # Clean every item inside lists or tuples (tuples normalize to JSON arrays/lists).

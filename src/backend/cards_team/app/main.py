@@ -76,7 +76,9 @@ def _error_json_response(
             request_id=request_id,
         )
     )
-    response = JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
+    response = JSONResponse(
+        status_code=status_code, content=body.model_dump(mode="json")
+    )
     response.headers["X-Request-ID"] = request_id
     for header_name, header_val in _SECURITY_HEADERS.items():
         response.headers[header_name] = header_val
@@ -117,12 +119,18 @@ def create_app(
             )
             fastapi_app.state.catalog = active_catalog
 
-        active_log_buffer: AuditLogBuffer | None = getattr(fastapi_app.state, "log_buffer", None)
+        active_log_buffer: AuditLogBuffer | None = getattr(
+            fastapi_app.state, "log_buffer", None
+        )
         if active_log_buffer is None:
-            active_log_buffer = AuditLogBuffer(max_events=active_settings.log_buffer_max_events)
+            active_log_buffer = AuditLogBuffer(
+                max_events=active_settings.log_buffer_max_events
+            )
             fastapi_app.state.log_buffer = active_log_buffer
 
-        active_repo: CardsTeamRepository | None = getattr(fastapi_app.state, "repo", None)
+        active_repo: CardsTeamRepository | None = getattr(
+            fastapi_app.state, "repo", None
+        )
         if active_repo is None:
             active_repo = CardsTeamRepository(
                 sqlite_path=active_settings.sqlite_path,
@@ -157,8 +165,8 @@ def create_app(
     if settings is not None:
         fastapi_app.state.settings = settings
         if settings.jwt_public_key_path.is_file():
-            fastapi_app.state.jwt_public_key_pem = settings.jwt_public_key_path.read_text(
-                encoding="utf-8"
+            fastapi_app.state.jwt_public_key_pem = (
+                settings.jwt_public_key_path.read_text(encoding="utf-8")
             )
     if catalog is not None:
         fastapi_app.state.catalog = catalog
@@ -174,7 +182,9 @@ def create_app(
         try:
             response = await call_next(request)
         except Exception as exc:
-            logger.error("Unhandled error (%s) for request_id=%s", type(exc).__name__, request_id)
+            logger.error(
+                "Unhandled error (%s) for request_id=%s", type(exc).__name__, request_id
+            )
             return _error_json_response(
                 status_code=500,
                 code="INTERNAL_SERVER_ERROR",
@@ -243,9 +253,13 @@ def create_app(
         )
 
     @fastapi_app.exception_handler(Exception)
-    async def handle_unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
+    async def handle_unhandled_exception(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
         request_id = _resolve_request_id(request)
-        logger.error("Unhandled error (%s) for request_id=%s", type(exc).__name__, request_id)
+        logger.error(
+            "Unhandled error (%s) for request_id=%s", type(exc).__name__, request_id
+        )
         return _error_json_response(
             status_code=500,
             code="INTERNAL_SERVER_ERROR",

@@ -131,7 +131,9 @@ def test_sanitize_string_value_redacts_bearer_and_raw_jwt() -> None:
     raw_jwt = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEifQ.sig_part_123"
 
     # Mixed-case Bearer credentials must be scrubbed from free-form messages.
-    bearer_out = sanitize_string_value("Header Authorization: Bearer super-secret-value")
+    bearer_out = sanitize_string_value(
+        "Header Authorization: Bearer super-secret-value"
+    )
     assert "super-secret-value" not in bearer_out
     assert f"Bearer {MASKED_VALUE}" in bearer_out
 

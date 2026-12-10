@@ -99,7 +99,9 @@ def _generate_ephemeral_materials(work_dir: Path) -> dict[str, Path | str]:
     now = datetime.datetime.now(datetime.UTC)
 
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "MESA-Bruno-Login-CA")])
+    ca_name = x509.Name(
+        [x509.NameAttribute(NameOID.COMMON_NAME, "MESA-Bruno-Login-CA")]
+    )
     ca_cert = (
         x509.CertificateBuilder()
         .subject_name(ca_name)
@@ -357,8 +359,12 @@ def main(argv: list[str] | None = None) -> int:
             _wait_for_health("registration-stub", stub_url, ca_path, stub_proc)
             print(f"[login] Registration stub healthy on {stub_url}")
 
-            mode_desc = f"Redis={args.redis_url}" if args.redis_url else "in-memory Redis stub"
-            print(f"[login] Starting isolated HTTPS server on {base_url} ({mode_desc})...")
+            mode_desc = (
+                f"Redis={args.redis_url}" if args.redis_url else "in-memory Redis stub"
+            )
+            print(
+                f"[login] Starting isolated HTTPS server on {base_url} ({mode_desc})..."
+            )
             login_proc = subprocess.Popen(  # nosec B603
                 login_cmd,
                 cwd=str(login_cwd),
@@ -398,7 +404,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"internal_token={materials['internal_token']}",
             ]
             if args.output is not None:
-                bru_cmd.extend(["--output", str(args.output.resolve()), "--format", "json"])
+                bru_cmd.extend(
+                    ["--output", str(args.output.resolve()), "--format", "json"]
+                )
 
             bru_env = dict(os.environ)
             bru_env["NODE_EXTRA_CA_CERTS"] = str(ca_path)

@@ -88,7 +88,9 @@ def test_ring_buffer_eviction_preserves_monotonic_ids() -> None:
 
 def test_defensive_immutability_sensitive_omission_and_jwt_scrubbing() -> None:
     buf = AuditLogBuffer()
-    sample_jwt = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.signature_part_xyz"
+    sample_jwt = (
+        "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.signature_part_xyz"
+    )
     input_meta = {
         "username": "misty_water",
         "jti": "11111111-1111-1111-1111-111111111111",
@@ -147,9 +149,7 @@ def test_events_pass_logger_sanitizer_contract() -> None:
         metadata={"jti": "jti-123", "remaining_ttl": 900},
     )
 
-    normalized = normalize_raw_event(
-        "login", raw_event, ingested_at=datetime.now(UTC)
-    )
+    normalized = normalize_raw_event("login", raw_event, ingested_at=datetime.now(UTC))
     assert normalized is not None
     assert normalized.service == "login"
     assert normalized.event_id == 1

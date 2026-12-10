@@ -114,9 +114,7 @@ async def get_bloom_filter(
     service: Annotated[RegistrationService, Depends(_get_service)],
 ) -> BloomFilterResponse:
     """Return current Bloom Filter bitset snapshot for the Login service."""
-    return await service.get_bloom_filter_snapshot(
-        request_id=_get_request_id(request)
-    )
+    return await service.get_bloom_filter_snapshot(request_id=_get_request_id(request))
 
 
 @router.post(

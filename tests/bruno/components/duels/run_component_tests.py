@@ -55,7 +55,9 @@ class _MiniRedisServer:
         self._server: asyncio.AbstractServer | None = None
         self._thread = threading.Thread(target=self._run, daemon=True)
 
-    async def _read_resp_array(self, reader: asyncio.StreamReader) -> list[bytes] | None:
+    async def _read_resp_array(
+        self, reader: asyncio.StreamReader
+    ) -> list[bytes] | None:
         first = await reader.readline()
         if not first:
             return None
@@ -88,7 +90,9 @@ class _MiniRedisServer:
                     case b"PING":
                         if len(cmd) >= 2:
                             val = cmd[1]
-                            writer.write(f"${len(val)}\r\n".encode("ascii") + val + b"\r\n")
+                            writer.write(
+                                f"${len(val)}\r\n".encode("ascii") + val + b"\r\n"
+                            )
                         else:
                             writer.write(b"+PONG\r\n")
                     case b"HELLO":
@@ -103,11 +107,16 @@ class _MiniRedisServer:
                         if val is None:
                             writer.write(b"$-1\r\n")
                         else:
-                            writer.write(f"${len(val)}\r\n".encode("ascii") + val + b"\r\n")
+                            writer.write(
+                                f"${len(val)}\r\n".encode("ascii") + val + b"\r\n"
+                            )
                     case b"DEL":
                         removed = 0
                         for raw_key in cmd[1:]:
-                            if self._store.pop(raw_key.decode("utf-8"), None) is not None:
+                            if (
+                                self._store.pop(raw_key.decode("utf-8"), None)
+                                is not None
+                            ):
                                 removed += 1
                         writer.write(f":{removed}\r\n".encode("ascii"))
                     case b"QUIT":
@@ -126,7 +135,9 @@ class _MiniRedisServer:
         asyncio.set_event_loop(self._loop)
 
         async def _serve() -> None:
-            self._server = await asyncio.start_server(self._handle_client, "127.0.0.1", self.port)
+            self._server = await asyncio.start_server(
+                self._handle_client, "127.0.0.1", self.port
+            )
             async with self._server:
                 await self._server.serve_forever()
 
@@ -165,7 +176,9 @@ def _issue_cert(
         .not_valid_before(now - datetime.timedelta(minutes=5))
         .not_valid_after(now + datetime.timedelta(days=1))
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+        .add_extension(
+            x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False
+        )
         .add_extension(
             x509.SubjectAlternativeName(
                 [
@@ -190,7 +203,9 @@ def _issue_cert(
 def _generate_materials(work_dir: Path) -> dict[str, Path | str | list[str]]:
     now = datetime.datetime.now(datetime.UTC)
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "MESA-Duels-Bruno-CA")])
+    ca_name = x509.Name(
+        [x509.NameAttribute(NameOID.COMMON_NAME, "MESA-Duels-Bruno-CA")]
+    )
     ca_cert = (
         x509.CertificateBuilder()
         .subject_name(ca_name)
@@ -265,7 +280,9 @@ def _generate_materials(work_dir: Path) -> dict[str, Path | str | list[str]]:
         "stub_cert_path": stub_cert_path,
         "stub_key_path": stub_key_path,
         "jwt_pub_path": jwt_pub_path,
-        "db_master_key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii"),
+        "db_master_key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(
+            "ascii"
+        ),
         "internal_token": secrets.token_urlsafe(32),
         "access_token": access_token,
         "other_access_token": other_access_token,
@@ -278,7 +295,9 @@ def _wait_for_health(url: str, ca_path: Path, proc: subprocess.Popen[str]) -> No
     for _ in range(60):
         if proc.poll() is not None:
             stderr_out = proc.stderr.read() if proc.stderr else ""
-            raise RuntimeError(f"Server exited early (code {proc.returncode}):\n{stderr_out}")
+            raise RuntimeError(
+                f"Server exited early (code {proc.returncode}):\n{stderr_out}"
+            )
         try:
             with urllib.request.urlopen(url, context=ssl_ctx, timeout=2) as resp:  # nosec B310
                 if resp.status == 200:
@@ -302,9 +321,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Start isolated HTTPS duels + cards_team stub + mini-Redis and run Bruno suite."
     )
-    parser.add_argument("--port", type=int, default=8004, help="Duels HTTPS port (default: 8004).")
-    parser.add_argument("--keep-alive", action="store_true", help="Keep servers alive for Bruno GUI.")
-    parser.add_argument("--output", type=Path, default=None, help="Optional JSON report path.")
+    parser.add_argument(
+        "--port", type=int, default=8004, help="Duels HTTPS port (default: 8004)."
+    )
+    parser.add_argument(
+        "--keep-alive", action="store_true", help="Keep servers alive for Bruno GUI."
+    )
+    parser.add_argument(
+        "--output", type=Path, default=None, help="Optional JSON report path."
+    )
     return parser.parse_args(argv)
 
 
@@ -426,13 +451,17 @@ def main(argv: list[str] | None = None) -> int:
                 f"card_5={card_ids[4]}",
             ]
             if args.output is not None:
-                bru_cmd.extend(["--output", str(args.output.resolve()), "--format", "json"])
+                bru_cmd.extend(
+                    ["--output", str(args.output.resolve()), "--format", "json"]
+                )
 
             bru_env = dict(os.environ)
             bru_env["NODE_EXTRA_CA_CERTS"] = str(m["ca_path"])
 
             print(f"[duels] Running Bruno component suite in {COLLECTION_DIR}...")
-            res = subprocess.run(bru_cmd, cwd=str(COLLECTION_DIR), env=bru_env, check=False)  # nosec B603
+            res = subprocess.run(
+                bru_cmd, cwd=str(COLLECTION_DIR), env=bru_env, check=False
+            )  # nosec B603
             return res.returncode
         finally:
             for p in (duels_proc, stub_proc):

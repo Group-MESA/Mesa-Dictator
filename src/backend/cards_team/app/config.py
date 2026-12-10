@@ -63,15 +63,21 @@ class Settings(BaseModel):
     jwt_public_key_path: Path
     db_master_key: bytes = Field(min_length=MIN_MASTER_KEY_BYTES)
     internal_service_token: str = Field(min_length=1)
-    avatar_max_bytes: int = Field(default=DEFAULT_AVATAR_MAX_BYTES, ge=1024, le=10 * 1024 * 1024)
-    log_buffer_max_events: int = Field(default=DEFAULT_LOG_BUFFER_MAX_EVENTS, ge=1, le=10000)
+    avatar_max_bytes: int = Field(
+        default=DEFAULT_AVATAR_MAX_BYTES, ge=1024, le=10 * 1024 * 1024
+    )
+    log_buffer_max_events: int = Field(
+        default=DEFAULT_LOG_BUFFER_MAX_EVENTS, ge=1, le=10000
+    )
 
 
 def _require_non_empty_env(source: Mapping[str, str], name: str) -> str:
     """Read a required environment variable or fail fast without leaking secrets."""
     value = source.get(name)
     if value is None or not value.strip():
-        raise ConfigurationError(f"Missing or empty required environment variable: {name}.")
+        raise ConfigurationError(
+            f"Missing or empty required environment variable: {name}."
+        )
     return value.strip()
 
 
@@ -95,7 +101,9 @@ def _parse_int_env(
             except ValueError as exc:
                 raise ConfigurationError(f"Invalid integer value for {name}.") from exc
             if parsed < minimum or parsed > maximum:
-                raise ConfigurationError(f"{name} must be between {minimum} and {maximum}.")
+                raise ConfigurationError(
+                    f"{name} must be between {minimum} and {maximum}."
+                )
             return parsed
         case _:
             raise ConfigurationError(f"Invalid integer value for {name}.")
@@ -105,10 +113,19 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Load and validate all Cards & Team runtime settings from environment variables."""
     source = os.environ if env is None else env
 
-    sqlite_path = Path(source.get("SQLITE_PATH", DEFAULT_SQLITE_PATH).strip() or DEFAULT_SQLITE_PATH)
-    catalog_path = Path(source.get("CATALOG_PATH", DEFAULT_CATALOG_PATH).strip() or DEFAULT_CATALOG_PATH)
-    cards_img_dir = Path(source.get("CARDS_IMG_DIR", DEFAULT_CARDS_IMG_DIR).strip() or DEFAULT_CARDS_IMG_DIR)
-    avatars_dir = Path(source.get("AVATARS_DIR", DEFAULT_AVATARS_DIR).strip() or DEFAULT_AVATARS_DIR)
+    sqlite_path = Path(
+        source.get("SQLITE_PATH", DEFAULT_SQLITE_PATH).strip() or DEFAULT_SQLITE_PATH
+    )
+    catalog_path = Path(
+        source.get("CATALOG_PATH", DEFAULT_CATALOG_PATH).strip() or DEFAULT_CATALOG_PATH
+    )
+    cards_img_dir = Path(
+        source.get("CARDS_IMG_DIR", DEFAULT_CARDS_IMG_DIR).strip()
+        or DEFAULT_CARDS_IMG_DIR
+    )
+    avatars_dir = Path(
+        source.get("AVATARS_DIR", DEFAULT_AVATARS_DIR).strip() or DEFAULT_AVATARS_DIR
+    )
 
     jwt_pub_raw = _require_non_empty_env(source, "JWT_PUBLIC_KEY_PATH")
     db_master_key_raw = _require_non_empty_env(source, "DB_MASTER_KEY")
@@ -116,11 +133,15 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
 
     jwt_public_key_path = Path(jwt_pub_raw)
     if not jwt_public_key_path.is_file():
-        raise ConfigurationError(f"JWT_PUBLIC_KEY_PATH file does not exist: {jwt_public_key_path}.")
+        raise ConfigurationError(
+            f"JWT_PUBLIC_KEY_PATH file does not exist: {jwt_public_key_path}."
+        )
     if not catalog_path.is_file():
         raise ConfigurationError(f"CATALOG_PATH file does not exist: {catalog_path}.")
     if not cards_img_dir.is_dir():
-        raise ConfigurationError(f"CARDS_IMG_DIR directory does not exist: {cards_img_dir}.")
+        raise ConfigurationError(
+            f"CARDS_IMG_DIR directory does not exist: {cards_img_dir}."
+        )
 
     db_master_key = decode_master_key(db_master_key_raw)
     avatar_max_bytes = _parse_int_env(

@@ -63,7 +63,9 @@ def _error_json_response(
             request_id=request_id,
         )
     )
-    response = JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
+    response = JSONResponse(
+        status_code=status_code, content=body.model_dump(mode="json")
+    )
     # Attach X-Request-ID and security headers even when exception handlers bypass middleware.
     response.headers["X-Request-ID"] = request_id
     for header_name, header_val in _SECURITY_HEADERS.items():
@@ -99,7 +101,9 @@ def create_app(
             )
 
         # 3. Connect MongoDB repository unless a test double was already attached.
-        active_repo: LogRepositoryProtocol | None = getattr(fastapi_app.state, "repo", None)
+        active_repo: LogRepositoryProtocol | None = getattr(
+            fastapi_app.state, "repo", None
+        )
         if active_repo is None:
             active_repo = MongoLogRepository(
                 mongo_uri=active_settings.mongo_uri,
@@ -151,8 +155,8 @@ def create_app(
     if settings is not None:
         fastapi_app.state.settings = settings
         if settings.jwt_public_key_path.is_file():
-            fastapi_app.state.jwt_public_key_pem = settings.jwt_public_key_path.read_text(
-                encoding="utf-8"
+            fastapi_app.state.jwt_public_key_pem = (
+                settings.jwt_public_key_path.read_text(encoding="utf-8")
             )
     if repo is not None:
         fastapi_app.state.repo = repo
@@ -243,7 +247,9 @@ def create_app(
         )
 
     @fastapi_app.exception_handler(Exception)
-    async def handle_unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
+    async def handle_unhandled_exception(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
         """Catch unexpected crashes and return a generic 500 without leaking tracebacks."""
         request_id = _resolve_request_id(request)
         logger.error(

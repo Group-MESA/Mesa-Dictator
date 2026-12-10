@@ -30,7 +30,9 @@ def _load_state() -> tuple[str, dict[str, Any], list[str]]:
 
 
 def _check_token(provided: str | None, expected: str) -> None:
-    if not provided or not hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8")):
+    if not provided or not hmac.compare_digest(
+        provided.encode("utf-8"), expected.encode("utf-8")
+    ):
         raise HTTPException(status_code=403, detail="Invalid internal token")
 
 
@@ -42,7 +44,9 @@ async def health() -> dict[str, str]:
 @app.get("/internal/players/{user_id}/battle-context")
 async def battle_context(
     user_id: str,
-    x_internal_service_token: str | None = Header(default=None, alias="X-Internal-Service-Token"),
+    x_internal_service_token: str | None = Header(
+        default=None, alias="X-Internal-Service-Token"
+    ),
 ) -> dict[str, Any]:
     expected, by_id, instance_ids = _load_state()
     _check_token(x_internal_service_token, expected)
@@ -85,7 +89,9 @@ async def battle_context(
 async def grant_reward(
     user_id: str,
     payload: dict[str, Any],
-    x_internal_service_token: str | None = Header(default=None, alias="X-Internal-Service-Token"),
+    x_internal_service_token: str | None = Header(
+        default=None, alias="X-Internal-Service-Token"
+    ),
 ) -> dict[str, Any]:
     expected, by_id, _ = _load_state()
     _check_token(x_internal_service_token, expected)
@@ -106,7 +112,12 @@ async def grant_reward(
         "duel_id": payload.get("duel_id"),
         "outcome": outcome,
         "already_processed": False,
-        "stats": {"total_encounters": 1, "wins": 1 if outcome == "win" else 0, "losses": 0, "escapes": 1 if outcome == "escaped" else 0},
+        "stats": {
+            "total_encounters": 1,
+            "wins": 1 if outcome == "win" else 0,
+            "losses": 0,
+            "escapes": 1 if outcome == "escaped" else 0,
+        },
         "reward_card": reward_card,
     }
 

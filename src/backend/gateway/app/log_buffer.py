@@ -97,7 +97,9 @@ def _is_sensitive_key(key: str) -> bool:
     if normalized in _SENSITIVE_MULTIWORD_KEYS:
         return True
     wrapped_normalized = f"_{normalized}_"
-    if any(f"_{compound}_" in wrapped_normalized for compound in _SENSITIVE_MULTIWORD_KEYS):
+    if any(
+        f"_{compound}_" in wrapped_normalized for compound in _SENSITIVE_MULTIWORD_KEYS
+    ):
         return True
     tokens = [tok for tok in _NON_ALNUM_RE.split(lowered) if tok]
     return any(tok in _SENSITIVE_WORDS for tok in tokens)
@@ -171,9 +173,13 @@ class AuditLogBuffer:
             if isinstance(sanitized_meta, dict)
             else {"raw_metadata": sanitized_meta}
         )
-        safe_user_id = _sanitize_string(user_id.strip()) if user_id and user_id.strip() else None
+        safe_user_id = (
+            _sanitize_string(user_id.strip()) if user_id and user_id.strip() else None
+        )
         safe_request_id = (
-            _sanitize_string(request_id.strip()) if request_id and request_id.strip() else None
+            _sanitize_string(request_id.strip())
+            if request_id and request_id.strip()
+            else None
         )
         safe_message = (
             _sanitize_string(message.strip()) if message and message.strip() else None

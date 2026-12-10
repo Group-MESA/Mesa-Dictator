@@ -80,18 +80,24 @@ def _get_public_key_pem(request: Request, settings: Settings) -> str:
     try:
         loaded_pem = settings.jwt_public_key_path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise AppError(500, "INTERNAL_SERVER_ERROR", "JWT verification key unavailable.") from exc
+        raise AppError(
+            500, "INTERNAL_SERVER_ERROR", "JWT verification key unavailable."
+        ) from exc
     request.app.state.jwt_public_key_pem = loaded_pem
     return loaded_pem
 
 
 async def require_internal_token(
     request: Request,
-    x_internal_service_token: str | None = Header(default=None, alias=INTERNAL_HEADER_NAME),
+    x_internal_service_token: str | None = Header(
+        default=None, alias=INTERNAL_HEADER_NAME
+    ),
 ) -> None:
     """FastAPI dependency that rejects requests without a valid internal token (403)."""
     settings: Settings = request.app.state.settings
-    if not verify_internal_token(x_internal_service_token, settings.internal_service_token):
+    if not verify_internal_token(
+        x_internal_service_token, settings.internal_service_token
+    ):
         raise AppError(
             status_code=403,
             code="INVALID_INTERNAL_TOKEN",
@@ -101,7 +107,9 @@ async def require_internal_token(
 
 async def resolve_logs_principal(
     request: Request,
-    x_internal_service_token: str | None = Header(default=None, alias=INTERNAL_HEADER_NAME),
+    x_internal_service_token: str | None = Header(
+        default=None, alias=INTERNAL_HEADER_NAME
+    ),
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> AuthPrincipal:
     """Authenticate GET /logs using either the internal token or a Bearer JWT."""

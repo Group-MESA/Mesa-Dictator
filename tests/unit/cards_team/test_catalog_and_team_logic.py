@@ -75,13 +75,17 @@ def test_evaluate_team_rules_match_case_branches() -> None:
     assert dup.code == "DUPLICATE_CARD_IN_TEAM"
 
     # Too few cards -> 422 INVALID_TEAM_SIZE.
-    too_small = evaluate_team_rules(owned_instance_ids=owned_set, candidate_ids=owned[:4])
+    too_small = evaluate_team_rules(
+        owned_instance_ids=owned_set, candidate_ids=owned[:4]
+    )
     assert too_small.valid is False
     assert too_small.status_code == 422
     assert too_small.code == "INVALID_TEAM_SIZE"
 
     # Too many cards -> 422 INVALID_TEAM_SIZE.
-    too_large = evaluate_team_rules(owned_instance_ids=owned_set, candidate_ids=owned[:6])
+    too_large = evaluate_team_rules(
+        owned_instance_ids=owned_set, candidate_ids=owned[:6]
+    )
     assert too_large.valid is False
     assert too_large.status_code == 422
     assert too_large.code == "INVALID_TEAM_SIZE"

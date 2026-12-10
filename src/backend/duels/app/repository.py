@@ -190,7 +190,9 @@ class DuelsRepository:
     # Crash-Safe Active Duel State (Redis + SQLite Checkpoint)
     # ------------------------------------------------------------------
 
-    def _encode_redis_envelope(self, user_id: str, nonce: bytes, ciphertext: bytes) -> str:
+    def _encode_redis_envelope(
+        self, user_id: str, nonce: bytes, ciphertext: bytes
+    ) -> str:
         return json.dumps(
             {
                 "user_id": user_id,
@@ -200,7 +202,9 @@ class DuelsRepository:
             separators=(",", ":"),
         )
 
-    def _decode_redis_envelope(self, duel_id: str, raw: str) -> tuple[str, dict[str, Any]] | None:
+    def _decode_redis_envelope(
+        self, duel_id: str, raw: str
+    ) -> tuple[str, dict[str, Any]] | None:
         try:
             envelope = json.loads(raw)
         except ValueError:
@@ -237,7 +241,9 @@ class DuelsRepository:
             await self._redis.set(f"duel:{duel_id}", envelope)
             await self._redis.set(f"active_duel:{user_id}", duel_id)
         except Exception as exc:
-            logger.warning("Redis write failed (SQLite checkpoint intact): %s", type(exc).__name__)
+            logger.warning(
+                "Redis write failed (SQLite checkpoint intact): %s", type(exc).__name__
+            )
 
     async def save_active_duel(self, state: dict[str, Any]) -> None:
         """Atomically persist encrypted active duel to SQLite checkpoint and Redis."""
@@ -286,7 +292,10 @@ class DuelsRepository:
                     if decoded is not None and decoded[0] == user_id:
                         return decoded[1]
         except Exception as exc:
-            logger.warning("Redis read failed; falling back to SQLite checkpoint: %s", type(exc).__name__)
+            logger.warning(
+                "Redis read failed; falling back to SQLite checkpoint: %s",
+                type(exc).__name__,
+            )
 
         # Crash recovery path (US-25): load checkpoint from SQLite and repopulate Redis.
         conn = self._require_conn()
@@ -328,7 +337,9 @@ class DuelsRepository:
                 if decoded is not None:
                     return "active", decoded[0], decoded[1]
         except Exception as exc:
-            logger.warning("Redis lookup failed for duel %s: %s", duel_id, type(exc).__name__)
+            logger.warning(
+                "Redis lookup failed for duel %s: %s", duel_id, type(exc).__name__
+            )
 
         conn = self._require_conn()
         async with conn.execute(
@@ -450,7 +461,9 @@ class DuelsRepository:
         try:
             await self._redis.delete(f"active_duel:{user_id}", f"duel:{duel_id}")
         except Exception as exc:
-            logger.warning("Redis cleanup failed after duel finalization: %s", type(exc).__name__)
+            logger.warning(
+                "Redis cleanup failed after duel finalization: %s", type(exc).__name__
+            )
 
     async def list_history(self, user_id: str) -> list[dict[str, Any]]:
         """List completed encounters for user_id, newest first (US-23)."""
@@ -475,7 +488,9 @@ class DuelsRepository:
             )
         return records
 
-    async def get_history_record(self, duel_id: str) -> tuple[str, dict[str, Any]] | None:
+    async def get_history_record(
+        self, duel_id: str
+    ) -> tuple[str, dict[str, Any]] | None:
         """Fetch a single completed duel record with its owner user_id (US-24)."""
         conn = self._require_conn()
         async with conn.execute(

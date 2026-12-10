@@ -202,20 +202,31 @@ class CardsTeamRepository:
             # Preserve avatar metadata if the player uploaded an avatar prior to onboarding.
             player_doc: dict[str, Any] = {
                 "user_id": user_id,
-                "username": username or (existing.get("username") if existing else None),
+                "username": username
+                or (existing.get("username") if existing else None),
                 "initialized": True,
                 "faction": faction,
-                "avatar_filename": existing.get("avatar_filename") if existing else None,
-                "avatar_content_type": existing.get("avatar_content_type") if existing else None,
-                "avatar_size_bytes": existing.get("avatar_size_bytes") if existing else None,
-                "avatar_updated_at": existing.get("avatar_updated_at") if existing else None,
+                "avatar_filename": existing.get("avatar_filename")
+                if existing
+                else None,
+                "avatar_content_type": existing.get("avatar_content_type")
+                if existing
+                else None,
+                "avatar_size_bytes": existing.get("avatar_size_bytes")
+                if existing
+                else None,
+                "avatar_updated_at": existing.get("avatar_updated_at")
+                if existing
+                else None,
                 "stats": existing.get(
                     "stats",
                     {"total_encounters": 0, "wins": 0, "losses": 0, "escapes": 0},
                 )
                 if existing
                 else {"total_encounters": 0, "wins": 0, "losses": 0, "escapes": 0},
-                "created_at": existing.get("created_at", now_iso) if existing else now_iso,
+                "created_at": existing.get("created_at", now_iso)
+                if existing
+                else now_iso,
                 "initialized_at": now_iso,
                 "updated_at": now_iso,
             }
@@ -271,7 +282,9 @@ class CardsTeamRepository:
 
             return player_doc, starter_records
 
-    async def save_team(self, *, user_id: str, card_instance_ids: list[str]) -> dict[str, Any]:
+    async def save_team(
+        self, *, user_id: str, card_instance_ids: list[str]
+    ) -> dict[str, Any]:
         """Encrypt and persist a validated 5-card team for user_id."""
         async with self._write_lock:
             conn = self._require_conn()
@@ -319,7 +332,9 @@ class CardsTeamRepository:
             new_filename = f"{uuid.uuid4()}{extension}"
             target_path = (avatars_root / new_filename).resolve()
             if not target_path.is_relative_to(avatars_root):
-                raise AppError(500, "INTERNAL_SERVER_ERROR", "Invalid avatar storage path.")
+                raise AppError(
+                    500, "INTERNAL_SERVER_ERROR", "Invalid avatar storage path."
+                )
 
             existing = await self.get_player(user_id)
             old_filename = existing.get("avatar_filename") if existing else None
@@ -328,8 +343,11 @@ class CardsTeamRepository:
 
             player_doc: dict[str, Any] = {
                 "user_id": user_id,
-                "username": username or (existing.get("username") if existing else None),
-                "initialized": bool(existing.get("initialized", False)) if existing else False,
+                "username": username
+                or (existing.get("username") if existing else None),
+                "initialized": bool(existing.get("initialized", False))
+                if existing
+                else False,
                 "faction": existing.get("faction") if existing else None,
                 "avatar_filename": new_filename,
                 "avatar_content_type": content_type,
@@ -341,7 +359,9 @@ class CardsTeamRepository:
                 )
                 if existing
                 else {"total_encounters": 0, "wins": 0, "losses": 0, "escapes": 0},
-                "created_at": existing.get("created_at", now_iso) if existing else now_iso,
+                "created_at": existing.get("created_at", now_iso)
+                if existing
+                else now_iso,
                 "initialized_at": existing.get("initialized_at") if existing else None,
                 "updated_at": now_iso,
             }
@@ -371,7 +391,11 @@ class CardsTeamRepository:
                 target_path.unlink(missing_ok=True)
                 raise
 
-            if isinstance(old_filename, str) and old_filename and old_filename != new_filename:
+            if (
+                isinstance(old_filename, str)
+                and old_filename
+                and old_filename != new_filename
+            ):
                 old_path = (avatars_root / old_filename).resolve()
                 if old_path.is_relative_to(avatars_root):
                     old_path.unlink(missing_ok=True)
@@ -460,7 +484,9 @@ class CardsTeamRepository:
                 case "escaped":
                     stats["escapes"] = int(stats.get("escapes", 0)) + 1
                 case _:
-                    raise AppError(422, "INVALID_OUTCOME", f"Unsupported duel outcome: {outcome}.")
+                    raise AppError(
+                        422, "INVALID_OUTCOME", f"Unsupported duel outcome: {outcome}."
+                    )
 
             player_doc["stats"] = stats
             player_doc["updated_at"] = now_iso
@@ -537,7 +563,9 @@ class CardsTeamRepository:
 
             return False, stats, reward_card_doc
 
-    async def _get_owned_card(self, user_id: str, instance_id: str) -> dict[str, Any] | None:
+    async def _get_owned_card(
+        self, user_id: str, instance_id: str
+    ) -> dict[str, Any] | None:
         conn = self._require_conn()
         async with conn.execute(
             "SELECT nonce, ciphertext FROM owned_cards WHERE instance_id = ? AND user_id = ?",

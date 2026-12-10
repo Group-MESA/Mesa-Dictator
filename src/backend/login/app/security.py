@@ -58,7 +58,9 @@ class TokenClaims:
     @property
     def expires_at(self) -> str:
         """Return ISO-8601 UTC expiration timestamp ending with Z."""
-        return datetime.fromtimestamp(self.exp, tz=UTC).isoformat().replace("+00:00", "Z")
+        return (
+            datetime.fromtimestamp(self.exp, tz=UTC).isoformat().replace("+00:00", "Z")
+        )
 
     def remaining_ttl(self, *, now: float | None = None) -> int:
         """Compute remaining lifetime in seconds (clamped to >= 0)."""

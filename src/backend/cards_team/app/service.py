@@ -57,7 +57,9 @@ def _card_to_catalog_schema(card: CatalogCard) -> CardCatalogItem:
         image_url=card.image_url,
         is_boss=card.is_boss,
         obtainable=card.obtainable,
-        passive_skill=PassiveSkillSchema(**card.passive_skill.to_dict()) if card.passive_skill else None,
+        passive_skill=PassiveSkillSchema(**card.passive_skill.to_dict())
+        if card.passive_skill
+        else None,
     )
 
 
@@ -93,7 +95,9 @@ def _enrich_owned_card(record: dict[str, Any], catalog: CardCatalog) -> OwnedCar
                 image_url=card.image_url,
                 is_boss=card.is_boss,
                 obtainable=card.obtainable,
-                passive_skill=PassiveSkillSchema(**card.passive_skill.to_dict()) if card.passive_skill else None,
+                passive_skill=PassiveSkillSchema(**card.passive_skill.to_dict())
+                if card.passive_skill
+                else None,
             )
         case _:
             raise AppError(500, "DATA_INTEGRITY_ERROR", "Malformed owned card record.")
@@ -213,7 +217,9 @@ class CardsTeamService:
             case {"faction": "DX" | "SX" as faction}:
                 pass
             case _:
-                raise AppError(422, "INVALID_FACTION", "Faction must be either 'DX' or 'SX'.")
+                raise AppError(
+                    422, "INVALID_FACTION", "Faction must be either 'DX' or 'SX'."
+                )
 
         lv1_pool = self._catalog.list_cards(level=1, only_obtainable=True)
         if len(lv1_pool) < STARTER_CARDS_COUNT:
@@ -232,7 +238,9 @@ class CardsTeamService:
             faction=faction,
             starter_card_ids=starter_card_ids,
         )
-        enriched_starters = [_enrich_owned_card(rec, self._catalog) for rec in starter_records]
+        enriched_starters = [
+            _enrich_owned_card(rec, self._catalog) for rec in starter_records
+        ]
 
         self._log_buffer.record(
             event_type="PLAYER_INITIALIZED",
@@ -255,10 +263,14 @@ class CardsTeamService:
         owned_records = await self._repo.list_owned_cards(user.user_id)
         team_doc = await self._repo.get_team(user.user_id)
 
-        enriched_cards = [_enrich_owned_card(rec, self._catalog) for rec in owned_records]
+        enriched_cards = [
+            _enrich_owned_card(rec, self._catalog) for rec in owned_records
+        ]
         owned_ids = {card.instance_id for card in enriched_cards}
         team_ids = list(team_doc.get("card_instance_ids", [])) if team_doc else []
-        team_outcome = evaluate_team_rules(owned_instance_ids=owned_ids, candidate_ids=team_ids)
+        team_outcome = evaluate_team_rules(
+            owned_instance_ids=owned_ids, candidate_ids=team_ids
+        )
 
         if player_doc is None:
             return PlayerProfileResponse(
@@ -354,7 +366,10 @@ class CardsTeamService:
 
     async def get_team(self, *, user: AuthenticatedUser) -> TeamResponse:
         owned_records = await self._repo.list_owned_cards(user.user_id)
-        owned_map = {rec["instance_id"]: _enrich_owned_card(rec, self._catalog) for rec in owned_records}
+        owned_map = {
+            rec["instance_id"]: _enrich_owned_card(rec, self._catalog)
+            for rec in owned_records
+        }
         team_doc = await self._repo.get_team(user.user_id)
 
         if team_doc is None:
@@ -368,7 +383,9 @@ class CardsTeamService:
             )
 
         team_ids = [str(cid) for cid in team_doc.get("card_instance_ids", [])]
-        outcome = evaluate_team_rules(owned_instance_ids=set(owned_map), candidate_ids=team_ids)
+        outcome = evaluate_team_rules(
+            owned_instance_ids=set(owned_map), candidate_ids=team_ids
+        )
         cards = [owned_map[cid] for cid in team_ids if cid in owned_map]
         return TeamResponse(
             valid=outcome.valid,
@@ -387,7 +404,9 @@ class CardsTeamService:
     ) -> TeamValidationResponse:
         owned_records = await self._repo.list_owned_cards(user.user_id)
         owned_ids = {rec["instance_id"] for rec in owned_records}
-        outcome = evaluate_team_rules(owned_instance_ids=owned_ids, candidate_ids=candidate_ids)
+        outcome = evaluate_team_rules(
+            owned_instance_ids=owned_ids, candidate_ids=candidate_ids
+        )
         return TeamValidationResponse(
             valid=outcome.valid,
             reason=outcome.reason,
@@ -410,8 +429,13 @@ class CardsTeamService:
             )
 
         owned_records = await self._repo.list_owned_cards(user.user_id)
-        owned_map = {rec["instance_id"]: _enrich_owned_card(rec, self._catalog) for rec in owned_records}
-        outcome = evaluate_team_rules(owned_instance_ids=set(owned_map), candidate_ids=candidate_ids)
+        owned_map = {
+            rec["instance_id"]: _enrich_owned_card(rec, self._catalog)
+            for rec in owned_records
+        }
+        outcome = evaluate_team_rules(
+            owned_instance_ids=set(owned_map), candidate_ids=candidate_ids
+        )
 
         if not outcome.valid:
             self._log_buffer.record(
@@ -426,10 +450,15 @@ class CardsTeamService:
                 status_code=outcome.status_code,
                 code=outcome.code or "INVALID_TEAM",
                 message=outcome.reason or "Team validation failed.",
-                details={"required_size": REQUIRED_TEAM_SIZE, "received_size": len(candidate_ids)},
+                details={
+                    "required_size": REQUIRED_TEAM_SIZE,
+                    "received_size": len(candidate_ids),
+                },
             )
 
-        saved = await self._repo.save_team(user_id=user.user_id, card_instance_ids=candidate_ids)
+        saved = await self._repo.save_team(
+            user_id=user.user_id, card_instance_ids=candidate_ids
+        )
         cards = [owned_map[cid] for cid in candidate_ids]
 
         self._log_buffer.record(
@@ -472,7 +501,10 @@ class CardsTeamService:
 
         current_ids = [str(cid) for cid in team_doc.get("card_instance_ids", [])]
         owned_records = await self._repo.list_owned_cards(user.user_id)
-        owned_map = {rec["instance_id"]: _enrich_owned_card(rec, self._catalog) for rec in owned_records}
+        owned_map = {
+            rec["instance_id"]: _enrich_owned_card(rec, self._catalog)
+            for rec in owned_records
+        }
 
         swap_state = {
             "add_owned": add_id in owned_map,
@@ -513,7 +545,9 @@ class CardsTeamService:
         updated_ids = list(current_ids)
         updated_ids[slot_index] = add_id
 
-        outcome = evaluate_team_rules(owned_instance_ids=set(owned_map), candidate_ids=updated_ids)
+        outcome = evaluate_team_rules(
+            owned_instance_ids=set(owned_map), candidate_ids=updated_ids
+        )
         if not outcome.valid:
             raise AppError(
                 status_code=outcome.status_code,
@@ -521,7 +555,9 @@ class CardsTeamService:
                 message=outcome.reason or "Resulting team is invalid.",
             )
 
-        saved = await self._repo.save_team(user_id=user.user_id, card_instance_ids=updated_ids)
+        saved = await self._repo.save_team(
+            user_id=user.user_id, card_instance_ids=updated_ids
+        )
         cards = [owned_map[cid] for cid in updated_ids]
 
         self._log_buffer.record(
@@ -547,7 +583,11 @@ class CardsTeamService:
 
     async def get_battle_context(self, *, user_id: str) -> BattleContextResponse:
         player_doc = await self._repo.get_player(user_id)
-        if player_doc is None or not player_doc.get("initialized") or player_doc.get("faction") not in ("DX", "SX"):
+        if (
+            player_doc is None
+            or not player_doc.get("initialized")
+            or player_doc.get("faction") not in ("DX", "SX")
+        ):
             raise AppError(
                 status_code=422,
                 code="PLAYER_NOT_INITIALIZED",
@@ -563,9 +603,14 @@ class CardsTeamService:
             )
 
         owned_records = await self._repo.list_owned_cards(user_id)
-        owned_map = {rec["instance_id"]: _enrich_owned_card(rec, self._catalog) for rec in owned_records}
+        owned_map = {
+            rec["instance_id"]: _enrich_owned_card(rec, self._catalog)
+            for rec in owned_records
+        }
         team_ids = [str(cid) for cid in team_doc.get("card_instance_ids", [])]
-        outcome = evaluate_team_rules(owned_instance_ids=set(owned_map), candidate_ids=team_ids)
+        outcome = evaluate_team_rules(
+            owned_instance_ids=set(owned_map), candidate_ids=team_ids
+        )
 
         if not outcome.valid:
             raise AppError(
@@ -593,7 +638,11 @@ class CardsTeamService:
             case {"duel_id": str(duel_id), "outcome": "win", "reward_card_id": None}:
                 outcome = "win"
                 reward_card_id: str | None = None
-            case {"duel_id": str(duel_id), "outcome": "win", "reward_card_id": str(card_id)}:
+            case {
+                "duel_id": str(duel_id),
+                "outcome": "win",
+                "reward_card_id": str(card_id),
+            }:
                 card = self._catalog.get_card(card_id)
                 if card is None or not card.obtainable or card.is_boss:
                     raise AppError(
@@ -603,19 +652,33 @@ class CardsTeamService:
                     )
                 outcome = "win"
                 reward_card_id = card.card_id
-            case {"duel_id": str(duel_id), "outcome": "loss" | "escaped" as non_win, "reward_card_id": None}:
+            case {
+                "duel_id": str(duel_id),
+                "outcome": "loss" | "escaped" as non_win,
+                "reward_card_id": None,
+            }:
                 outcome = non_win
                 reward_card_id = None
-            case {"duel_id": str(), "outcome": "loss" | "escaped", "reward_card_id": str()}:
+            case {
+                "duel_id": str(),
+                "outcome": "loss" | "escaped",
+                "reward_card_id": str(),
+            }:
                 raise AppError(
                     status_code=422,
                     code="REWARD_NOT_ALLOWED_FOR_OUTCOME",
                     message="Reward cards can only be granted when duel outcome is 'win'.",
                 )
             case _:
-                raise AppError(422, "INVALID_REWARD_PAYLOAD", "Malformed reward payload.")
+                raise AppError(
+                    422, "INVALID_REWARD_PAYLOAD", "Malformed reward payload."
+                )
 
-        already_processed, stats_dict, reward_card_doc = await self._repo.apply_reward_atomic(
+        (
+            already_processed,
+            stats_dict,
+            reward_card_doc,
+        ) = await self._repo.apply_reward_atomic(
             user_id=user_id,
             duel_id=duel_id,
             outcome=outcome,

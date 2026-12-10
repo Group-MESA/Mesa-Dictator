@@ -52,7 +52,9 @@ def _resolve_required_secret(env: Mapping[str, str], key: str, file_key: str) ->
         case ("", path_str):
             secret_path = Path(path_str)
             if not secret_path.is_file():
-                raise RuntimeError(f"Secret file for {key} does not exist: {secret_path}")
+                raise RuntimeError(
+                    f"Secret file for {key} does not exist: {secret_path}"
+                )
             try:
                 secret = secret_path.read_text(encoding="utf-8").strip()
             except (OSError, UnicodeDecodeError) as exc:
@@ -85,7 +87,9 @@ def _resolve_optional_text(
         case ("", path_str) if path_str:
             file_path = Path(path_str)
             if not file_path.is_file():
-                raise RuntimeError(f"Configuration file for {key} not found: {file_path}")
+                raise RuntimeError(
+                    f"Configuration file for {key} not found: {file_path}"
+                )
             try:
                 resolved = file_path.read_text(encoding="utf-8").strip()
             except (OSError, UnicodeDecodeError) as exc:

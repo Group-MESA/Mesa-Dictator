@@ -80,7 +80,11 @@ def decode_access_jwt(token: str, public_key_pem: str) -> AuthenticatedUser:
                 if isinstance(raw_username, str) and raw_username.strip()
                 else None
             )
-            jti = raw_jti.strip() if isinstance(raw_jti, str) and raw_jti.strip() else None
+            jti = (
+                raw_jti.strip()
+                if isinstance(raw_jti, str) and raw_jti.strip()
+                else None
+            )
             return AuthenticatedUser(user_id=sub.strip(), username=username, jti=jti)
         case _:
             raise AppError(401, "UNAUTHORIZED", "Invalid bearer token claims.")
@@ -93,7 +97,9 @@ def _get_public_key_pem(request: Request, settings: Settings) -> str:
     try:
         loaded_pem = settings.jwt_public_key_path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise AppError(500, "INTERNAL_SERVER_ERROR", "JWT verification key unavailable.") from exc
+        raise AppError(
+            500, "INTERNAL_SERVER_ERROR", "JWT verification key unavailable."
+        ) from exc
     request.app.state.jwt_public_key_pem = loaded_pem
     return loaded_pem
 
@@ -115,11 +121,15 @@ async def require_authenticated_user(
 
 async def require_internal_token(
     request: Request,
-    x_internal_service_token: str | None = Header(default=None, alias=INTERNAL_HEADER_NAME),
+    x_internal_service_token: str | None = Header(
+        default=None, alias=INTERNAL_HEADER_NAME
+    ),
 ) -> None:
     """FastAPI dependency protecting /internal/* endpoints."""
     settings: Settings = request.app.state.settings
-    if not verify_internal_token(x_internal_service_token, settings.internal_service_token):
+    if not verify_internal_token(
+        x_internal_service_token, settings.internal_service_token
+    ):
         raise AppError(
             status_code=403,
             code="INVALID_INTERNAL_TOKEN",
@@ -150,7 +160,9 @@ def encrypt_json_for_user(
     """Encrypt a JSON dict for a specific user with AES-256-GCM and random 96-bit nonce."""
     user_key = derive_user_key(master_key, user_id)
     nonce = os.urandom(AES_GCM_NONCE_LENGTH)
-    plaintext = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    plaintext = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode(
+        "utf-8"
+    )
     ciphertext = AESGCM(user_key).encrypt(nonce, plaintext, aad)
     return nonce, ciphertext
 

@@ -68,7 +68,9 @@ def test_load_settings_valid_and_fail_fast(
         load_settings(missing_file)
 
 
-def test_hkdf_per_user_key_isolation_and_aes_gcm_roundtrip(master_key_bytes: bytes) -> None:
+def test_hkdf_per_user_key_isolation_and_aes_gcm_roundtrip(
+    master_key_bytes: bytes,
+) -> None:
     user_a = str(uuid.uuid4())
     user_b = str(uuid.uuid4())
 
@@ -82,12 +84,16 @@ def test_hkdf_per_user_key_isolation_and_aes_gcm_roundtrip(master_key_bytes: byt
 
     payload = {"faction": "DX", "username": "enrico", "stats": {"wins": 3}}
     aad = f"cards_team:players:{user_a}:{user_a}".encode()
-    nonce, ciphertext = encrypt_json_for_user(master_key_bytes, user_a, payload, aad=aad)
+    nonce, ciphertext = encrypt_json_for_user(
+        master_key_bytes, user_a, payload, aad=aad
+    )
 
     assert b"enrico" not in ciphertext
     assert b"DX" not in ciphertext
 
-    decrypted = decrypt_json_for_user(master_key_bytes, user_a, nonce, ciphertext, aad=aad)
+    decrypted = decrypt_json_for_user(
+        master_key_bytes, user_a, nonce, ciphertext, aad=aad
+    )
     assert decrypted == payload
 
     # Cross-user decryption must fail integrity check.
@@ -97,7 +103,9 @@ def test_hkdf_per_user_key_isolation_and_aes_gcm_roundtrip(master_key_bytes: byt
 
     # AAD mismatch must fail integrity check.
     with pytest.raises(AppError):
-        decrypt_json_for_user(master_key_bytes, user_a, nonce, ciphertext, aad=b"wrong-aad")
+        decrypt_json_for_user(
+            master_key_bytes, user_a, nonce, ciphertext, aad=b"wrong-aad"
+        )
 
     # Tampered ciphertext must fail integrity check.
     tampered = bytearray(ciphertext)
@@ -115,12 +123,16 @@ def test_sqlite_at_rest_stores_no_plaintext_user_data(
     token = jwt_helper.valid(sub=user_id, username="secret_player_name")
     headers = {"Authorization": f"Bearer {token}"}
 
-    init_res = client.post("/player/initialize", json={"faction": "SX"}, headers=headers)
+    init_res = client.post(
+        "/player/initialize", json={"faction": "SX"}, headers=headers
+    )
     assert init_res.status_code == 201
     starter_ids = [card["instance_id"] for card in init_res.json()["starter_cards"]]
     first_card_id = init_res.json()["starter_cards"][0]["card_id"]
 
-    team_res = client.put("/team", json={"card_instance_ids": starter_ids}, headers=headers)
+    team_res = client.put(
+        "/team", json={"card_instance_ids": starter_ids}, headers=headers
+    )
     assert team_res.status_code == 200
 
     # Inspect raw SQLite file directly from disk.

@@ -11,7 +11,9 @@ JPEG_SAMPLE = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01" + b"\x02" * 24
 
 
 def _auth_headers(jwt_helper, user_id: str, username: str = "enrico") -> dict[str, str]:
-    return {"Authorization": f"Bearer {jwt_helper.valid(sub=user_id, username=username)}"}
+    return {
+        "Authorization": f"Bearer {jwt_helper.valid(sub=user_id, username=username)}"
+    }
 
 
 def test_health_and_security_headers(client: TestClient) -> None:
@@ -42,7 +44,9 @@ def test_catalog_endpoints_and_images(client: TestClient) -> None:
     filtered = client.get("/cards", params={"level": 1, "faction": "DX"})
     assert filtered.status_code == 200
     assert filtered.json()["count"] == 5
-    assert all(c["level"] == 1 and c["faction"] == "DX" for c in filtered.json()["cards"])
+    assert all(
+        c["level"] == 1 and c["faction"] == "DX" for c in filtered.json()["cards"]
+    )
 
     boss_filter = client.get("/cards", params={"level": 4})
     assert boss_filter.status_code == 200
@@ -93,7 +97,9 @@ def test_onboarding_profile_and_collection_isolation(
     assert pre_profile.json()["initialized"] is False
     assert pre_profile.json()["collection_count"] == 0
 
-    bad_faction = client.post("/player/initialize", json={"faction": "CENTER"}, headers=headers_a)
+    bad_faction = client.post(
+        "/player/initialize", json={"faction": "CENTER"}, headers=headers_a
+    )
     assert bad_faction.status_code == 422
 
     extra_field = client.post(
@@ -103,7 +109,9 @@ def test_onboarding_profile_and_collection_isolation(
     )
     assert extra_field.status_code == 422
 
-    init_a = client.post("/player/initialize", json={"faction": "DX"}, headers=headers_a)
+    init_a = client.post(
+        "/player/initialize", json={"faction": "DX"}, headers=headers_a
+    )
     assert init_a.status_code == 201
     init_body = init_a.json()
     assert init_body["user_id"] == user_a
@@ -111,11 +119,15 @@ def test_onboarding_profile_and_collection_isolation(
     assert len(init_body["starter_cards"]) == 5
     starter_card_ids = [c["card_id"] for c in init_body["starter_cards"]]
     assert len(set(starter_card_ids)) == 5
-    assert all(c["level"] == 1 and c["obtainable"] is True for c in init_body["starter_cards"])
+    assert all(
+        c["level"] == 1 and c["obtainable"] is True for c in init_body["starter_cards"]
+    )
     assert "gabibbo" not in starter_card_ids
 
     # Re-initializing returns 409 Conflict.
-    dup_init = client.post("/player/initialize", json={"faction": "SX"}, headers=headers_a)
+    dup_init = client.post(
+        "/player/initialize", json={"faction": "SX"}, headers=headers_a
+    )
     assert dup_init.status_code == 409
     assert dup_init.json()["error"]["code"] == "ALREADY_INITIALIZED"
 
@@ -226,8 +238,12 @@ def test_team_management_rewards_battle_context_and_internal_logs(
     assert pre_ctx.json()["error"]["code"] == "PLAYER_NOT_INITIALIZED"
 
     # Initialize both users.
-    init_a = client.post("/player/initialize", json={"faction": "SX"}, headers=headers_a).json()
-    init_b = client.post("/player/initialize", json={"faction": "DX"}, headers=headers_b).json()
+    init_a = client.post(
+        "/player/initialize", json={"faction": "SX"}, headers=headers_a
+    ).json()
+    init_b = client.post(
+        "/player/initialize", json={"faction": "DX"}, headers=headers_b
+    ).json()
     cards_a = [c["instance_id"] for c in init_a["starter_cards"]]
     cards_b = [c["instance_id"] for c in init_b["starter_cards"]]
 
@@ -252,13 +268,23 @@ def test_team_management_rewards_battle_context_and_internal_logs(
 
     # PUT /team error branches.
     assert (
-        client.put("/team", json={"card_instance_ids": cards_a[:4]}, headers=headers_a).status_code
+        client.put(
+            "/team", json={"card_instance_ids": cards_a[:4]}, headers=headers_a
+        ).status_code
         == 422
     )
     assert (
         client.put(
             "/team",
-            json={"card_instance_ids": [cards_a[0], cards_a[0], cards_a[1], cards_a[2], cards_a[3]]},
+            json={
+                "card_instance_ids": [
+                    cards_a[0],
+                    cards_a[0],
+                    cards_a[1],
+                    cards_a[2],
+                    cards_a[3],
+                ]
+            },
             headers=headers_a,
         ).status_code
         == 422
@@ -279,7 +305,9 @@ def test_team_management_rewards_battle_context_and_internal_logs(
     assert put_ok.json()["card_instance_ids"] == cards_a
 
     # Battle context now succeeds for duels.
-    ctx = client.get(f"/internal/players/{user_a}/battle-context", headers=internal_headers)
+    ctx = client.get(
+        f"/internal/players/{user_a}/battle-context", headers=internal_headers
+    )
     assert ctx.status_code == 200
     ctx_body = ctx.json()
     assert ctx_body["faction"] == "SX"
@@ -289,7 +317,11 @@ def test_team_management_rewards_battle_context_and_internal_logs(
     # Reward endpoint rejects Boss gabibbo as reward drop.
     boss_drop = client.post(
         f"/internal/players/{user_a}/rewards",
-        json={"duel_id": str(uuid.uuid4()), "outcome": "win", "reward_card_id": "gabibbo"},
+        json={
+            "duel_id": str(uuid.uuid4()),
+            "outcome": "win",
+            "reward_card_id": "gabibbo",
+        },
         headers=internal_headers,
     )
     assert boss_drop.status_code == 422
@@ -298,7 +330,11 @@ def test_team_management_rewards_battle_context_and_internal_logs(
     # Reward endpoint rejects reward_card_id on escaped/loss.
     bad_escape = client.post(
         f"/internal/players/{user_a}/rewards",
-        json={"duel_id": str(uuid.uuid4()), "outcome": "escaped", "reward_card_id": "castro"},
+        json={
+            "duel_id": str(uuid.uuid4()),
+            "outcome": "escaped",
+            "reward_card_id": "castro",
+        },
         headers=internal_headers,
     )
     assert bad_escape.status_code == 422
@@ -314,7 +350,12 @@ def test_team_management_rewards_battle_context_and_internal_logs(
     assert reward_res.status_code == 200
     reward_body = reward_res.json()
     assert reward_body["already_processed"] is False
-    assert reward_body["stats"] == {"total_encounters": 1, "wins": 1, "losses": 0, "escapes": 0}
+    assert reward_body["stats"] == {
+        "total_encounters": 1,
+        "wins": 1,
+        "losses": 0,
+        "escapes": 0,
+    }
     assert reward_body["reward_card"]["card_id"] == "castro"
     assert reward_body["reward_card"]["obtained_via"] == f"reward:{duel_win_id}"
     reward_instance_id = reward_body["reward_card"]["instance_id"]
@@ -336,15 +377,29 @@ def test_team_management_rewards_battle_context_and_internal_logs(
         headers=internal_headers,
     )
     assert loss_res.status_code == 200
-    assert loss_res.json()["stats"] == {"total_encounters": 2, "wins": 1, "losses": 1, "escapes": 0}
+    assert loss_res.json()["stats"] == {
+        "total_encounters": 2,
+        "wins": 1,
+        "losses": 1,
+        "escapes": 0,
+    }
 
     esc_res = client.post(
         f"/internal/players/{user_a}/rewards",
-        json={"duel_id": str(uuid.uuid4()), "outcome": "escaped", "reward_card_id": None},
+        json={
+            "duel_id": str(uuid.uuid4()),
+            "outcome": "escaped",
+            "reward_card_id": None,
+        },
         headers=internal_headers,
     )
     assert esc_res.status_code == 200
-    assert esc_res.json()["stats"] == {"total_encounters": 3, "wins": 1, "losses": 1, "escapes": 1}
+    assert esc_res.json()["stats"] == {
+        "total_encounters": 3,
+        "wins": 1,
+        "losses": 1,
+        "escapes": 1,
+    }
 
     # Swap 1 card in team using the newly rewarded Castro card.
     swap_foreign = client.patch(
@@ -372,11 +427,16 @@ def test_team_management_rewards_battle_context_and_internal_logs(
 
     # Internal logs endpoint exposes buffered audit events for logger pull.
     assert client.get("/internal/logs").status_code == 403
-    logs_res = client.get("/internal/logs", params={"since_id": 0, "limit": 50}, headers=internal_headers)
+    logs_res = client.get(
+        "/internal/logs", params={"since_id": 0, "limit": 50}, headers=internal_headers
+    )
     assert logs_res.status_code == 200
     logs_body = logs_res.json()
     assert logs_body["next_cursor"] >= 1
     event_types = {ev["event_type"] for ev in logs_body["events"]}
-    assert {"PLAYER_INITIALIZED", "TEAM_REJECTED", "TEAM_UPDATED", "REWARD_GRANTED"}.issubset(
-        event_types
-    )
+    assert {
+        "PLAYER_INITIALIZED",
+        "TEAM_REJECTED",
+        "TEAM_UPDATED",
+        "REWARD_GRANTED",
+    }.issubset(event_types)

@@ -81,7 +81,9 @@ def load_private_key_pem(path: Path) -> rsa.RSAPrivateKey:
     loaded_key = serialization.load_pem_private_key(raw_bytes, password=None)
     # Ensure the loaded key is actually an RSA private key.
     if not isinstance(loaded_key, rsa.RSAPrivateKey):
-        raise TypeError(f"Expected RSA private key in {path}, got {type(loaded_key).__name__}.")
+        raise TypeError(
+            f"Expected RSA private key in {path}, got {type(loaded_key).__name__}."
+        )
     return loaded_key
 
 
@@ -325,14 +327,18 @@ def ensure_service_artifacts(
         case (False, True, False):
             # Keep the existing private key and issue a fresh certificate signed by the CA.
             service_key = load_private_key_pem(key_path)
-            service_cert = build_service_certificate(service_name, service_key, ca_cert, ca_key)
+            service_cert = build_service_certificate(
+                service_name, service_key, ca_cert, ca_key
+            )
             cert_path.write_bytes(service_cert.public_bytes(serialization.Encoding.PEM))
             apply_file_permissions(key_path, "container_private")
             apply_file_permissions(cert_path, "public")
         case _:
             # Generate a new private key and signed server certificate for the service.
             service_key = generate_rsa_private_key()
-            service_cert = build_service_certificate(service_name, service_key, ca_cert, ca_key)
+            service_cert = build_service_certificate(
+                service_name, service_key, ca_cert, ca_key
+            )
             key_path.write_bytes(serialize_private_key_pem(service_key))
             cert_path.write_bytes(service_cert.public_bytes(serialization.Encoding.PEM))
             apply_file_permissions(key_path, "container_private")
@@ -454,7 +460,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Print a concise summary without leaking any secret values.
     mode_label = "regenerated" if args.force else "ensured"
-    print(f"Successfully {mode_label} {len(artifacts)} secret artifacts in {args.output_dir}.")
+    print(
+        f"Successfully {mode_label} {len(artifacts)} secret artifacts in {args.output_dir}."
+    )
     return 0
 
 

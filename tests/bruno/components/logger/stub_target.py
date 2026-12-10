@@ -82,7 +82,9 @@ def _require_file(path_str: str, env_name: str) -> Path:
     """Check that the given TLS certificate or key path points to a real file."""
     path = Path(path_str)
     if not path.is_file():
-        raise StubConfigurationError(f"{env_name} does not point to an existing file: {path}")
+        raise StubConfigurationError(
+            f"{env_name} does not point to an existing file: {path}"
+        )
     return path
 
 
@@ -91,7 +93,9 @@ def load_stub_config(env: Mapping[str, str] | None = None) -> StubConfig:
     source = os.environ if env is None else env
     # All secrets and TLS paths come from env vars so nothing sensitive is hardcoded here.
     expected_header_value = _require_env(source, "STUB_INTERNAL_TOKEN")
-    tls_cert_path = _require_file(_require_env(source, "TLS_CERT_PATH"), "TLS_CERT_PATH")
+    tls_cert_path = _require_file(
+        _require_env(source, "TLS_CERT_PATH"), "TLS_CERT_PATH"
+    )
     tls_key_path = _require_file(_require_env(source, "TLS_KEY_PATH"), "TLS_KEY_PATH")
     host = _optional_env(source, "STUB_HOST", DEFAULT_STUB_HOST)
     port = _parse_port(source.get("STUB_PORT"))
@@ -112,7 +116,9 @@ def _verify_internal_header(provided: str | None, expected: str) -> bool:
     """Compare the internal header token in constant time."""
     match provided:
         case str(candidate) if candidate and expected:
-            return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
+            return hmac.compare_digest(
+                candidate.encode("utf-8"), expected.encode("utf-8")
+            )
         case _:
             return False
 
@@ -254,7 +260,9 @@ def create_stub_app(config: StubConfig | None = None) -> FastAPI:
         request: Request,
         since_id: int = Query(default=0, ge=0),
         limit: int = Query(default=200, ge=1, le=500),
-        x_internal_header: str | None = Header(default=None, alias=INTERNAL_HEADER_NAME),
+        x_internal_header: str | None = Header(
+            default=None, alias=INTERNAL_HEADER_NAME
+        ),
     ) -> JSONResponse:
         """Serve sample events after since_id up to limit when the internal token matches."""
         cfg: StubConfig = request.app.state.config

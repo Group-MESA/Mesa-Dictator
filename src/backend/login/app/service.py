@@ -121,10 +121,12 @@ class LoginService:
         request_id: str | None = None,
     ) -> VerifiedUser:
         """Check Bloom Filter first (with miss refresh), then verify with Registration."""
-        might_contain, refreshed, snapshot = (
-            await self._bloom_client.might_contain_username(
-                username, request_id=request_id
-            )
+        (
+            might_contain,
+            refreshed,
+            snapshot,
+        ) = await self._bloom_client.might_contain_username(
+            username, request_id=request_id
         )
         if refreshed:
             self._record_event(

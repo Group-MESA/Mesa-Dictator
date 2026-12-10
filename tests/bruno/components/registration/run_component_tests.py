@@ -66,14 +66,18 @@ def _generate_ephemeral_materials(work_dir: Path) -> dict[str, Path | str]:
     srv_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     srv_cert = (
         x509.CertificateBuilder()
-        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "registration")]))
+        .subject_name(
+            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "registration")])
+        )
         .issuer_name(ca_cert.subject)
         .public_key(srv_key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - datetime.timedelta(minutes=5))
         .not_valid_after(now + datetime.timedelta(days=1))
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+        .add_extension(
+            x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False
+        )
         .add_extension(
             x509.SubjectAlternativeName(
                 [
@@ -239,8 +243,12 @@ def main(argv: list[str] | None = None) -> int:
             ]
             server_cwd = REPO_ROOT
 
-        mode_desc = f"Redis={args.redis_url}" if args.redis_url else "in-memory Redis stub"
-        print(f"[registration] Starting isolated HTTPS server on {base_url} ({mode_desc})...")
+        mode_desc = (
+            f"Redis={args.redis_url}" if args.redis_url else "in-memory Redis stub"
+        )
+        print(
+            f"[registration] Starting isolated HTTPS server on {base_url} ({mode_desc})..."
+        )
         proc = subprocess.Popen(  # nosec B603
             uvicorn_cmd,
             cwd=str(server_cwd),
@@ -260,7 +268,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"internal_token : {materials['internal_token']}")
                 print(f"ca_cert_path   : {materials['ca_path']}")
                 print("---------------------------------------")
-                print("Press Ctrl+C to stop the isolated server and clean up temporary data.")
+                print(
+                    "Press Ctrl+C to stop the isolated server and clean up temporary data."
+                )
                 try:
                     signal.pause()
                 except KeyboardInterrupt:
@@ -281,14 +291,18 @@ def main(argv: list[str] | None = None) -> int:
                 f"internal_token={materials['internal_token']}",
             ]
             if args.output is not None:
-                bru_cmd.extend(["--output", str(args.output.resolve()), "--format", "json"])
+                bru_cmd.extend(
+                    ["--output", str(args.output.resolve()), "--format", "json"]
+                )
 
             bru_env = dict(os.environ)
             bru_env["NODE_EXTRA_CA_CERTS"] = str(materials["ca_path"])
             if bin_dir:
                 bru_env["PATH"] = f"{bin_dir}:{bru_env.get('PATH', '')}"
 
-            print(f"[registration] Running Bruno component suite in {COLLECTION_DIR}...")
+            print(
+                f"[registration] Running Bruno component suite in {COLLECTION_DIR}..."
+            )
             result = subprocess.run(  # nosec B603
                 bru_cmd,
                 cwd=str(COLLECTION_DIR),

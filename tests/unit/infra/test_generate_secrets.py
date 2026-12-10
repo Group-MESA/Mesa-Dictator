@@ -28,7 +28,14 @@ from scripts.generate_secrets import SERVICES, generate_all_secrets  # noqa: E40
 from src.backend.logger.app.config import load_settings  # noqa: E402
 
 APPUSER_UID = 10001
-EXPECTED_SERVICES = ("gateway", "registration", "login", "cards_team", "duels", "logger")
+EXPECTED_SERVICES = (
+    "gateway",
+    "registration",
+    "login",
+    "cards_team",
+    "duels",
+    "logger",
+)
 REQUIRED_ENV_KEYS = (
     "INTERNAL_SERVICE_TOKEN",
     "PASSWORD_PEPPER",
@@ -135,7 +142,9 @@ def test_x509_ca_and_service_certificates_are_valid(tmp_path: Path) -> None:
 
     # Validate every backend service certificate against the root CA.
     for svc in EXPECTED_SERVICES:
-        svc_cert = x509.load_pem_x509_certificate((tmp_path / f"{svc}.crt").read_bytes())
+        svc_cert = x509.load_pem_x509_certificate(
+            (tmp_path / f"{svc}.crt").read_bytes()
+        )
         svc_key = serialization.load_pem_private_key(
             (tmp_path / f"{svc}.key").read_bytes(),
             password=None,
@@ -146,7 +155,10 @@ def test_x509_ca_and_service_certificates_are_valid(tmp_path: Path) -> None:
 
         # Verify the certificate public key matches the generated service private key.
         assert isinstance(svc_key, rsa.RSAPrivateKey)
-        assert svc_cert.public_key().public_numbers() == svc_key.public_key().public_numbers()
+        assert (
+            svc_cert.public_key().public_numbers()
+            == svc_key.public_key().public_numbers()
+        )
 
         # Verify leaf BasicConstraints forbids acting as a CA.
         svc_bc = svc_cert.extensions.get_extension_for_class(x509.BasicConstraints)
@@ -158,7 +170,9 @@ def test_x509_ca_and_service_certificates_are_valid(tmp_path: Path) -> None:
         assert ExtendedKeyUsageOID.SERVER_AUTH in svc_eku.value
 
         # Verify SubjectAlternativeName covers the service DNS name, localhost, and 127.0.0.1.
-        svc_san = svc_cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+        svc_san = svc_cert.extensions.get_extension_for_class(
+            x509.SubjectAlternativeName
+        )
         dns_names = set(svc_san.value.get_values_for_type(x509.DNSName))
         ip_addrs = set(svc_san.value.get_values_for_type(x509.IPAddress))
         assert {svc, "localhost"}.issubset(dns_names)
@@ -233,7 +247,9 @@ def test_backend_env_completeness_and_logger_load_settings(tmp_path: Path) -> No
     assert settings.jwt_public_key_path == tmp_path / "jwt_public.pem"
 
 
-def test_idempotency_force_regeneration_and_missing_cert_recovery(tmp_path: Path) -> None:
+def test_idempotency_force_regeneration_and_missing_cert_recovery(
+    tmp_path: Path,
+) -> None:
     """Verify force=False preserves files, force=True rotates all, and missing cert recovers."""
     # Generate initial artifacts and snapshot all 17 files.
     artifacts = generate_all_secrets(tmp_path, force=False)
@@ -278,7 +294,11 @@ def test_secret_file_permissions_and_appuser_readability(tmp_path: Path) -> None
         assert mode == 0o600
 
     # Public certificates and the JWT public key must be world-readable (0o644).
-    public_files = ["ca.crt", "jwt_public.pem", *(f"{svc}.crt" for svc in EXPECTED_SERVICES)]
+    public_files = [
+        "ca.crt",
+        "jwt_public.pem",
+        *(f"{svc}.crt" for svc in EXPECTED_SERVICES),
+    ]
     for pub_file in public_files:
         mode = stat.S_IMODE((tmp_path / pub_file).stat().st_mode)
         assert mode == 0o644
