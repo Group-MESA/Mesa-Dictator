@@ -38,7 +38,7 @@ jobs:
           pytest -m "not live" tests/system
 
   security-checks:
-    name: Security Checks (Bandit & pip-audit)
+    name: Security Checks (Bandit, pip-audit & Trivy)
     runs-on: ubuntu-latest
     needs: [unit-tests]
     steps:
@@ -58,13 +58,50 @@ jobs:
         run: |
           bandit -r src/backend/*/app -ll -ii
 
-      - name: Run pip-audit on pinned service requirements
+      - name: Run pip-audit on shared and per-service requirements
         run: |
+          echo "=== Auditing requirements-common.txt ==="
+          pip-audit -r requirements-common.txt
           for req in src/backend/*/requirements.txt; do
             if [ -f "$req" ]; then
-              echo "Auditing $req"
+              echo "=== Auditing $req ==="
               pip-audit -r "$req"
             fi
+          done
+
+      - name: Run Trivy filesystem scan (vulnerabilities & secrets)
+        run: |
+          mkdir -p /tmp/trivy-cache
+          docker run --rm \
+            -v "${PWD}:/workspace:ro" \
+            -v /tmp/trivy-cache:/root/.cache/ \
+            aquasec/trivy:latest fs \
+            --scanners vuln,secret \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --skip-dirs /workspace/.venv \
+            --skip-dirs /workspace/secrets \
+            --skip-dirs /workspace/node_modules \
+            --skip-dirs /workspace/src/frontend/node_modules \
+            --exit-code 1 \
+            /workspace
+
+      - name: Build backend Docker images and scan with Trivy
+        run: |
+          mkdir -p /tmp/trivy-cache
+          for svc in gateway registration login cards_team duels logger; do
+            img="mesa-${svc}:ci"
+            echo "=== Building ${img} ==="
+            docker build -t "${img}" "./src/backend/${svc}"
+            echo "=== Trivy image scan: ${img} ==="
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v /tmp/trivy-cache:/root/.cache/ \
+              aquasec/trivy:latest image \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 \
+              "${img}"
           done
 
   integration-and-system-tests:

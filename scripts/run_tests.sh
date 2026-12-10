@@ -44,11 +44,13 @@ Commands:
                                --pytest-only   Only pytest integration suite
   lint                       Run Ruff lint (ruff check .) and formatting (ruff format --check .).
   security [service|all]     Run Bandit and pip-audit for one service or all backend services.
+  trivy [service|fs|all]     Run Trivy vulnerability/secret scan (fs, one Docker image, or fs + all 6 images).
   pipeline [flags]           Run the CI pipeline in order:
                                1) Code quality (ruff) + unit & offline system tests
-                               2) Security checks (bandit + pip-audit)
+                               2) Security checks (bandit + pip-audit, plus Trivy with --with-trivy)
                              Optional flags:
                                --with-components   Also execute all 5 Bruno component suites
+                               --with-trivy        Also execute Trivy fs + Docker image scans
                                --with-integration  Also execute Bruno + pytest integration suites
                                --with-system-live  Also execute live Docker Compose system E2E tests
                                --with-live         Shorthand for --with-integration --with-system-live
@@ -60,7 +62,8 @@ Examples:
   ./scripts/run_tests.sh integration
   ./scripts/run_tests.sh system-live -v
   ./scripts/run_tests.sh security gateway
-  ./scripts/run_tests.sh pipeline --with-live
+  ./scripts/run_tests.sh trivy all
+  ./scripts/run_tests.sh pipeline --with-trivy --with-live
 EOF
 }
 
@@ -216,7 +219,9 @@ run_security() {
   if [[ "${target}" == "all" ]]; then
     echo "=== [security] Running Bandit on all backend services ==="
     "${PYTHON_CMD[@]}" -m bandit -r src/backend/*/app -ll -ii
-    echo "=== [security] Running pip-audit on all pinned service requirements ==="
+    echo "=== [security] Running pip-audit on requirements-common.txt and all services ==="
+    echo "--- Auditing requirements-common.txt ---"
+    "${PYTHON_CMD[@]}" -m pip_audit -r requirements-common.txt
     for svc in "${ALL_SERVICES[@]}"; do
       local req="src/backend/${svc}/requirements.txt"
       if [[ -f "${req}" ]]; then
@@ -241,14 +246,95 @@ run_security() {
   fi
 }
 
+run_trivy_fs() {
+  echo "=== [trivy] Scanning repository filesystem (vulnerabilities & secrets) ==="
+  mkdir -p /tmp/trivy-cache
+  if command -v trivy >/dev/null 2>&1; then
+    trivy fs \
+      --scanners vuln,secret \
+      --severity HIGH,CRITICAL \
+      --ignore-unfixed \
+      --skip-dirs "${REPO_ROOT}/.venv" \
+      --skip-dirs "${REPO_ROOT}/secrets" \
+      --skip-dirs "${REPO_ROOT}/node_modules" \
+      --skip-dirs "${REPO_ROOT}/src/frontend/node_modules" \
+      --exit-code 1 \
+      "${REPO_ROOT}"
+  else
+    docker run --rm \
+      -v "${REPO_ROOT}:/workspace:ro" \
+      -v /tmp/trivy-cache:/root/.cache/ \
+      aquasec/trivy:latest fs \
+      --scanners vuln,secret \
+      --severity HIGH,CRITICAL \
+      --ignore-unfixed \
+      --skip-dirs /workspace/.venv \
+      --skip-dirs /workspace/secrets \
+      --skip-dirs /workspace/node_modules \
+      --skip-dirs /workspace/src/frontend/node_modules \
+      --exit-code 1 \
+      /workspace
+  fi
+}
+
+run_trivy_image_one() {
+  local svc="$1"
+  local img="mesa-${svc}:trivy"
+  echo "=== [trivy] Building and scanning image '${img}' ==="
+  mkdir -p /tmp/trivy-cache
+  docker build -t "${img}" "${REPO_ROOT}/src/backend/${svc}"
+  if command -v trivy >/dev/null 2>&1; then
+    trivy image \
+      --severity HIGH,CRITICAL \
+      --ignore-unfixed \
+      --exit-code 1 \
+      "${img}"
+  else
+    docker run --rm \
+      -v /var/run/docker.sock:/var/run/docker.sock \
+      -v /tmp/trivy-cache:/root/.cache/ \
+      aquasec/trivy:latest image \
+      --severity HIGH,CRITICAL \
+      --ignore-unfixed \
+      --exit-code 1 \
+      "${img}"
+  fi
+}
+
+run_trivy() {
+  local target="${1:-all}"
+
+  if [[ "${target}" == "fs" ]]; then
+    run_trivy_fs
+    return 0
+  fi
+
+  if [[ "${target}" == "all" ]]; then
+    run_trivy_fs
+    for svc in "${ALL_SERVICES[@]}"; do
+      run_trivy_image_one "${svc}"
+    done
+    return 0
+  fi
+
+  if ! is_valid_service "${target}"; then
+    echo "ERROR: unknown trivy target '${target}'. Valid targets: fs, all, ${ALL_SERVICES[*]}" >&2
+    exit 2
+  fi
+
+  run_trivy_image_one "${target}"
+}
+
 run_pipeline() {
   local with_components=false
+  local with_trivy=false
   local with_integration=false
   local with_system_live=false
 
   for arg in "$@"; do
     case "${arg}" in
       --with-components) with_components=true ;;
+      --with-trivy) with_trivy=true ;;
       --with-integration) with_integration=true ;;
       --with-system-live) with_system_live=true ;;
       --with-live)
@@ -273,9 +359,12 @@ run_pipeline() {
   fi
 
   echo "============================================================"
-  echo "STAGE 2: Security Checks (Bandit & pip-audit)"
+  echo "STAGE 2: Security Checks (Bandit, pip-audit & Trivy)"
   echo "============================================================"
   run_security all
+  if [[ "${with_trivy}" == true ]]; then
+    run_trivy all
+  fi
 
   if [[ "${with_integration}" == true || "${with_system_live}" == true ]]; then
     echo "============================================================"
@@ -310,6 +399,7 @@ case "${COMMAND}" in
   system-live) run_system_live "$@" ;;
   integration) run_integration "$@" ;;
   security) run_security "$@" ;;
+  trivy) run_trivy "$@" ;;
   pipeline|all) run_pipeline "$@" ;;
   *)
     echo "ERROR: unknown command '${COMMAND}'." >&2
