@@ -2,9 +2,9 @@
 
 Runs directly with stdlib ``unittest`` + ``PyJWT`` + ``cryptography`` without
 requiring ``fastapi``, ``httpx``, or ``pytest``:
-    PYTHONPATH=src/backend/gateway python3 -m unittest discover -s tests/unit/gateway -v
+    PYTHONPATH=src/backend/gateway python3 -m unittest discover -s src/backend/gateway/tests/unit -v
 
-Also auto-discovered and executed by ``uv run pytest tests/unit/gateway`` in CI.
+Also auto-discovered and executed by ``uv run pytest src/backend/gateway/tests/unit`` in CI.
 """
 
 from __future__ import annotations
@@ -522,7 +522,7 @@ class TestAuditLogBuffer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(compound["custom_obj"], "(1+2j)")
 
     async def test_events_ingest_cleanly_into_logger_normalizer(self) -> None:
-        repo_root = str(Path(__file__).resolve().parents[3])
+        repo_root = str(Path(__file__).resolve().parents[5])
         if repo_root not in sys.path:
             sys.path.append(repo_root)
         try:
@@ -1419,7 +1419,7 @@ class TestCardsTeamAlignment(unittest.TestCase):
     def test_avatar_limit_leaves_multipart_headroom_above_cards_team_limit(
         self,
     ) -> None:
-        repo_root = Path(__file__).resolve().parents[3]
+        repo_root = Path(__file__).resolve().parents[5]
         if str(repo_root) not in sys.path:
             sys.path.insert(0, str(repo_root))
         from src.backend.cards_team.app.config import DEFAULT_AVATAR_MAX_BYTES
@@ -1432,7 +1432,7 @@ class TestCardsTeamAlignment(unittest.TestCase):
         )
 
     def test_all_official_catalog_cards_and_image_urls_route_cleanly(self) -> None:
-        repo_root = Path(__file__).resolve().parents[3]
+        repo_root = Path(__file__).resolve().parents[5]
         if str(repo_root) not in sys.path:
             sys.path.insert(0, str(repo_root))
         from src.backend.cards_team.app.catalog import CardCatalog
@@ -1462,7 +1462,7 @@ class TestCardsTeamAlignment(unittest.TestCase):
                 self.assertFalse(image_target.requires_auth)
 
     def test_rs256_access_jwt_contract_matches_cards_team_decoder(self) -> None:
-        repo_root = Path(__file__).resolve().parents[3]
+        repo_root = Path(__file__).resolve().parents[5]
         if str(repo_root) not in sys.path:
             sys.path.insert(0, str(repo_root))
         from src.backend.cards_team.app.security import decode_access_jwt

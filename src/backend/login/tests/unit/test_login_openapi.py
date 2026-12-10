@@ -12,10 +12,10 @@ from fastapi.testclient import TestClient
 from src.backend.login.app.config import Settings
 from src.backend.login.app.log_buffer import AuditLogBuffer
 from src.backend.login.app.main import create_app
+from src.backend.login.tests.unit.conftest import FakeAsyncRedis
 from src.backend.registration.app.bloom import BloomFilter
-from tests.unit.login.conftest import FakeAsyncRedis
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+_REPO_ROOT = Path(__file__).resolve().parents[5]
 _OPENAPI_YAML_PATH = _REPO_ROOT / "docs" / "openapi" / "login.yaml"
 
 _EXPECTED_PATHS: dict[str, dict[str, set[str]]] = {

@@ -9,7 +9,7 @@ from src.backend.cards_team.app.catalog import CardCatalog
 from src.backend.cards_team.app.log_buffer import AuditLogBuffer
 from src.backend.cards_team.app.service import evaluate_team_rules
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
 def test_official_catalog_loads_20_collectible_plus_boss_gabibbo() -> None:

@@ -20,7 +20,7 @@ from src.backend.registration.app.security import (
     prepare_registration_crypto,
     verify_credentials,
 )
-from tests.unit.registration.conftest import FakeAsyncRedis
+from src.backend.registration.tests.unit.conftest import FakeAsyncRedis
 
 
 @pytest.mark.anyio

@@ -16,7 +16,7 @@ from src.backend.login.app.repository import (
     SessionRepository,
 )
 from src.backend.login.app.security import JWTManager
-from tests.unit.login.conftest import FakeAsyncRedis
+from src.backend.login.tests.unit.conftest import FakeAsyncRedis
 
 
 @pytest.mark.anyio

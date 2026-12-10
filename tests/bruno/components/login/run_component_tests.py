@@ -43,7 +43,7 @@ def create_isolated_asgi_app():
         sys.path.insert(0, str(REPO_ROOT))
     from src.backend.login.app.config import load_settings
     from src.backend.login.app.main import create_app
-    from tests.unit.login.conftest import FakeAsyncRedis
+    from src.backend.login.tests.unit.conftest import FakeAsyncRedis
 
     settings = load_settings()
     return create_app(settings=settings, redis_client=FakeAsyncRedis())  # type: ignore[arg-type]

@@ -23,7 +23,7 @@ from src.backend.logger.app.main import create_app
 from src.backend.logger.app.poller import LogPoller
 from src.backend.logger.app.schemas import LogEvent
 from src.backend.logger.app.security import INTERNAL_HEADER_NAME
-from tests.unit.logger.conftest import (
+from src.backend.logger.tests.unit.conftest import (
     EphemeralKeyBundle,
     InMemoryLogRepository,
     JWTHelper,
@@ -556,7 +556,8 @@ def test_fastapi_native_telemetry_is_disabled(tmp_path: Path) -> None:
 
     # Dynamically load the Bruno stub target module (no __init__.py in tests/bruno).
     stub_path = (
-        Path(__file__).resolve().parents[2]
+        Path(__file__).resolve().parents[5]
+        / "tests"
         / "bruno"
         / "components"
         / "logger"

@@ -27,8 +27,8 @@ from src.backend.login.app.service import (
     EVENT_LOGIN_FAILED_CREDENTIALS,
     LoginService,
 )
+from src.backend.login.tests.unit.conftest import FakeAsyncRedis
 from src.backend.registration.app.bloom import BloomFilter
-from tests.unit.login.conftest import FakeAsyncRedis
 
 
 class _FakeLogRecorder:

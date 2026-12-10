@@ -25,7 +25,7 @@ from src.backend.cards_team.app.security import (
     verify_internal_token,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
 def test_decode_master_key_accepts_base64url_and_rejects_short() -> None:

@@ -16,7 +16,10 @@ from src.backend.logger.app.config import Settings
 from src.backend.logger.app.poller import LogPoller
 from src.backend.logger.app.sanitizer import MASKED_VALUE
 from src.backend.logger.app.security import INTERNAL_HEADER_NAME
-from tests.unit.logger.conftest import EphemeralKeyBundle, InMemoryLogRepository
+from src.backend.logger.tests.unit.conftest import (
+    EphemeralKeyBundle,
+    InMemoryLogRepository,
+)
 
 
 def _make_settings(

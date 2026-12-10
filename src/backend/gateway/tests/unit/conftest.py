@@ -1,8 +1,8 @@
 """Shared helpers for Monster Tamers API Gateway unit tests.
 
 Designed to work seamlessly under both:
-- ``PYTHONPATH=src/backend/gateway python3 -m unittest discover -s tests/unit/gateway -v``
-- ``uv run pytest tests/unit/gateway`` (and ``pytest tests/unit`` in CI)
+- ``PYTHONPATH=src/backend/gateway python3 -m unittest discover -s src/backend/gateway/tests/unit -v``
+- ``uv run pytest src/backend/gateway/tests/unit`` (and ``pytest`` in CI)
 
 All RSA keys are generated ephemerally in memory via ``cryptography`` so CI runs
 never depend on files in ``./secrets/``.
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 def ensure_gateway_on_syspath() -> Path:
     """Add ``<repo_root>/src/backend/gateway`` to ``sys.path`` if absent."""
-    repo_root = Path(__file__).resolve().parents[3]
+    repo_root = Path(__file__).resolve().parents[5]
     gateway_root = repo_root / "src" / "backend" / "gateway"
     gateway_str = str(gateway_root)
     if gateway_str not in sys.path:

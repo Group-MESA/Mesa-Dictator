@@ -21,7 +21,7 @@ from src.backend.registration.app.log_buffer import (
 )
 from src.backend.registration.app.main import create_app
 from src.backend.registration.app.repository import RegistrationRepository
-from tests.unit.registration.conftest import FakeAsyncRedis
+from src.backend.registration.tests.unit.conftest import FakeAsyncRedis
 
 
 def _make_client(

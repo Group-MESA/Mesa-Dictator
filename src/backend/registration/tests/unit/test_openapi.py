@@ -12,9 +12,9 @@ from src.backend.registration.app.config import Settings
 from src.backend.registration.app.log_buffer import AuditLogBuffer
 from src.backend.registration.app.main import create_app
 from src.backend.registration.app.repository import RegistrationRepository
-from tests.unit.registration.conftest import FakeAsyncRedis
+from src.backend.registration.tests.unit.conftest import FakeAsyncRedis
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+_REPO_ROOT = Path(__file__).resolve().parents[5]
 _OPENAPI_YAML_PATH = _REPO_ROOT / "docs" / "openapi" / "registration.yaml"
 
 _EXPECTED_PATHS: dict[str, dict[str, set[str]]] = {

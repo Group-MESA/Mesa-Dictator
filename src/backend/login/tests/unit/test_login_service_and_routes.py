@@ -25,8 +25,8 @@ from src.backend.login.app.log_buffer import (
 )
 from src.backend.login.app.main import create_app
 from src.backend.login.app.security import JWTManager
+from src.backend.login.tests.unit.conftest import FakeAsyncRedis
 from src.backend.registration.app.bloom import BloomFilter
-from tests.unit.login.conftest import FakeAsyncRedis
 
 
 class _StubRegistrationBackend:

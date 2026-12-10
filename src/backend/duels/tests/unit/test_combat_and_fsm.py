@@ -17,7 +17,7 @@ from src.backend.duels.app.combat import (
 from src.backend.duels.app.fsm import apply_duel_action, build_initial_duel_state
 from src.backend.duels.app.security import AppError
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
 def _make_card_dict(catalog: CardCatalog, card_id: str) -> dict:

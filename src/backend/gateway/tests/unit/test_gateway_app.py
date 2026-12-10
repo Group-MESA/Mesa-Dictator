@@ -4,7 +4,7 @@ Uses ``fastapi.testclient.TestClient`` together with
 ``httpx.AsyncClient(transport=httpx.MockTransport(...))`` so no network calls,
 running upstream services, or files under ``./secrets/`` are needed.
 
-Runs in full under ``uv run pytest tests/unit/gateway`` (and CI), and is
+Runs in full under ``uv run pytest src/backend/gateway/tests/unit`` (and CI), and is
 skipped cleanly when running ``python3 -m unittest`` on hosts without
 ``fastapi`` and ``httpx`` installed.
 """
@@ -53,7 +53,7 @@ except ImportError:
     create_app = None  # type: ignore[assignment]
     FASTAPI_AVAILABLE = False
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[5]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
