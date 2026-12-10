@@ -1,4 +1,4 @@
-"""Combat math, homogeneous-table faction bonus, charisma, and Lv.3/Boss passives."""
+"""Combat calculations, faction bonus, charisma, and passive skills."""
 
 from __future__ import annotations
 
@@ -10,15 +10,7 @@ def _compute_side_bonuses(
     *,
     required_faction: str | None,
 ) -> tuple[bool, int, int, int, int, int]:
-    """Compute (faction_bonus_active, faction_atk, faction_def, charisma, aura_atk, aura_def).
-
-    Faction Bonus Rule:
-    - Applies ONLY when all alive cards currently on the active table share the same
-      orientation (DX or SX) — and for the player side, match their chosen faction.
-    - DX homogeneous table: +5% ATK.
-    - SX homogeneous table: +5% DEF.
-    - Mixed table (both DX and SX alive): +0%.
-    """
+    """Calculate active faction, charisma, and aura bonuses for one side."""
     alive_active = [card for card in active_cards if card["alive"]]
     if not alive_active:
         return False, 0, 0, 0, 0, 0
@@ -28,6 +20,7 @@ def _compute_side_bonuses(
     faction_def = 0
     faction_bonus_active = False
 
+    # Faction bonus (+5% ATK for DX, +5% DEF for SX) only applies if all alive active cards match.
     if len(factions_on_board) == 1:
         sole_faction = next(iter(factions_on_board))
         if required_faction is None or sole_faction == required_faction:
@@ -67,7 +60,7 @@ def _apply_effective_stats_to_side(
     *,
     required_faction: str | None,
 ) -> bool:
-    """Recalculate effective_attack and effective_defense for one side's board and bench."""
+    """Update effective attack and defense for a side's active and reserve cards."""
     (
         faction_bonus_active,
         faction_atk,
@@ -80,6 +73,7 @@ def _apply_effective_stats_to_side(
     for card in active_cards:
         personal_atk = 0
         if card["alive"]:
+            # Passive: bonus ATK when HP drops to 50% or below.
             match card.get("passive_skill"):
                 case {"code": "ORDINE_227", "value": int(val)} if card["hp"] <= (
                     card["max_hp"] * 0.5
@@ -105,7 +99,7 @@ def _apply_effective_stats_to_side(
 
 
 def recalculate_board_stats(state: dict[str, Any]) -> None:
-    """Refresh faction bonus flags and effective stats for both player and enemy sides."""
+    """Recalculate faction bonuses and effective stats for both sides."""
     state["player_faction_bonus_active"] = _apply_effective_stats_to_side(
         state["player_active"],
         state["player_reserve"],
@@ -119,7 +113,7 @@ def recalculate_board_stats(state: dict[str, Any]) -> None:
 
 
 def calculate_damage(attacker: dict[str, Any], defender: dict[str, Any]) -> int:
-    """Canonical damage formula: max(1, round(attacker_atk_eff - defender_def_eff * 0.5))."""
+    """Compute attack damage (minimum 1)."""
     raw = attacker["effective_attack"] - (defender["effective_defense"] * 0.5)
     return max(1, round(raw))
 
@@ -129,7 +123,7 @@ def apply_end_of_turn_passives(
     *,
     actor_side: Literal["player", "enemy"],
 ) -> None:
-    """Trigger end-of-turn passives (Mao Zedong heal, Boss Gabibbo drain) via match/case."""
+    """Apply end-of-turn passive skills (heal and HP drain)."""
     allied_active = (
         state["player_active"] if actor_side == "player" else state["enemy_active"]
     )

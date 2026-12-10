@@ -1,4 +1,4 @@
-"""Authentication and per-user HKDF+AES-256-GCM encryption for the Duels service."""
+"""JWT auth, internal token check, and per-user AES-256-GCM encryption."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ AES_GCM_NONCE_LENGTH = 12
 
 
 class AppError(Exception):
-    """Domain/HTTP exception mapped to the uniform ErrorResponse JSON format."""
+    """Application error mapped to a JSON error response."""
 
     def __init__(
         self,
@@ -42,7 +42,7 @@ class AppError(Exception):
 
 @dataclass(frozen=True)
 class AuthenticatedUser:
-    """Verified identity extracted strictly from RS256 JWT claims."""
+    """Authenticated user identity from the verified JWT."""
 
     user_id: str
     username: str | None = None
@@ -57,7 +57,7 @@ def verify_internal_token(provided: str | None, expected: str) -> bool:
 
 
 def decode_access_jwt(token: str, public_key_pem: str) -> AuthenticatedUser:
-    """Verify an RS256 access JWT and extract user_id from claims['sub']."""
+    """Verify an RS256 access token and extract the user identity."""
     if not token or not token.strip():
         raise AppError(401, "UNAUTHORIZED", "Missing bearer token.")
 
@@ -108,7 +108,7 @@ async def require_authenticated_user(
     request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> AuthenticatedUser:
-    """FastAPI dependency enforcing Bearer RS256 JWT authentication."""
+    """Require a valid Bearer JWT on the request."""
     settings: Settings = request.app.state.settings
     match authorization:
         case str() as header_val if header_val.startswith("Bearer "):
@@ -125,7 +125,7 @@ async def require_internal_token(
         default=None, alias=INTERNAL_HEADER_NAME
     ),
 ) -> None:
-    """FastAPI dependency protecting /internal/* endpoints."""
+    """Require a valid internal service token."""
     settings: Settings = request.app.state.settings
     if not verify_internal_token(
         x_internal_service_token, settings.internal_service_token
@@ -157,7 +157,7 @@ def encrypt_json_for_user(
     *,
     aad: bytes,
 ) -> tuple[bytes, bytes]:
-    """Encrypt a JSON dict for a specific user with AES-256-GCM and random 96-bit nonce."""
+    """Encrypt a JSON dict for a user with AES-256-GCM."""
     user_key = derive_user_key(master_key, user_id)
     nonce = os.urandom(AES_GCM_NONCE_LENGTH)
     plaintext = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode(
@@ -175,7 +175,7 @@ def decrypt_json_for_user(
     *,
     aad: bytes,
 ) -> dict[str, Any]:
-    """Decrypt and parse a per-user AES-256-GCM encrypted JSON blob."""
+    """Decrypt a per-user AES-256-GCM JSON payload."""
     user_key = derive_user_key(master_key, user_id)
     try:
         plaintext = AESGCM(user_key).decrypt(nonce, ciphertext, aad)

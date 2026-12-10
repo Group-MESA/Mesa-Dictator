@@ -1,4 +1,4 @@
-"""Thread-safe bounded ring buffer exposing audit events for logger pull polling."""
+"""In-memory ring buffer for audit logs pulled by the logger service."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any
 
 
 class AuditLogBuffer:
-    """Bounded in-memory audit event buffer with monotonic integer cursors."""
+    """Thread-safe ring buffer of audit events with incremental IDs."""
 
     def __init__(self, max_events: int = 1000) -> None:
         if max_events < 1:

@@ -1,4 +1,4 @@
-"""Linear 8-stage campaign definition including stage_8 Final Boss (Gabibbo Supremo)."""
+"""Campaign stages (stage_1 to stage_8 final boss) and reward rolls."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _CSPRNG = secrets.SystemRandom()
 
 @dataclass(frozen=True)
 class CampaignStage:
-    """Immutable definition of one encounter stage in the linear campaign."""
+    """Definition of a single campaign stage."""
 
     encounter_id: str
     stage_number: int
@@ -114,10 +114,7 @@ def get_stage(encounter_id: str) -> CampaignStage | None:
 
 
 def roll_reward_card(stage: CampaignStage, catalog: CardCatalog) -> CatalogCard:
-    """Sample a collectible reward card according to the stage's drop rate table.
-
-    Strictly excludes unobtainable/boss cards such as `gabibbo`.
-    """
+    """Pick a random collectible reward card using the stage drop rates (excludes boss cards)."""
     r = _CSPRNG.random()
     p1 = stage.reward_drop_rates.get("level_1", 0.0)
     p2 = stage.reward_drop_rates.get("level_2", 0.0)

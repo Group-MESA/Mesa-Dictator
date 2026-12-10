@@ -1,10 +1,4 @@
-"""Crash-safe encrypted persistence combining duels-redis (AOF) and SQLite (duels.db).
-
-Every FSM transition is encrypted per-user (HKDF-SHA256 + AES-256-GCM) and written
-to both `duels-redis` and `active_duels_checkpoint` in `duels.db`. If Redis loses
-state or restarts, `duels` automatically recovers the exact FSM state from SQLite
-and repopulates Redis (US-25).
-"""
+"""Encrypted Redis and SQLite storage for duel state, progress, and history."""
 
 from __future__ import annotations
 
@@ -34,7 +28,7 @@ def _aad(table: str, user_id: str, record_id: str) -> bytes:
 
 
 class RedisStoreProtocol(Protocol):
-    """Minimal async Redis operations used for encrypted active duel storage."""
+    """Minimal async Redis interface."""
 
     async def ping(self) -> bool: ...
 
@@ -48,7 +42,7 @@ class RedisStoreProtocol(Protocol):
 
 
 class AsyncRedisStore:
-    """Real Redis client targeting duels-redis (configured with AOF fsync always)."""
+    """Async Redis client wrapper."""
 
     def __init__(self, redis_url: str) -> None:
         self._client = aioredis.from_url(
@@ -79,7 +73,7 @@ class AsyncRedisStore:
 
 
 class DuelsRepository:
-    """Dual Redis + SQLite repository with per-user AES-256-GCM encryption at rest."""
+    """Stores encrypted duel state in Redis with a SQLite checkpoint fallback."""
 
     def __init__(
         self,
@@ -95,7 +89,7 @@ class DuelsRepository:
         self._write_lock = asyncio.Lock()
 
     async def initialize(self) -> None:
-        """Open SQLite WAL database and create encrypted tables."""
+        """Open the SQLite database and create tables if missing."""
         self._sqlite_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = await aiosqlite.connect(str(self._sqlite_path))
         self._conn.row_factory = aiosqlite.Row
@@ -160,12 +154,8 @@ class DuelsRepository:
     async def ping_redis(self) -> bool:
         return await self._redis.ping()
 
-    # ------------------------------------------------------------------
-    # Campaign Progression
-    # ------------------------------------------------------------------
-
     async def get_progress(self, user_id: str) -> dict[str, Any]:
-        """Return decrypted campaign progression, defaulting to stage 1 unlocked."""
+        """Load campaign progress for a user (defaults to stage 1 unlocked)."""
         conn = self._require_conn()
         async with conn.execute(
             "SELECT nonce, ciphertext FROM player_progress WHERE user_id = ?",
@@ -185,10 +175,6 @@ class DuelsRepository:
             "highest_unlocked_stage": int(doc.get("highest_unlocked_stage", 1)),
             "completed_stages": list(doc.get("completed_stages", [])),
         }
-
-    # ------------------------------------------------------------------
-    # Crash-Safe Active Duel State (Redis + SQLite Checkpoint)
-    # ------------------------------------------------------------------
 
     def _encode_redis_envelope(
         self, user_id: str, nonce: bytes, ciphertext: bytes
@@ -246,7 +232,7 @@ class DuelsRepository:
             )
 
     async def save_active_duel(self, state: dict[str, Any]) -> None:
-        """Atomically persist encrypted active duel to SQLite checkpoint and Redis."""
+        """Save the encrypted active duel to both SQLite checkpoint and Redis."""
         user_id = str(state["user_id"])
         duel_id = str(state["duel_id"])
         now_iso = _utc_now_iso()
@@ -282,7 +268,7 @@ class DuelsRepository:
         )
 
     async def get_active_duel_for_user(self, user_id: str) -> dict[str, Any] | None:
-        """Read active duel from Redis; transparently recover from SQLite checkpoint on miss."""
+        """Load active duel from Redis, falling back to the SQLite checkpoint."""
         try:
             duel_id = await self._redis.get(f"active_duel:{user_id}")
             if duel_id:
@@ -297,7 +283,7 @@ class DuelsRepository:
                 type(exc).__name__,
             )
 
-        # Crash recovery path (US-25): load checkpoint from SQLite and repopulate Redis.
+        # Crash recovery: reload from SQLite checkpoint and restore Redis.
         conn = self._require_conn()
         async with conn.execute(
             "SELECT duel_id, nonce, ciphertext FROM active_duels_checkpoint WHERE user_id = ?",
@@ -384,17 +370,13 @@ class DuelsRepository:
 
         return None
 
-    # ------------------------------------------------------------------
-    # Finalization & Encrypted History (US-23, US-24)
-    # ------------------------------------------------------------------
-
     async def finalize_duel(
         self,
         *,
         state: dict[str, Any],
         history_record: dict[str, Any],
     ) -> None:
-        """Persist encrypted duel history, update progression on win, and clear active state."""
+        """Save duel history, update stage progress on win, and clear active state."""
         user_id = str(state["user_id"])
         duel_id = str(state["duel_id"])
         finished_at = str(history_record["finished_at"])
@@ -466,7 +448,7 @@ class DuelsRepository:
             )
 
     async def list_history(self, user_id: str) -> list[dict[str, Any]]:
-        """List completed encounters for user_id, newest first (US-23)."""
+        """List completed duels for a user, newest first."""
         conn = self._require_conn()
         async with conn.execute(
             "SELECT duel_id, nonce, ciphertext FROM duel_history WHERE user_id = ? ORDER BY finished_at DESC, rowid DESC",
@@ -491,7 +473,7 @@ class DuelsRepository:
     async def get_history_record(
         self, duel_id: str
     ) -> tuple[str, dict[str, Any]] | None:
-        """Fetch a single completed duel record with its owner user_id (US-24)."""
+        """Load a single completed duel and its owner user_id."""
         conn = self._require_conn()
         async with conn.execute(
             "SELECT user_id, nonce, ciphertext FROM duel_history WHERE duel_id = ?",

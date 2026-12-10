@@ -1,4 +1,4 @@
-"""Business service orchestrating campaigns, duel FSM, rewards, and encrypted history."""
+"""Service layer for campaigns, duel turns, rewards, and history."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def _to_snapshot(state: dict[str, Any]) -> DuelStateSnapshot:
 
 
 def _compute_combat_totals(combat_log: list[dict[str, Any]]) -> tuple[int, int]:
-    """Sum total damage dealt by player and taken by player from combat_log."""
+    """Compute total damage dealt and taken from the combat log."""
     dealt = 0
     taken = 0
     for entry in combat_log:
@@ -103,7 +103,7 @@ def _build_history_record(state: dict[str, Any]) -> dict[str, Any]:
 
 
 class DuelsService:
-    """High-level orchestration for encounters, active duels, crash recovery, and history."""
+    """Coordinates duel gameplay, rewards, and persistence."""
 
     def __init__(
         self,
@@ -125,10 +125,6 @@ class DuelsService:
             lock = asyncio.Lock()
             self._user_locks[user_id] = lock
         return lock
-
-    # ------------------------------------------------------------------
-    # Encounters Catalogue (US-17)
-    # ------------------------------------------------------------------
 
     async def list_encounters(
         self, *, user: AuthenticatedUser
@@ -168,10 +164,6 @@ class DuelsService:
             highest_unlocked_stage=highest,
             encounters=summaries,
         )
-
-    # ------------------------------------------------------------------
-    # Start & Resume Duels (US-18, US-20, US-25)
-    # ------------------------------------------------------------------
 
     async def start_duel(
         self,
@@ -276,10 +268,6 @@ class DuelsService:
             )
         return _to_snapshot(doc)
 
-    # ------------------------------------------------------------------
-    # Turn Actions & GameOver Finalization (US-12, US-19, US-21, US-22)
-    # ------------------------------------------------------------------
-
     async def perform_action(
         self,
         *,
@@ -327,7 +315,7 @@ class DuelsService:
                 )
                 return _to_snapshot(updated_state)
 
-            # GameOver flow: assign reward (if win), unlock next stage, persist history.
+            # GameOver: roll reward on win, unlock next stage, and archive duel.
             outcome = str(updated_state["outcome"])
             stage = get_stage(str(updated_state["encounter_id"]))
             if stage is None:
@@ -393,10 +381,6 @@ class DuelsService:
                 )
 
             return _to_snapshot(updated_state)
-
-    # ------------------------------------------------------------------
-    # Encounter History (US-23, US-24)
-    # ------------------------------------------------------------------
 
     async def list_history(self, *, user: AuthenticatedUser) -> DuelHistoryListResponse:
         records = await self._repo.list_history(user.user_id)

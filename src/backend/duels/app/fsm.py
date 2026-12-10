@@ -1,7 +1,4 @@
-"""Official duel Finite State Machine (docs_blob/game_core_state_machine/game_fsm.txt).
-
-All state and action transitions are dispatched with Python 3.12 `match ... case`.
-"""
+"""Duel state machine (Setup -> PlayerTurn / WaitReplacement -> GameOver)."""
 
 from __future__ import annotations
 
@@ -91,7 +88,7 @@ def _count_pending_replacements(
 
 
 def _auto_promote_enemy_reserves(state: dict[str, Any]) -> None:
-    """Automatically promote alive AI reserve cards into any KO enemy active slots."""
+    """Move alive enemy reserve cards into KO active slots."""
     for active_idx, active_card in enumerate(state["enemy_active"]):
         if active_card["alive"]:
             continue
@@ -125,7 +122,7 @@ def _auto_promote_enemy_reserves(state: dict[str, Any]) -> None:
 
 
 def _execute_ai_turn(state: dict[str, Any]) -> None:
-    """AI attacks the alive player active card with the lowest HP, then triggers AI passives."""
+    """Run the AI turn: attack the lowest-HP player card and trigger passives."""
     recalculate_board_stats(state)
     alive_enemies = [c for c in state["enemy_active"] if c["alive"]]
     alive_players = [c for c in state["player_active"] if c["alive"]]
@@ -153,7 +150,7 @@ def _execute_ai_turn(state: dict[str, Any]) -> None:
 
 
 def _finish_round_after_ai(state: dict[str, Any]) -> None:
-    """Evaluate CheckWin -> CheckReplacements -> WaitReplacement / SwitchTurn."""
+    """Check win/loss conditions and transition to WaitReplacement or next PlayerTurn."""
     enemy_alive_total = _count_alive(state["enemy_active"]) + _count_alive(
         state["enemy_reserve"]
     )
@@ -196,7 +193,7 @@ def build_initial_duel_state(
     reserve_cards: list[dict[str, Any]],
     catalog: CardCatalog,
 ) -> dict[str, Any]:
-    """Create initial duel state and transition Setup -> PlayerTurn."""
+    """Build the initial duel state starting in PlayerTurn."""
     now_iso = _utc_now_iso()
     duel_id = str(uuid.uuid4())
 
@@ -260,7 +257,7 @@ def build_initial_duel_state(
 def apply_duel_action(
     state: dict[str, Any], action_payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Advance the duel FSM by one player action using Python 3.12 match/case."""
+    """Apply a player action and advance the duel state machine."""
     fsm_state = state["fsm_state"]
 
     match (fsm_state, action_payload):
@@ -272,7 +269,7 @@ def apply_duel_action(
             )
 
         case ("PlayerTurn" | "WaitReplacement", {"action": "ESCAPE"}):
-            # US-21: 100% guaranteed escape without any probabilistic roll.
+            # Escape always succeeds (100% guaranteed) and ends the duel with no reward.
             state["combat_log"].append(
                 {
                     "turn": state["turn"],

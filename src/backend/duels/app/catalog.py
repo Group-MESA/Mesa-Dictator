@@ -1,4 +1,4 @@
-"""Read-only loader for cards/catalog.json used by campaign and reward logic."""
+"""Loader for the card catalog JSON file."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ class PassiveSkill:
 
 @dataclass(frozen=True)
 class CatalogCard:
-    """Canonical card definition loaded from cards/catalog.json."""
+    """Card entry loaded from catalog.json."""
 
     card_id: str
     name: str
@@ -135,7 +135,7 @@ def _parse_card(raw: Any) -> CatalogCard:
 
 
 class CardCatalog:
-    """In-memory catalog index for enemy stage generation and reward rolls."""
+    """In-memory card lookup for enemy teams and reward rolls."""
 
     def __init__(self, version: str, cards: list[CatalogCard]) -> None:
         self.version = version

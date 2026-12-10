@@ -1,4 +1,4 @@
-"""Pydantic v2 request and response schemas for the Duels microservice."""
+"""Request and response schemas for the duels service."""
 
 from __future__ import annotations
 
@@ -119,7 +119,7 @@ class CardBattleState(BaseModel):
 
 
 class DuelStateSnapshot(BaseModel):
-    """Canonical battle state packet matching docs/openapi/duels.yaml."""
+    """Serialized duel state returned by duel endpoints."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

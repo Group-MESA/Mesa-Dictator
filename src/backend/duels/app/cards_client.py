@@ -1,4 +1,4 @@
-"""Verified HTTPS client for internal Duels -> Cards & Team communication."""
+"""HTTPS client for calling the cards_team service."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .security import INTERNAL_HEADER_NAME, AppError
 
 
 class CardsTeamClientProtocol(Protocol):
-    """Protocol implemented by the real HTTPS client and test doubles."""
+    """Interface for the cards_team client."""
 
     async def get_battle_context(self, user_id: str) -> dict[str, Any]: ...
 
@@ -29,7 +29,7 @@ class CardsTeamClientProtocol(Protocol):
 
 
 class CardsTeamClient:
-    """Async HTTPS client targeting cards_team internal endpoints with CA verification."""
+    """Async HTTPS client for internal cards_team endpoints."""
 
     def __init__(
         self,
@@ -55,7 +55,7 @@ class CardsTeamClient:
         return self._client
 
     async def get_battle_context(self, user_id: str) -> dict[str, Any]:
-        """Fetch validated 5-card team and faction for user_id from cards_team."""
+        """Fetch a player's validated 5-card team and faction."""
         client = self._get_client()
         try:
             response = await client.get(f"/internal/players/{user_id}/battle-context")
@@ -101,7 +101,7 @@ class CardsTeamClient:
         outcome: str,
         reward_card_id: str | None,
     ) -> dict[str, Any]:
-        """Notify cards_team of duel completion and optional reward card drop (US-12)."""
+        """Send duel outcome and optional reward card to cards_team."""
         client = self._get_client()
         try:
             response = await client.post(

@@ -1,4 +1,4 @@
-"""FastAPI application factory, lifecycle, security headers, and error handlers for Duels."""
+"""FastAPI app setup, lifespan, middleware, and error handlers for duels."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def create_app(
     cards_client: CardsTeamClientProtocol | None = None,
     log_buffer: AuditLogBuffer | None = None,
 ) -> FastAPI:
-    """Build the Duels FastAPI application with clean test dependency injection."""
+    """Create and configure the duels FastAPI app."""
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI):
@@ -164,7 +164,7 @@ def create_app(
         title="Monster Tamers - Duels Service",
         version="1.0.0",
         lifespan=lifespan,
-        # Mandatory per WARNING.md: disables FastAPI 0.165 native OpenTelemetry middleware.
+        # Disable FastAPI built-in telemetry to avoid incompatibility with opentelemetry-api 1.46.
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
@@ -277,5 +277,4 @@ def create_app(
     return fastapi_app
 
 
-# Default ASGI app loaded by Uvicorn (`uvicorn app.main:app`).
 app = create_app()

@@ -1,4 +1,4 @@
-"""REST endpoints for the Duels microservice aligned with docs/openapi/duels.yaml."""
+"""HTTP routes for the duels service."""
 
 from __future__ import annotations
 
@@ -40,12 +40,11 @@ def _get_request_id(request: Request) -> str | None:
 
 @router.get("/health", response_model=HealthResponse, tags=["system"])
 async def health(request: Request) -> HealthResponse:
-    """Service liveness/readiness probe reporting SQLite and Redis connectivity."""
+    """Health check reporting SQLite and Redis connectivity."""
     repo: DuelsRepository = request.app.state.repo
     db_ok = await repo.ping_db()
     redis_ok = await repo.ping_redis()
-    # Service remains operational for checkpoint recovery as long as SQLite is healthy;
-    # report degraded if either datastore is unreachable.
+    # Report degraded if either SQLite or Redis is down.
     status_val = "ok" if (db_ok and redis_ok) else "degraded"
     return HealthResponse(
         status=status_val,
@@ -61,7 +60,7 @@ async def list_encounters(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> EncountersListResponse:
-    """List linear campaign stages (stage_1..stage_8 Boss) with unlock status (US-17)."""
+    """List campaign stages with unlock and completion status."""
     service = _get_service(request)
     return await service.list_encounters(user=user)
 
@@ -77,7 +76,7 @@ async def start_duel(
     body: StartDuelRequest,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> DuelStateSnapshot:
-    """Start an unlocked encounter deploying 3 active + 2 reserve cards (US-18)."""
+    """Start a new duel with 3 active and 2 reserve cards."""
     service = _get_service(request)
     return await service.start_duel(
         user=user,
@@ -88,13 +87,13 @@ async def start_duel(
     )
 
 
-# Static /duels/active and /duels/history routes MUST precede /duels/{duel_id}.
+# Keep static /duels/active and /duels/history routes before /duels/{duel_id}.
 @router.get("/duels/active", response_model=DuelStateSnapshot, tags=["duels"])
 async def get_active_duel(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> DuelStateSnapshot:
-    """Resume active duel from Redis AOF or SQLite crash-recovery checkpoint (US-25)."""
+    """Get the player's current active duel (with SQLite crash recovery)."""
     service = _get_service(request)
     return await service.get_active_duel(user=user)
 
@@ -104,7 +103,7 @@ async def list_duel_history(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> DuelHistoryListResponse:
-    """List completed encounters for the authenticated player (US-23)."""
+    """List completed duels for the current player."""
     service = _get_service(request)
     return await service.list_history(user=user)
 
@@ -119,7 +118,7 @@ async def get_duel_history_detail(
     duel_id: UUID,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> DuelHistoryDetailResponse:
-    """Get detailed turn log, team used, damage stats, and reward for a past encounter (US-24)."""
+    """Get full combat log and details for a completed duel."""
     service = _get_service(request)
     return await service.get_history_detail(user=user, duel_id=str(duel_id))
 
@@ -130,7 +129,7 @@ async def get_duel(
     duel_id: UUID,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> DuelStateSnapshot:
-    """Get current state or final outcome snapshot for a duel (US-20)."""
+    """Get the current or final state of a duel."""
     service = _get_service(request)
     return await service.get_duel(user=user, duel_id=str(duel_id))
 
@@ -144,7 +143,7 @@ async def duel_action(
     body: DuelActionRequest,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ) -> DuelStateSnapshot:
-    """Perform ATTACK / SWAP_CARD / CHOOSE_CARD / ESCAPE turn action (US-19, US-21, US-22)."""
+    """Submit a duel action (ATTACK, SWAP_CARD, CHOOSE_CARD, or ESCAPE)."""
     service = _get_service(request)
     return await service.perform_action(
         user=user,
@@ -165,7 +164,7 @@ async def internal_logs(
     since_id: int = Query(default=0, ge=0),
     limit: int = Query(default=200, ge=1, le=500),
 ) -> InternalLogsResponse:
-    """Internal endpoint polled periodically by the logger service."""
+    """Internal endpoint polled by the logger service."""
     log_buffer: AuditLogBuffer = request.app.state.log_buffer
     next_cursor, events = log_buffer.read_since(since_id=since_id, limit=limit)
     return InternalLogsResponse(

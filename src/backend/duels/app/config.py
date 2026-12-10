@@ -1,4 +1,4 @@
-"""Fail-fast environment settings loader for the Duels microservice."""
+"""Environment configuration loader for the duels service."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ MIN_MASTER_KEY_BYTES = 16
 
 
 class ConfigurationError(RuntimeError):
-    """Raised when required environment variables, URLs, or files are missing or invalid."""
+    """Raised when required configuration is missing or invalid."""
 
 
 def decode_master_key(raw_key: str) -> bytes:
-    """Decode DB_MASTER_KEY from urlsafe base64 (preferred) or raw UTF-8 bytes."""
+    """Decode DB_MASTER_KEY from base64 or raw UTF-8."""
     stripped = raw_key.strip()
     if not stripped:
         raise ConfigurationError("DB_MASTER_KEY must not be empty.")
@@ -49,7 +49,7 @@ def decode_master_key(raw_key: str) -> bytes:
 
 
 def validate_https_url(raw_url: str, *, name: str) -> str:
-    """Ensure inter-service URLs strictly use HTTPS with a valid host."""
+    """Validate that an internal service URL uses https://."""
     clean = raw_url.strip().rstrip("/")
     parsed = urlparse(clean)
     if (
@@ -62,7 +62,7 @@ def validate_https_url(raw_url: str, *, name: str) -> str:
 
 
 class Settings(BaseModel):
-    """Immutable runtime configuration for the Duels service."""
+    """Runtime configuration for the duels service."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
@@ -135,7 +135,7 @@ def _parse_float_env(raw: str | None, *, default: float, name: str) -> float:
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
-    """Load and validate all Duels runtime settings from environment variables."""
+    """Load and validate settings from environment variables."""
     source = os.environ if env is None else env
 
     redis_url = source.get("REDIS_URL", DEFAULT_REDIS_URL).strip() or DEFAULT_REDIS_URL
