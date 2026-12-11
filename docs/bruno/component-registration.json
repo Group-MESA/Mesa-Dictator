@@ -1,0 +1,570 @@
+{
+  "version": "1",
+  "uid": "swL4QHSsceNLH4OoEVS4V",
+  "name": "Monster Tamers - Component registration",
+  "items": [
+    {
+      "type": "http-request",
+      "name": "01-health-200",
+      "filename": "01-health-200.bru",
+      "seq": 1,
+      "uid": "E1dOvNHOKoqQqior3Gzti",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"health returns ok for registration service\", function () {\n  const body = res.getBody();\n  expect(body.status).to.equal(\"ok\");\n  expect(body.service).to.equal(\"registration\");\n});\n\ntest(\"security headers and X-Request-ID are present\", function () {\n  expect(res.getHeader(\"x-content-type-options\")).to.equal(\"nosniff\");\n  expect(res.getHeader(\"x-frame-options\")).to.equal(\"DENY\");\n  expect(res.getHeader(\"x-request-id\")).to.be.a(\"string\").and.not.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "02-health-405-invalid-method",
+      "filename": "02-health-405-invalid-method.bru",
+      "seq": 2,
+      "uid": "mNbfANDh4P1p7LRYmxQXi",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 405\", function () {\n  expect(res.getStatus()).to.equal(405);\n});\n\ntest(\"error code is METHOD_NOT_ALLOWED\", function () {\n  expect(res.getBody().error.code).to.equal(\"METHOD_NOT_ALLOWED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "03-register-422-invalid-payload",
+      "filename": "03-register-422-invalid-payload.bru",
+      "seq": 3,
+      "uid": "l86rRbH07WaM819CSfLBW",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/register",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"short!\",\n  \"extra\": true\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR without echoing password\", function () {\n  const body = res.getBody();\n  expect(body.error.code).to.equal(\"VALIDATION_ERROR\");\n  expect(JSON.stringify(body)).to.not.include(\"short!\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "04-register-201-with-email",
+      "filename": "04-register-201-with-email.bru",
+      "seq": 4,
+      "uid": "oTYfAcjrS2tZ6SxtkfTPJ",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/register",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"{{test_password}}\",\n  \"email\": \"{{test_email}}\"\n}",
+          "mode": "json"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 201) {\n  bru.setVar(\"registered_user_id\", res.getBody().user_id);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 201\", function () {\n  expect(res.getStatus()).to.equal(201);\n});\n\ntest(\"returns valid user_id, username, and UTC created_at\", function () {\n  const body = res.getBody();\n  expect(body.user_id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);\n  expect(body.username).to.equal(bru.getEnvVar(\"test_username\"));\n  expect(body.created_at).to.be.a(\"string\").and.match(/Z$/);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "05-register-201-without-email",
+      "filename": "05-register-201-without-email.bru",
+      "seq": 5,
+      "uid": "0v5KPEywImn0IqfuLAjda",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/register",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username_no_email}}\",\n  \"password\": \"{{test_password}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 201\", function () {\n  expect(res.getStatus()).to.equal(201);\n});\n\ntest(\"registers user without email\", function () {\n  const body = res.getBody();\n  expect(body.user_id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);\n  expect(body.username).to.equal(bru.getEnvVar(\"test_username_no_email\"));\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "06-register-409-duplicate",
+      "filename": "06-register-409-duplicate.bru",
+      "seq": 6,
+      "uid": "jAFtMtwNt5WonGABcpVOd",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/register",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"{{test_password}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 409\", function () {\n  expect(res.getStatus()).to.equal(409);\n});\n\ntest(\"error code is USERNAME_ALREADY_EXISTS with username detail\", function () {\n  const body = res.getBody();\n  expect(body.error.code).to.equal(\"USERNAME_ALREADY_EXISTS\");\n  expect(body.error.details.username).to.equal(bru.getEnvVar(\"test_username\"));\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "07-bloom-filter-403-bad-token",
+      "filename": "07-bloom-filter-403-bad-token.bru",
+      "seq": 7,
+      "uid": "rdfV0Ud0SL9ufSG5pSyNB",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/bloom-filter",
+        "headers": [
+          {
+            "uid": "CZv9L8TXR4X7ua7D6LP77",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "08-bloom-filter-200",
+      "filename": "08-bloom-filter-200.bru",
+      "seq": 8,
+      "uid": "Lsilz8H56vj55nBTylTM3",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/bloom-filter",
+        "headers": [
+          {
+            "uid": "F1oCE0eCO7xkfkWfCWLzJ",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns updated Bloom filter snapshot\", function () {\n  const body = res.getBody();\n  expect(body.version).to.be.a(\"number\").and.at.least(3);\n  expect(body.bit_size).to.equal(8192);\n  expect(body.hash_count).to.equal(5);\n  expect(body.salt).to.be.a(\"string\").and.not.empty;\n  expect(body.bitset_b64).to.be.a(\"string\").and.not.empty;\n  expect(body.bitset_b64).to.not.match(/^A+={0,2}$/);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "09-verify-credentials-403-bad-token",
+      "filename": "09-verify-credentials-403-bad-token.bru",
+      "seq": 9,
+      "uid": "24Rjta4BTYxruWPw1dEai",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/verify-credentials",
+        "headers": [
+          {
+            "uid": "fZD6tpdiqD7Gprb2HDo5e",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"{{test_password}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "10-verify-credentials-422-extra-field",
+      "filename": "10-verify-credentials-422-extra-field.bru",
+      "seq": 10,
+      "uid": "hTSgZFZGYaLGmyYn6miIO",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/verify-credentials",
+        "headers": [
+          {
+            "uid": "XUFZMLn0KyhH8BpK08sco",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"{{test_password}}\",\n  \"role\": \"admin\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR\", function () {\n  expect(res.getBody().error.code).to.equal(\"VALIDATION_ERROR\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "11-verify-credentials-401-wrong-password",
+      "filename": "11-verify-credentials-401-wrong-password.bru",
+      "seq": 11,
+      "uid": "YxYO41BeeVAE7bO1A2GC1",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/verify-credentials",
+        "headers": [
+          {
+            "uid": "VNGxvThg0veRCRp3xwnoq",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"WrongPassword!999\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is INVALID_CREDENTIALS\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_CREDENTIALS\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "12-verify-credentials-401-missing-user",
+      "filename": "12-verify-credentials-401-missing-user.bru",
+      "seq": 12,
+      "uid": "S5y6AwrbLDNCaqCbXq2MZ",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/verify-credentials",
+        "headers": [
+          {
+            "uid": "uTdMx8RRl0yA3BAhraj3I",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"ghost_user_999\",\n  \"password\": \"{{test_password}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is INVALID_CREDENTIALS\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_CREDENTIALS\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "13-verify-credentials-200",
+      "filename": "13-verify-credentials-200.bru",
+      "seq": 13,
+      "uid": "0ugr8EsAPeVu72juljqMO",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/verify-credentials",
+        "headers": [
+          {
+            "uid": "yhOVqLvDN5TpjLnVrww9O",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"{{test_password}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"verifies valid user credentials and returns user_id\", function () {\n  const body = res.getBody();\n  expect(body.valid).to.equal(true);\n  expect(body.user_id).to.equal(bru.getVar(\"registered_user_id\"));\n  expect(body.username).to.equal(bru.getEnvVar(\"test_username\"));\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "14-internal-logs-403-bad-token",
+      "filename": "14-internal-logs-403-bad-token.bru",
+      "seq": 14,
+      "uid": "9izxf73jBRTshBmGt0Acb",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=50",
+        "headers": [
+          {
+            "uid": "Buum5USUGl8bBXRqTG2fc",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "15-internal-logs-422-invalid-query",
+      "filename": "15-internal-logs-422-invalid-query.bru",
+      "seq": 15,
+      "uid": "x6Dbv0Ffi9D95R8mAMwgd",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=-1&limit=999",
+        "headers": [
+          {
+            "uid": "gvT1i2InHqxmWViBm2UlE",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR\", function () {\n  expect(res.getBody().error.code).to.equal(\"VALIDATION_ERROR\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "16-internal-logs-200",
+      "filename": "16-internal-logs-200.bru",
+      "seq": 16,
+      "uid": "pKOk2OCnjZvzOmQxHLJtX",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=100",
+        "headers": [
+          {
+            "uid": "TKJrzAtW6jEABS4Ppqu8p",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns audit events without leaking secrets or PII\", function () {\n  const body = res.getBody();\n  expect(body.next_cursor).to.be.a(\"number\").and.at.least(6);\n  expect(body.events).to.be.an(\"array\").and.not.empty;\n\n  const types = body.events.map((ev) => ev.event_type);\n  expect(types).to.include(\"USER_REGISTERED\");\n  expect(types).to.include(\"REGISTER_CONFLICT\");\n  expect(types).to.include(\"BF_SNAPSHOT_SERVED\");\n  expect(types).to.include(\"VERIFY_SUCCESS\");\n  expect(types).to.include(\"VERIFY_FAILED\");\n  expect(types).to.include(\"INTERNAL_AUTH_REJECTED\");\n\n  const serialized = JSON.stringify(body);\n  expect(serialized).to.not.include(bru.getEnvVar(\"test_password\"));\n  expect(serialized).to.not.include(bru.getEnvVar(\"test_email\"));\n  expect(serialized).to.not.include(bru.getEnvVar(\"internal_token\"));\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    }
+  ],
+  "activeEnvironmentUid": "uUCNYTA1zQCKWVb03Vzla",
+  "environments": [
+    {
+      "uid": "uUCNYTA1zQCKWVb03Vzla",
+      "name": "local",
+      "variables": [
+        {
+          "uid": "AHAbxCewg7AufR6RJToop",
+          "name": "base_url",
+          "value": "https://localhost:8001",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "IkY6R1rIzrsUB5CxJtyFG",
+          "name": "internal_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "O9ns6SvwJBlGhswsuLgCh",
+          "name": "test_username",
+          "value": "bruno_tamer_01",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "kHnvmNsb92ruWJi7OvGbV",
+          "name": "test_username_no_email",
+          "value": "bruno_tamer_02",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "sdT5jbg7v3H3tl5la1z8e",
+          "name": "test_password",
+          "value": "BrunoTestPassword!123",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "GDjiB3iXQLWZBrwwOWjcF",
+          "name": "test_email",
+          "value": "bruno.tamer@example.com",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "brunoConfig": {
+    "version": "1",
+    "name": "Monster Tamers - Component registration",
+    "type": "collection",
+    "ignore": [
+      "node_modules",
+      ".git"
+    ]
+  }
+}
