@@ -1,8 +1,10 @@
 .PHONY: help init start start-preview up down restart ps logs clean secrets \
 	test test-unit test-component test-security test-integration test-system test-pipeline test-frontend \
-	lint format
+	lint format db db-sqlite db-redis db-mongo
 
 SHELL := /usr/bin/env bash
+DB_TARGET ?= all
+DB_LIMIT ?= 10
 
 help: ## Show available Makefile targets
 	@echo "Monster Tamers (MESA Group) — Available Targets:"
@@ -69,3 +71,15 @@ lint: ## Run Ruff lint and format checks
 
 format: ## Auto-format Python code with Ruff
 	uv run ruff format .
+
+db: ## Inspect all live db (make db DB_TARGET=duels DB_LIMIT=20)
+	./scripts/inspect_dbs.sh $(DB_TARGET) --limit $(DB_LIMIT)
+
+db-sqlite: ## Inspect live SQLite dbs in read-only mode
+	./scripts/inspect_dbs.sh sqlite --limit $(DB_LIMIT)
+
+db-redis: ## Inspect live Redis dbs
+	./scripts/inspect_dbs.sh redis --limit $(DB_LIMIT)
+
+db-mongo: ## Inspect live logger db (mesa_logs)
+	./scripts/inspect_dbs.sh mongo --limit $(DB_LIMIT)
