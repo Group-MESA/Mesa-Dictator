@@ -1,0 +1,1143 @@
+{
+  "version": "1",
+  "uid": "IF17vLW9npypmQ49wM9oH",
+  "name": "Monster Tamers - Component cards_team",
+  "items": [
+    {
+      "type": "http-request",
+      "name": "01-health-200",
+      "filename": "01-health-200.bru",
+      "seq": 1,
+      "uid": "YiGvHJzu7rjn2eVvwRUyY",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"health confirms cards_team catalog and SQLite\", function () {\n  const body = res.getBody();\n  expect(body.status).to.equal(\"ok\");\n  expect(body.service).to.equal(\"cards_team\");\n  expect(body.catalog_cards_count).to.equal(21);\n  expect(body.collectible_cards_count).to.equal(20);\n  expect(body.db_connected).to.equal(true);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "02-health-405-invalid-method",
+      "filename": "02-health-405-invalid-method.bru",
+      "seq": 2,
+      "uid": "4qowAhJdBnfKXxlm7oit2",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 405\", function () {\n  expect(res.getStatus()).to.equal(405);\n});\n\ntest(\"error code is METHOD_NOT_ALLOWED\", function () {\n  expect(res.getBody().error.code).to.equal(\"METHOD_NOT_ALLOWED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "03-cards-200-list",
+      "filename": "03-cards-200-list.bru",
+      "seq": 3,
+      "uid": "tCH1AvRyW2LL6h1G3T1Bt",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/cards",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns full official catalog\", function () {\n  const body = res.getBody();\n  expect(body.count).to.equal(21);\n  expect(body.cards).to.be.an(\"array\").with.lengthOf(21);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "04-cards-422-invalid-filter",
+      "filename": "04-cards-422-invalid-filter.bru",
+      "seq": 4,
+      "uid": "eHUlubK4kyxWCxpNxpfIO",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/cards?level=9",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR\", function () {\n  expect(res.getBody().error.code).to.equal(\"VALIDATION_ERROR\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "05-card-detail-200",
+      "filename": "05-card-detail-200.bru",
+      "seq": 5,
+      "uid": "S55hDPAshZilPGNnJl9Kd",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/cards/hitler",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns card stats and passive skill\", function () {\n  const body = res.getBody();\n  expect(body.card_id).to.equal(\"hitler\");\n  expect(body.level).to.equal(3);\n  expect(body.passive_skill.code).to.equal(\"PROPAGANDA_RADIOFONICA\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "06-card-detail-404",
+      "filename": "06-card-detail-404.bru",
+      "seq": 6,
+      "uid": "IsFhe3nNDt3ptqWeVX6MN",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/cards/nonexistent_card",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"error code is CARD_NOT_FOUND\", function () {\n  expect(res.getBody().error.code).to.equal(\"CARD_NOT_FOUND\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "07-card-image-200",
+      "filename": "07-card-image-200.bru",
+      "seq": 7,
+      "uid": "QFrWQSYAOOzS5tRoXM2nS",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/cards/pinochet/image",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"content-type is image/jpeg\", function () {\n  expect(res.getHeader(\"content-type\")).to.include(\"image/jpeg\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "08-card-image-404",
+      "filename": "08-card-image-404.bru",
+      "seq": 8,
+      "uid": "oI82OVpEbM7TCSMsj5qs3",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/cards/nonexistent_card/image",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"error code is CARD_IMAGE_NOT_FOUND\", function () {\n  expect(res.getBody().error.code).to.equal(\"CARD_IMAGE_NOT_FOUND\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "09-profile-401-unauthorized",
+      "filename": "09-profile-401-unauthorized.bru",
+      "seq": 9,
+      "uid": "O058dRQAxRVtvfDK0wb5v",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/player/profile",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is UNAUTHORIZED\", function () {\n  expect(res.getBody().error.code).to.equal(\"UNAUTHORIZED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "10-profile-200-before-init",
+      "filename": "10-profile-200-before-init.bru",
+      "seq": 10,
+      "uid": "CVMRxw5dpvyb2GM5i3rj4",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/player/profile",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns profile for authenticated user\", function () {\n  const body = res.getBody();\n  expect(body.user_id).to.equal(bru.getEnvVar(\"user_id\"));\n  expect(body.stats).to.be.an(\"object\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "11-initialize-422-invalid-faction",
+      "filename": "11-initialize-422-invalid-faction.bru",
+      "seq": 11,
+      "uid": "isSE1fAr3uECLaQuvU0rK",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/player/initialize",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"faction\": \"INVALID\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR\", function () {\n  expect(res.getBody().error.code).to.equal(\"VALIDATION_ERROR\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "12-initialize-201",
+      "filename": "12-initialize-201.bru",
+      "seq": 12,
+      "uid": "MJoGO4dqxrafJ24Eapjzb",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/player/initialize",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"faction\": \"DX\"\n}",
+          "mode": "json"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 201) {\n  const starters = res.getBody().starter_cards || [];\n  starters.forEach((card, idx) => {\n    bru.setVar(`starter_${idx + 1}`, card.instance_id);\n  });\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 201\", function () {\n  expect(res.getStatus()).to.equal(201);\n});\n\ntest(\"grants 5 distinct Lv.1 obtainable starter cards\", function () {\n  const body = res.getBody();\n  expect(body.faction).to.equal(\"DX\");\n  expect(body.starter_cards).to.be.an(\"array\").with.lengthOf(5);\n  for (const card of body.starter_cards) {\n    expect(card.level).to.equal(1);\n    expect(card.obtainable).to.equal(true);\n    expect(card.card_id).to.not.equal(\"gabibbo\");\n  }\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "13-initialize-409-duplicate",
+      "filename": "13-initialize-409-duplicate.bru",
+      "seq": 13,
+      "uid": "FO2POy7EEVEJGDK7yJrvQ",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/player/initialize",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"faction\": \"SX\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 409\", function () {\n  expect(res.getStatus()).to.equal(409);\n});\n\ntest(\"error code is ALREADY_INITIALIZED\", function () {\n  expect(res.getBody().error.code).to.equal(\"ALREADY_INITIALIZED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "14-avatar-get-404-not-set",
+      "filename": "14-avatar-get-404-not-set.bru",
+      "seq": 14,
+      "uid": "XedPGt1Qacz1OV15oy2Ix",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/player/avatar",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"error code is AVATAR_NOT_FOUND\", function () {\n  expect(res.getBody().error.code).to.equal(\"AVATAR_NOT_FOUND\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "15-avatar-put-400-invalid-magic",
+      "filename": "15-avatar-put-400-invalid-magic.bru",
+      "seq": 15,
+      "uid": "iL4RU9KKfogAForU4j2R2",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/player/avatar",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "multipartForm": [
+            {
+              "uid": "o8HrsPlPaOJWUD4bJ16n7",
+              "name": "file",
+              "value": [
+                "fixtures/invalid.txt"
+              ],
+              "enabled": true,
+              "type": "file",
+              "contentType": ""
+            }
+          ],
+          "mode": "multipartForm"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 400\", function () {\n  expect(res.getStatus()).to.equal(400);\n});\n\ntest(\"error code is INVALID_AVATAR_IMAGE\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_AVATAR_IMAGE\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "16-avatar-put-200-valid-png",
+      "filename": "16-avatar-put-200-valid-png.bru",
+      "seq": 16,
+      "uid": "jx7lCVpxF4hwTdDtn3Ar7",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/player/avatar",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "multipartForm": [
+            {
+              "uid": "9zk90VF7W1tg6jE8gdHIX",
+              "name": "file",
+              "value": [
+                "fixtures/avatar.png"
+              ],
+              "enabled": true,
+              "type": "file",
+              "contentType": ""
+            }
+          ],
+          "mode": "multipartForm"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"saves verified PNG avatar\", function () {\n  const body = res.getBody();\n  expect(body.content_type).to.equal(\"image/png\");\n  expect(body.avatar_url).to.equal(\"/api/v1/player/avatar\");\n  expect(body.size_bytes).to.be.greaterThan(0);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "17-avatar-get-200",
+      "filename": "17-avatar-get-200.bru",
+      "seq": 17,
+      "uid": "JSKUwZHq95PhfQRPAdiAE",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/player/avatar",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"content-type is image/png\", function () {\n  expect(res.getHeader(\"content-type\")).to.include(\"image/png\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "18-collection-401-unauthorized",
+      "filename": "18-collection-401-unauthorized.bru",
+      "seq": 18,
+      "uid": "puVcUhVmE3cXyi4yv4jOM",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/collection",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is UNAUTHORIZED\", function () {\n  expect(res.getBody().error.code).to.equal(\"UNAUTHORIZED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "19-collection-200",
+      "filename": "19-collection-200.bru",
+      "seq": 19,
+      "uid": "An8fxVP1FnIgEfFjJUE4n",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/collection",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns owned starter cards\", function () {\n  const body = res.getBody();\n  expect(body.count).to.be.at.least(5);\n  expect(body.cards).to.be.an(\"array\").with.lengthOf(body.count);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "20-team-get-401-unauthorized",
+      "filename": "20-team-get-401-unauthorized.bru",
+      "seq": 20,
+      "uid": "2CcAZsGwjB8gnRgAds3Yl",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/team",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is UNAUTHORIZED\", function () {\n  expect(res.getBody().error.code).to.equal(\"UNAUTHORIZED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "21-team-get-200",
+      "filename": "21-team-get-200.bru",
+      "seq": 21,
+      "uid": "5uef8gkGGulAhLMTUv0vD",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/team",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns current team structure\", function () {\n  const body = res.getBody();\n  expect(body.cards).to.be.an(\"array\");\n  expect(body.valid).to.be.a(\"boolean\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "22-team-validate-401-unauthorized",
+      "filename": "22-team-validate-401-unauthorized.bru",
+      "seq": 22,
+      "uid": "6EXYJloshpHitDkTU41BY",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/team/validate",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"00000000-0000-4000-8000-000000000001\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is UNAUTHORIZED\", function () {\n  expect(res.getBody().error.code).to.equal(\"UNAUTHORIZED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "23-team-validate-200-invalid-reason",
+      "filename": "23-team-validate-200-invalid-reason.bru",
+      "seq": 23,
+      "uid": "WG9w6L7HDCoVUiITCXSNq",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/team/validate",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns invalid with explicit reason\", function () {\n  const body = res.getBody();\n  expect(body.valid).to.equal(false);\n  expect(body.code).to.equal(\"INVALID_TEAM_SIZE\");\n  expect(body.reason).to.be.a(\"string\").and.not.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "24-team-validate-200-valid",
+      "filename": "24-team-validate-200-valid.bru",
+      "seq": 24,
+      "uid": "KCdQBI5D4GJkwYJOKUSB6",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/team/validate",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\",\n    \"{{starter_4}}\",\n    \"{{starter_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns valid true\", function () {\n  const body = res.getBody();\n  expect(body.valid).to.equal(true);\n  expect(body.reason).to.equal(null);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "25-team-put-422-invalid-size",
+      "filename": "25-team-put-422-invalid-size.bru",
+      "seq": 25,
+      "uid": "DXhQAoloGP1ZYeInxYmEW",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/team",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\",\n    \"{{starter_4}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is INVALID_TEAM_SIZE\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_TEAM_SIZE\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "26-team-put-403-not-owned",
+      "filename": "26-team-put-403-not-owned.bru",
+      "seq": 26,
+      "uid": "pc17Agc9oT0fjTb28Pmc5",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/team",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\",\n    \"{{starter_4}}\",\n    \"99999999-9999-4999-8999-999999999999\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is CARD_NOT_OWNED\", function () {\n  expect(res.getBody().error.code).to.equal(\"CARD_NOT_OWNED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "27-team-put-200",
+      "filename": "27-team-put-200.bru",
+      "seq": 27,
+      "uid": "ND86T16AfTZ30MSzboXf7",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/team",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\",\n    \"{{starter_4}}\",\n    \"{{starter_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"saves validated 5-card team\", function () {\n  const body = res.getBody();\n  expect(body.valid).to.equal(true);\n  expect(body.size).to.equal(5);\n  expect(body.cards).to.be.an(\"array\").with.lengthOf(5);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "28-internal-battle-context-403",
+      "filename": "28-internal-battle-context-403.bru",
+      "seq": 28,
+      "uid": "s8HknRa3lmfPaawpApY3W",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/players/{{user_id}}/battle-context",
+        "headers": [
+          {
+            "uid": "iqvnJCp8AjTwCOrfGPyLg",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "29-internal-battle-context-200",
+      "filename": "29-internal-battle-context-200.bru",
+      "seq": 29,
+      "uid": "HZYeqmWr5sgBGTF28fy3Y",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/players/{{user_id}}/battle-context",
+        "headers": [
+          {
+            "uid": "Eby992gNddypCjPQlA2PS",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns faction and 5-card battle team\", function () {\n  const body = res.getBody();\n  expect(body.user_id).to.equal(bru.getEnvVar(\"user_id\"));\n  expect(body.faction).to.equal(\"DX\");\n  expect(body.team_valid).to.equal(true);\n  expect(body.team).to.be.an(\"array\").with.lengthOf(5);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "30-internal-rewards-403",
+      "filename": "30-internal-rewards-403.bru",
+      "seq": 30,
+      "uid": "m6kAjQq18ijMoDzD7EJM4",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/players/{{user_id}}/rewards",
+        "headers": [
+          {
+            "uid": "7yZB7CwElzqQ9sSbyKabl",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"duel_id\": \"{{duel_id}}\",\n  \"outcome\": \"win\",\n  \"reward_card_id\": \"castro\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "31-internal-rewards-422-boss-card",
+      "filename": "31-internal-rewards-422-boss-card.bru",
+      "seq": 31,
+      "uid": "HTGMgzbpADlIVElCCYKFn",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/players/{{user_id}}/rewards",
+        "headers": [
+          {
+            "uid": "ghBIXfiKgwA2yvcpUcGFa",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"duel_id\": \"22222222-2222-4222-8222-222222222222\",\n  \"outcome\": \"win\",\n  \"reward_card_id\": \"gabibbo\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"rejects unobtainable boss card as reward\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_REWARD_CARD\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "32-internal-rewards-200-win",
+      "filename": "32-internal-rewards-200-win.bru",
+      "seq": 32,
+      "uid": "bHzLMlWvT3xrR4rXXcdem",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/internal/players/{{user_id}}/rewards",
+        "headers": [
+          {
+            "uid": "wigQSiyAatzYz0kSJN28C",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"duel_id\": \"{{duel_id}}\",\n  \"outcome\": \"win\",\n  \"reward_card_id\": \"castro\"\n}",
+          "mode": "json"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 200 && res.getBody().reward_card) {\n  bru.setVar(\"reward_instance_id\", res.getBody().reward_card.instance_id);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"increments wins and adds reward card to collection\", function () {\n  const body = res.getBody();\n  expect(body.outcome).to.equal(\"win\");\n  expect(body.stats.wins).to.be.at.least(1);\n  expect(body.reward_card.card_id).to.equal(\"castro\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "33-team-swap-403-not-owned",
+      "filename": "33-team-swap-403-not-owned.bru",
+      "seq": 33,
+      "uid": "cBgKOFHP7sHzFhOrd6iAU",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/team/swap",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"remove_instance_id\": \"{{starter_1}}\",\n  \"add_instance_id\": \"99999999-9999-4999-8999-999999999999\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is CARD_NOT_OWNED\", function () {\n  expect(res.getBody().error.code).to.equal(\"CARD_NOT_OWNED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "34-team-swap-200",
+      "filename": "34-team-swap-200.bru",
+      "seq": 34,
+      "uid": "M3bq74UdvKD6PnT8Dz68u",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/team/swap",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"remove_instance_id\": \"{{starter_1}}\",\n  \"add_instance_id\": \"{{reward_instance_id}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"swaps starter card with newly rewarded card\", function () {\n  const body = res.getBody();\n  expect(body.valid).to.equal(true);\n  expect(body.size).to.equal(5);\n  expect(body.card_instance_ids[0]).to.equal(bru.getVar(\"reward_instance_id\"));\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "35-internal-logs-403",
+      "filename": "35-internal-logs-403.bru",
+      "seq": 35,
+      "uid": "AieQyao4wz5srFHRAI2Sm",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=50",
+        "headers": [
+          {
+            "uid": "czintlJdXX72AooeEBklE",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "36-internal-logs-200",
+      "filename": "36-internal-logs-200.bru",
+      "seq": 36,
+      "uid": "FC2j7bQEeUDCFDLnAxAMg",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=50",
+        "headers": [
+          {
+            "uid": "rUzS0qxVtArNp3IJCHL7F",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns cursor and buffered audit events\", function () {\n  const body = res.getBody();\n  expect(body.next_cursor).to.be.a(\"number\").and.at.least(1);\n  expect(body.events).to.be.an(\"array\").and.not.empty;\n  const types = body.events.map((ev) => ev.event_type);\n  expect(types).to.include(\"PLAYER_INITIALIZED\");\n  expect(types).to.include(\"AVATAR_UPDATED\");\n  expect(types).to.include(\"TEAM_UPDATED\");\n  expect(types).to.include(\"REWARD_GRANTED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    }
+  ],
+  "activeEnvironmentUid": "MrqRE2KWZV3PqCrsUBClS",
+  "environments": [
+    {
+      "uid": "MrqRE2KWZV3PqCrsUBClS",
+      "name": "local",
+      "variables": [
+        {
+          "uid": "8o7UK4SA0mUQUUz5CcoHl",
+          "name": "base_url",
+          "value": "https://localhost:8003",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "rHVHpHx0phSBR4x9A8Pbn",
+          "name": "access_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "bBR6B6pmgspKc5s3sQ8bV",
+          "name": "internal_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "EYAvsA3HkhhyOLwM2YjwJ",
+          "name": "user_id",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "XX9IrTtxpQjdfSmSkaYMv",
+          "name": "duel_id",
+          "value": "11111111-1111-4111-8111-111111111111",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "brunoConfig": {
+    "version": "1",
+    "name": "Monster Tamers - Component cards_team",
+    "type": "collection",
+    "ignore": [
+      "node_modules",
+      ".git"
+    ]
+  }
+}

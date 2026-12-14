@@ -36,5 +36,5 @@
 
 ## 5. Verification & Testing
 - [x] Write unit tests in `src/backend/gateway/tests/unit/` (rate limiter, valid/expired/revoked JWT verification, error mapping with `match ... case`, `X-Request-ID`).
-- [ ] Collaborate with the team to complete `tests/integration/bruno/` and `tests/system/locust/locustfile.py` targeting only `https://localhost:8443`.
+- [x] Collaborate with the team to complete `tests/integration/bruno/` and `tests/system/locust/locustfile.py` targeting only `https://localhost:8443`.
 - [x] Run `./scripts/run_tests.sh unit gateway` and `./scripts/run_tests.sh security gateway`.

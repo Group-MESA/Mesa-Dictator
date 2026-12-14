@@ -1,0 +1,727 @@
+{
+  "version": "1",
+  "uid": "t7jboGg1ZFalBGZWc6ZP1",
+  "name": "Monster Tamers - Component login",
+  "items": [
+    {
+      "type": "http-request",
+      "name": "01-health-200",
+      "filename": "01-health-200.bru",
+      "seq": 1,
+      "uid": "SURPHJYr8Y366uZjxe7I5",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"health returns ok for login service\", function () {\n  const body = res.getBody();\n  expect(body.status).to.equal(\"ok\");\n  expect(body.service).to.equal(\"login\");\n});\n\ntest(\"security headers and X-Request-ID are present\", function () {\n  expect(res.getHeader(\"x-content-type-options\")).to.equal(\"nosniff\");\n  expect(res.getHeader(\"x-frame-options\")).to.equal(\"DENY\");\n  expect(res.getHeader(\"x-request-id\")).to.be.a(\"string\").and.not.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "02-health-405-invalid-method",
+      "filename": "02-health-405-invalid-method.bru",
+      "seq": 2,
+      "uid": "4jA9oxnDxBG4V0HLXTLDW",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 405\", function () {\n  expect(res.getStatus()).to.equal(405);\n});\n\ntest(\"error code is METHOD_NOT_ALLOWED\", function () {\n  expect(res.getBody().error.code).to.equal(\"METHOD_NOT_ALLOWED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "03-jwks-200",
+      "filename": "03-jwks-200.bru",
+      "seq": 3,
+      "uid": "G2bhJWtNvyu03WZIWvIeP",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/.well-known/jwks.json",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns valid RSA RS256 JWK entry\", function () {\n  const body = res.getBody();\n  expect(body.keys).to.be.an(\"array\").with.lengthOf(1);\n  const key = body.keys[0];\n  expect(key.kty).to.equal(\"RSA\");\n  expect(key.use).to.equal(\"sig\");\n  expect(key.alg).to.equal(\"RS256\");\n  expect(key.kid).to.be.a(\"string\").and.not.empty;\n  expect(key.n).to.be.a(\"string\").and.not.include(\"=\");\n  expect(key.e).to.be.a(\"string\").and.not.include(\"=\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "04-jwks-405-invalid-method",
+      "filename": "04-jwks-405-invalid-method.bru",
+      "seq": 4,
+      "uid": "Yd2Brlin3neD3tZZ9sCrt",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/.well-known/jwks.json",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 405\", function () {\n  expect(res.getStatus()).to.equal(405);\n});\n\ntest(\"error code is METHOD_NOT_ALLOWED\", function () {\n  expect(res.getBody().error.code).to.equal(\"METHOD_NOT_ALLOWED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "05-token-422-invalid-grant-type",
+      "filename": "05-token-422-invalid-grant-type.bru",
+      "seq": 5,
+      "uid": "YTtiDhY01qBHRjtXzkC6r",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/token",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "formUrlEncoded": [
+            {
+              "uid": "9ktABjHyRQZZHbcCdWyj2",
+              "name": "grant_type",
+              "value": "client_credentials",
+              "enabled": true
+            },
+            {
+              "uid": "qfaCgk9eFICaF6lTrT4T5",
+              "name": "username",
+              "value": "{{test_username}}",
+              "enabled": true
+            },
+            {
+              "uid": "0SBFFGhkno3V3xMHu2hGY",
+              "name": "password",
+              "value": "{{test_password}}",
+              "enabled": true
+            }
+          ],
+          "mode": "formUrlEncoded"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR without password echo\", function () {\n  const body = res.getBody();\n  expect(body.error.code).to.equal(\"VALIDATION_ERROR\");\n  expect(JSON.stringify(body)).to.not.include(bru.getEnvVar(\"test_password\"));\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "06-token-422-short-password",
+      "filename": "06-token-422-short-password.bru",
+      "seq": 6,
+      "uid": "0lNYtPlzLvbv5nCxCqWeK",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/token",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "formUrlEncoded": [
+            {
+              "uid": "YhDpk4KDjycERC2u2EHh5",
+              "name": "username",
+              "value": "{{test_username}}",
+              "enabled": true
+            },
+            {
+              "uid": "V7QkOUBHMxtUZjFR7C2er",
+              "name": "password",
+              "value": "123",
+              "enabled": true
+            }
+          ],
+          "mode": "formUrlEncoded"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR without echoing short password\", function () {\n  const body = res.getBody();\n  expect(body.error.code).to.equal(\"VALIDATION_ERROR\");\n  expect(JSON.stringify(body)).to.not.include('\"123\"');\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "07-token-401-bf-miss",
+      "filename": "07-token-401-bf-miss.bru",
+      "seq": 7,
+      "uid": "yxcBKzj2hveR3iQ6TdJTF",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/token",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "formUrlEncoded": [
+            {
+              "uid": "MqpfHQZl3Jrnv3RAmaXL4",
+              "name": "username",
+              "value": "missing_bruno_user",
+              "enabled": true
+            },
+            {
+              "uid": "b9WqGXQuTDB0CO9rE217p",
+              "name": "password",
+              "value": "SomeRandomPassword!1",
+              "enabled": true
+            }
+          ],
+          "mode": "formUrlEncoded"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is INVALID_CREDENTIALS\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_CREDENTIALS\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "08-token-401-wrong-password",
+      "filename": "08-token-401-wrong-password.bru",
+      "seq": 8,
+      "uid": "nANWSfBAm8FUyAo3KNMlB",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/token",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "formUrlEncoded": [
+            {
+              "uid": "GTkn0CIbl8pBtA1nsqKpy",
+              "name": "username",
+              "value": "{{test_username}}",
+              "enabled": true
+            },
+            {
+              "uid": "84LfIZbFaDZHyEE2ad961",
+              "name": "password",
+              "value": "WrongBrunoPassword!9",
+              "enabled": true
+            }
+          ],
+          "mode": "formUrlEncoded"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is INVALID_CREDENTIALS\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_CREDENTIALS\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "09-token-200-login",
+      "filename": "09-token-200-login.bru",
+      "seq": 9,
+      "uid": "pFvtvkgHu4V7B7h4XdzBb",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/token",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "formUrlEncoded": [
+            {
+              "uid": "upGp519LrXHuucWr1Xkea",
+              "name": "username",
+              "value": "{{test_username}}",
+              "enabled": true
+            },
+            {
+              "uid": "GqOu4obnh0mxSGRW05uC1",
+              "name": "password",
+              "value": "{{test_password}}",
+              "enabled": true
+            }
+          ],
+          "mode": "formUrlEncoded"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 200) {\n  bru.setVar(\"access_token\", res.getBody().access_token);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns bearer RS256 JWT access_token and expires_in\", function () {\n  const body = res.getBody();\n  expect(body.token_type).to.equal(\"bearer\");\n  expect(body.expires_in).to.equal(1800);\n  expect(body.access_token).to.be.a(\"string\").and.include(\".\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "10-session-401-no-token",
+      "filename": "10-session-401-no-token.bru",
+      "seq": 10,
+      "uid": "Od235NH0BUhHpQCAA2sIh",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/session",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is INVALID_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "11-session-200-active",
+      "filename": "11-session-200-active.bru",
+      "seq": 11,
+      "uid": "Mepe8L9V2ZtKm6AfYY1S1",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/session",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 200) {\n  bru.setVar(\"session_jti\", res.getBody().jti);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns active session metadata and jti\", function () {\n  const body = res.getBody();\n  expect(body.user_id).to.equal(\"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\");\n  expect(body.username).to.equal(bru.getEnvVar(\"test_username\"));\n  expect(body.jti).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);\n  expect(body.expires_at).to.be.a(\"string\").and.match(/Z$/);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "12-internal-session-403-bad-token",
+      "filename": "12-internal-session-403-bad-token.bru",
+      "seq": 12,
+      "uid": "26GTk6zBGOPY2Y0HX7Fvq",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/sessions/{{session_jti}}",
+        "headers": [
+          {
+            "uid": "mpOlXHlVdw47AZjqPIdni",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "13-internal-session-200-active",
+      "filename": "13-internal-session-200-active.bru",
+      "seq": 13,
+      "uid": "ebRcS9zm5LNtEbDbQeF5Z",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/sessions/{{session_jti}}",
+        "headers": [
+          {
+            "uid": "H8MQw0Sy8m8R8WsO6pYWR",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"reports session as active and not revoked\", function () {\n  const body = res.getBody();\n  expect(body.jti).to.equal(bru.getVar(\"session_jti\"));\n  expect(body.active).to.equal(true);\n  expect(body.revoked).to.equal(false);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "14-logout-401-invalid-token",
+      "filename": "14-logout-401-invalid-token.bru",
+      "seq": 14,
+      "uid": "iNim0FpDDJG6VIzfBce70",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/logout",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "invalid.jwt.token"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is INVALID_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "15-logout-200-revoke",
+      "filename": "15-logout-200-revoke.bru",
+      "seq": 15,
+      "uid": "FsGnwtxPzQEAzyldxw0Ae",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/logout",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"confirms session revocation\", function () {\n  expect(res.getBody().message).to.equal(\"Session revoked successfully.\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "16-session-401-after-logout",
+      "filename": "16-session-401-after-logout.bru",
+      "seq": 16,
+      "uid": "aSx0QKDgyQkcVGnFCK9ez",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/session",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"revoked token is rejected on /session\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "17-internal-session-200-revoked",
+      "filename": "17-internal-session-200-revoked.bru",
+      "seq": 17,
+      "uid": "GogxE3oJXqk0MPuyyPKHh",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/sessions/{{session_jti}}",
+        "headers": [
+          {
+            "uid": "aOJFC51opoRUO4sH9p6iG",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"reports session as inactive and revoked\", function () {\n  const body = res.getBody();\n  expect(body.jti).to.equal(bru.getVar(\"session_jti\"));\n  expect(body.active).to.equal(false);\n  expect(body.revoked).to.equal(true);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "18-internal-logs-403-bad-token",
+      "filename": "18-internal-logs-403-bad-token.bru",
+      "seq": 18,
+      "uid": "a95wAED9a7lyU4dG2RkQC",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=50",
+        "headers": [
+          {
+            "uid": "lnSrqnovUzhm1S5OAACIH",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "19-internal-logs-422-invalid-query",
+      "filename": "19-internal-logs-422-invalid-query.bru",
+      "seq": 19,
+      "uid": "AwPg2u3rBqcHMM4hMxYNZ",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=-1&limit=999",
+        "headers": [
+          {
+            "uid": "nAY4pEqTo6y4myUTJDgiu",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is VALIDATION_ERROR\", function () {\n  expect(res.getBody().error.code).to.equal(\"VALIDATION_ERROR\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "20-internal-logs-200",
+      "filename": "20-internal-logs-200.bru",
+      "seq": 20,
+      "uid": "NrvBemBPNyY1h7GO7HoW0",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=100",
+        "headers": [
+          {
+            "uid": "BP469f7FYAfrnDwMfGqc3",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns audit events without leaking passwords, JWTs, or internal tokens\", function () {\n  const body = res.getBody();\n  expect(body.next_cursor).to.be.a(\"number\").and.at.least(6);\n  expect(body.events).to.be.an(\"array\").and.not.empty;\n\n  const types = body.events.map((ev) => ev.event_type);\n  expect(types).to.include(\"BF_REFRESHED\");\n  expect(types).to.include(\"LOGIN_BF_MISS\");\n  expect(types).to.include(\"LOGIN_FAILED_CREDENTIALS\");\n  expect(types).to.include(\"LOGIN_SUCCESS\");\n  expect(types).to.include(\"LOGOUT\");\n  expect(types).to.include(\"INTERNAL_AUTH_REJECTED\");\n\n  const serialized = JSON.stringify(body);\n  const pwd = bru.getEnvVar(\"test_password\");\n  const internalTok = bru.getEnvVar(\"internal_token\");\n  const jwtTok = bru.getVar(\"access_token\");\n  expect(pwd).to.be.a(\"string\").and.not.empty;\n  expect(internalTok).to.be.a(\"string\").and.not.empty;\n  expect(jwtTok).to.be.a(\"string\").and.not.empty;\n\n  expect(serialized).to.not.include(pwd);\n  expect(serialized).to.not.include(internalTok);\n  expect(serialized).to.not.include(jwtTok);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    }
+  ],
+  "activeEnvironmentUid": "8IQ4M9SjvhXHUQhdbLOl5",
+  "environments": [
+    {
+      "uid": "8IQ4M9SjvhXHUQhdbLOl5",
+      "name": "local",
+      "variables": [
+        {
+          "uid": "qPqK4xC3YFcQDP3YyHzVP",
+          "name": "base_url",
+          "value": "https://localhost:8002",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "WsjbDX0SDrzfRFk2wGyNB",
+          "name": "internal_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "8TATV4QKkLYQzxf9ns8MC",
+          "name": "test_username",
+          "value": "bruno_login_user",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "vSXq8KbAtYUVMfhkG3DYJ",
+          "name": "test_password",
+          "value": "BrunoPass!123",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "29gGsH0E3sTBJC2y2RA1j",
+          "name": "access_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "mUgyySXg4inzq4L4axN1e",
+          "name": "session_jti",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "brunoConfig": {
+    "version": "1",
+    "name": "Monster Tamers - Component login",
+    "type": "collection",
+    "ignore": [
+      "node_modules",
+      ".git"
+    ]
+  }
+}

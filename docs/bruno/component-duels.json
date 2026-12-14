@@ -1,0 +1,889 @@
+{
+  "version": "1",
+  "uid": "A2YCRiQ0LVcgvVltz0LZv",
+  "name": "Monster Tamers - Component duels",
+  "items": [
+    {
+      "type": "http-request",
+      "name": "01-health-200",
+      "filename": "01-health-200.bru",
+      "seq": 1,
+      "uid": "UNnIJY66fA3R94CSUN6T1",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"health confirms duels service, 8 stages, SQLite, and Redis\", function () {\n  const body = res.getBody();\n  expect(body.status).to.equal(\"ok\");\n  expect(body.service).to.equal(\"duels\");\n  expect(body.stages_count).to.equal(8);\n  expect(body.db_connected).to.equal(true);\n  expect(body.redis_connected).to.equal(true);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "02-health-405-invalid-method",
+      "filename": "02-health-405-invalid-method.bru",
+      "seq": 2,
+      "uid": "XpcG9JYU0LEjRxJylephu",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 405\", function () {\n  expect(res.getStatus()).to.equal(405);\n});\n\ntest(\"error code is METHOD_NOT_ALLOWED\", function () {\n  expect(res.getBody().error.code).to.equal(\"METHOD_NOT_ALLOWED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "03-encounters-401-unauthorized",
+      "filename": "03-encounters-401-unauthorized.bru",
+      "seq": 3,
+      "uid": "AyhsELq4jfnSRNwaqQuyy",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/encounters",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is UNAUTHORIZED\", function () {\n  expect(res.getBody().error.code).to.equal(\"UNAUTHORIZED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "04-encounters-200",
+      "filename": "04-encounters-200.bru",
+      "seq": 4,
+      "uid": "UcL82RPrjMRKlrDIpEY6E",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/encounters",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns linear 8-stage campaign with Boss Gabibbo and escape_probability 1.0\", function () {\n  const body = res.getBody();\n  expect(body.highest_unlocked_stage).to.equal(1);\n  expect(body.encounters).to.be.an(\"array\").with.lengthOf(8);\n  expect(body.encounters[0].unlocked).to.equal(true);\n  expect(body.encounters[1].unlocked).to.equal(false);\n  expect(body.encounters[7].is_boss).to.equal(true);\n  expect(body.encounters[7].enemy_team[0].card_id).to.equal(\"gabibbo\");\n  for (const enc of body.encounters) {\n    expect(enc.escape_probability).to.equal(1);\n  }\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "05-duels-active-404-none",
+      "filename": "05-duels-active-404-none.bru",
+      "seq": 5,
+      "uid": "DrjByINdUQOprrZwzLSgH",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/active",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"error code is NO_ACTIVE_DUEL\", function () {\n  expect(res.getBody().error.code).to.equal(\"NO_ACTIVE_DUEL\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "06-duels-start-403-locked",
+      "filename": "06-duels-start-403-locked.bru",
+      "seq": 6,
+      "uid": "gSyzX2c0LT45xcVZhAV0y",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"encounter_id\": \"stage_2\",\n  \"active_instance_ids\": [\n    \"{{card_1}}\",\n    \"{{card_2}}\",\n    \"{{card_3}}\"\n  ],\n  \"reserve_instance_ids\": [\n    \"{{card_4}}\",\n    \"{{card_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is ENCOUNTER_LOCKED\", function () {\n  expect(res.getBody().error.code).to.equal(\"ENCOUNTER_LOCKED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "07-duels-start-404-unknown",
+      "filename": "07-duels-start-404-unknown.bru",
+      "seq": 7,
+      "uid": "Eh24LyHS9qOP8DjXESGTW",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"encounter_id\": \"stage_99\",\n  \"active_instance_ids\": [\n    \"{{card_1}}\",\n    \"{{card_2}}\",\n    \"{{card_3}}\"\n  ],\n  \"reserve_instance_ids\": [\n    \"{{card_4}}\",\n    \"{{card_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"error code is ENCOUNTER_NOT_FOUND\", function () {\n  expect(res.getBody().error.code).to.equal(\"ENCOUNTER_NOT_FOUND\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "08-duels-start-422-invalid-deploy",
+      "filename": "08-duels-start-422-invalid-deploy.bru",
+      "seq": 8,
+      "uid": "HEaqubH1V72LSOTb45GRr",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"encounter_id\": \"stage_1\",\n  \"active_instance_ids\": [\n    \"{{card_1}}\",\n    \"{{card_2}}\",\n    \"99999999-9999-4999-8999-999999999999\"\n  ],\n  \"reserve_instance_ids\": [\n    \"{{card_4}}\",\n    \"{{card_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error code is INVALID_DEPLOYMENT\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_DEPLOYMENT\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "09-duels-start-201",
+      "filename": "09-duels-start-201.bru",
+      "seq": 9,
+      "uid": "2cdSuNYdSqWAJstU0Xu62",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"encounter_id\": \"stage_1\",\n  \"active_instance_ids\": [\n    \"{{card_1}}\",\n    \"{{card_2}}\",\n    \"{{card_3}}\"\n  ],\n  \"reserve_instance_ids\": [\n    \"{{card_4}}\",\n    \"{{card_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 201) {\n  bru.setVar(\"duel_id\", res.getBody().duel_id);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 201\", function () {\n  expect(res.getStatus()).to.equal(201);\n});\n\ntest(\"returns initial DuelStateSnapshot in PlayerTurn\", function () {\n  const body = res.getBody();\n  expect(body.encounter_id).to.equal(\"stage_1\");\n  expect(body.fsm_state).to.equal(\"PlayerTurn\");\n  expect(body.turn).to.equal(1);\n  expect(body.player_active).to.be.an(\"array\").with.lengthOf(3);\n  expect(body.player_reserve).to.be.an(\"array\").with.lengthOf(2);\n  expect(body.enemy_active).to.be.an(\"array\").with.lengthOf(3);\n  expect(body.enemy_reserve).to.be.an(\"array\").with.lengthOf(2);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "10-duels-start-409-active-exists",
+      "filename": "10-duels-start-409-active-exists.bru",
+      "seq": 10,
+      "uid": "tbwW8aOIgz7tUrzHDAWhf",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"encounter_id\": \"stage_1\",\n  \"active_instance_ids\": [\n    \"{{card_1}}\",\n    \"{{card_2}}\",\n    \"{{card_3}}\"\n  ],\n  \"reserve_instance_ids\": [\n    \"{{card_4}}\",\n    \"{{card_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 409\", function () {\n  expect(res.getStatus()).to.equal(409);\n});\n\ntest(\"error code is ACTIVE_DUEL_EXISTS\", function () {\n  expect(res.getBody().error.code).to.equal(\"ACTIVE_DUEL_EXISTS\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "11-duels-active-200",
+      "filename": "11-duels-active-200.bru",
+      "seq": 11,
+      "uid": "aKCPjA7b05gjLcOV6Ez6x",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/active",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"resumes active duel snapshot\", function () {\n  const body = res.getBody();\n  expect(body.duel_id).to.equal(bru.getVar(\"duel_id\"));\n  expect(body.fsm_state).to.equal(\"PlayerTurn\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "12-duels-get-403-other-user",
+      "filename": "12-duels-get-403-other-user.bru",
+      "seq": 12,
+      "uid": "qRECTFxCWadWUhNvSITHB",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/{{duel_id}}",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{other_access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is NOT_DUEL_OWNER\", function () {\n  expect(res.getBody().error.code).to.equal(\"NOT_DUEL_OWNER\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "13-duels-get-404-not-found",
+      "filename": "13-duels-get-404-not-found.bru",
+      "seq": 13,
+      "uid": "su1DdhQiIuDDKYFG3X1hP",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/88888888-8888-4888-8888-888888888888",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"error code is DUEL_NOT_FOUND\", function () {\n  expect(res.getBody().error.code).to.equal(\"DUEL_NOT_FOUND\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "14-duels-get-200",
+      "filename": "14-duels-get-200.bru",
+      "seq": 14,
+      "uid": "2ayOluV3JBFubrmJMaQ9V",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/{{duel_id}}",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns current duel state for owner\", function () {\n  expect(res.getBody().duel_id).to.equal(bru.getVar(\"duel_id\"));\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "15-duels-action-403-other-user",
+      "filename": "15-duels-action-403-other-user.bru",
+      "seq": 15,
+      "uid": "Jd2QFphiC60QjD47tyMFL",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{other_access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"ESCAPE\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is NOT_DUEL_OWNER\", function () {\n  expect(res.getBody().error.code).to.equal(\"NOT_DUEL_OWNER\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "16-duels-action-422-invalid-action",
+      "filename": "16-duels-action-422-invalid-action.bru",
+      "seq": 16,
+      "uid": "AlMOAZhzEQzHklsoVnLKj",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"CHOOSE_CARD\",\n  \"in_instance_id\": \"{{card_4}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"rejects CHOOSE_CARD during PlayerTurn\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_ACTION\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "17-duels-action-200-attack",
+      "filename": "17-duels-action-200-attack.bru",
+      "seq": 17,
+      "uid": "0SEeFPH1ZluyVrjJhGmUU",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"ATTACK\",\n  \"attacker_instance_id\": \"{{card_1}}\",\n  \"target_slot\": 0\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"resolves ATTACK and advances combat log\", function () {\n  const body = res.getBody();\n  expect(body.combat_log).to.be.an(\"array\").and.not.empty;\n  expect(body.turn).to.be.at.least(2);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "18-duels-action-200-swap",
+      "filename": "18-duels-action-200-swap.bru",
+      "seq": 18,
+      "uid": "GGonbzwmoNiYsGGaj2aKU",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"SWAP_CARD\",\n  \"out_instance_id\": \"{{card_2}}\",\n  \"in_instance_id\": \"{{card_4}}\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"swaps active card with reserve card and advances turn\", function () {\n  const body = res.getBody();\n  expect(body.player_active[1].instance_id).to.equal(bru.getEnvVar(\"card_4\"));\n  expect(body.turn).to.be.at.least(3);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "19-duels-action-200-escape",
+      "filename": "19-duels-action-200-escape.bru",
+      "seq": 19,
+      "uid": "YZ3pkOi74ir9BMzFSFX1F",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"ESCAPE\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"ESCAPE is 100% guaranteed without reward\", function () {\n  const body = res.getBody();\n  expect(body.fsm_state).to.equal(\"GameOver\");\n  expect(body.outcome).to.equal(\"escaped\");\n  expect(body.reward_card).to.equal(null);\n  expect(body.unlocked_stage).to.equal(null);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "20-duels-action-409-finished",
+      "filename": "20-duels-action-409-finished.bru",
+      "seq": 20,
+      "uid": "wVBjz0ejFiEIbhsGHQAQb",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"ESCAPE\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 409\", function () {\n  expect(res.getStatus()).to.equal(409);\n});\n\ntest(\"error code is DUEL_ALREADY_FINISHED\", function () {\n  expect(res.getBody().error.code).to.equal(\"DUEL_ALREADY_FINISHED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "21-history-401-unauthorized",
+      "filename": "21-history-401-unauthorized.bru",
+      "seq": 21,
+      "uid": "KFLuyuZGhYsftFC87QpQI",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/history",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error code is UNAUTHORIZED\", function () {\n  expect(res.getBody().error.code).to.equal(\"UNAUTHORIZED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "22-history-200",
+      "filename": "22-history-200.bru",
+      "seq": 22,
+      "uid": "KJVKhJHQwkob7LpAeuZRq",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/history",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"lists completed encounter in history\", function () {\n  const body = res.getBody();\n  expect(body.count).to.be.at.least(1);\n  expect(body.history[0].duel_id).to.equal(bru.getVar(\"duel_id\"));\n  expect(body.history[0].outcome).to.equal(\"escaped\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "23-history-detail-403-other-user",
+      "filename": "23-history-detail-403-other-user.bru",
+      "seq": 23,
+      "uid": "QSNeqUrwWbPLSMXW0kpsq",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/history/{{duel_id}}",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{other_access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is NOT_DUEL_OWNER\", function () {\n  expect(res.getBody().error.code).to.equal(\"NOT_DUEL_OWNER\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "24-history-detail-404-not-found",
+      "filename": "24-history-detail-404-not-found.bru",
+      "seq": 24,
+      "uid": "l67FwXB59mUaKMieadKlG",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/history/77777777-7777-4777-8777-777777777777",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"error code is DUEL_NOT_FOUND\", function () {\n  expect(res.getBody().error.code).to.equal(\"DUEL_NOT_FOUND\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "25-history-detail-200",
+      "filename": "25-history-detail-200.bru",
+      "seq": 25,
+      "uid": "RK9wghQGYQFNxdMVnVuyV",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/duels/history/{{duel_id}}",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns detailed encounter stats and combat log\", function () {\n  const body = res.getBody();\n  expect(body.duel_id).to.equal(bru.getVar(\"duel_id\"));\n  expect(body.total_damage_dealt).to.be.greaterThan(0);\n  expect(body.combat_log).to.be.an(\"array\").and.not.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "26-internal-logs-403",
+      "filename": "26-internal-logs-403.bru",
+      "seq": 26,
+      "uid": "fzSR3MkSH9LzH6g54Dxx7",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=50",
+        "headers": [
+          {
+            "uid": "b4JLf1SMCTchelkvsXCZd",
+            "name": "X-Internal-Service-Token",
+            "value": "wrong-internal-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error code is INVALID_INTERNAL_TOKEN\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "27-internal-logs-200",
+      "filename": "27-internal-logs-200.bru",
+      "seq": 27,
+      "uid": "byB0Bmf8TnoTXTP5oFWpd",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/internal/logs?since_id=0&limit=50",
+        "headers": [
+          {
+            "uid": "FqnzkYwAFgg59VDXs3l7J",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns cursor and buffered duel audit events\", function () {\n  const body = res.getBody();\n  expect(body.next_cursor).to.be.a(\"number\").and.at.least(1);\n  const types = body.events.map((ev) => ev.event_type);\n  expect(types).to.include(\"DUEL_STARTED\");\n  expect(types).to.include(\"DUEL_TURN_ACTION\");\n  expect(types).to.include(\"DUEL_ESCAPED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    }
+  ],
+  "activeEnvironmentUid": "Ee2s88S2KPeQUQJji91Vy",
+  "environments": [
+    {
+      "uid": "Ee2s88S2KPeQUQJji91Vy",
+      "name": "local",
+      "variables": [
+        {
+          "uid": "5q6RZBD9eNrvUMjF46LZC",
+          "name": "base_url",
+          "value": "https://localhost:8004",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "rNI30tB6wwNxkHAbMg9MX",
+          "name": "access_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "mhjMqtOX3OmcoCiEhIvLF",
+          "name": "other_access_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "z523ivPtHE0khD4TZrZV1",
+          "name": "internal_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "AzUu4OablD8C7mbX5rylG",
+          "name": "card_1",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "pxJKrpIiwOOszPeyl5Xlc",
+          "name": "card_2",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "7KWuxYX3Vh6FPwFoU5Ucw",
+          "name": "card_3",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "0GBZgLbg97fC08QHzFVTP",
+          "name": "card_4",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "pmQMNbKCGJ85oChV2tQrt",
+          "name": "card_5",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "brunoConfig": {
+    "version": "1",
+    "name": "Monster Tamers - Component duels",
+    "type": "collection",
+    "ignore": [
+      "node_modules",
+      ".git"
+    ]
+  }
+}

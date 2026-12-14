@@ -1,0 +1,1016 @@
+{
+  "version": "1",
+  "uid": "tFXjWPMI2yQnQAL4pvJ4e",
+  "name": "Monster Tamers - Gateway Integration",
+  "items": [
+    {
+      "type": "http-request",
+      "name": "01-health-200",
+      "filename": "01-health-200.bru",
+      "seq": 1,
+      "uid": "WxE622TdNE9YCpdMVBuhS",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health",
+        "headers": [
+          {
+            "uid": "Hinr2OrEyB91YDpxiHdi9",
+            "name": "X-Request-ID",
+            "value": "req-int-001",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {
+          "req": "const uniqueSuffix = Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);\nbru.setVar(\"test_username\", `int_${uniqueSuffix.slice(-12)}`);\nbru.setVar(\"test_password\", \"IntTest!Pass2026\");"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"gateway health and security headers are present\", function () {\n  const body = res.getBody();\n  expect(body.status).to.equal(\"ok\");\n  expect(body.service).to.equal(\"gateway\");\n  expect(res.getHeader(\"x-request-id\")).to.equal(\"req-int-001\");\n  expect(res.getHeader(\"x-content-type-options\")).to.equal(\"nosniff\");\n  expect(res.getHeader(\"x-frame-options\")).to.equal(\"DENY\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "02-cards-list-200",
+      "filename": "02-cards-list-200.bru",
+      "seq": 2,
+      "uid": "WV8j3JfZRGPzNvpDi05tt",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/cards",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns full 21-card official catalog through gateway\", function () {\n  const body = res.getBody();\n  expect(body.count).to.equal(21);\n  expect(body.cards).to.be.an(\"array\").with.lengthOf(21);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "03-card-detail-200",
+      "filename": "03-card-detail-200.bru",
+      "seq": 3,
+      "uid": "GWmmwMoOIkHoeTkjiz98U",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/cards/gabibbo",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns Final Boss Gabibbo stats and flags\", function () {\n  const body = res.getBody();\n  expect(body.card_id).to.equal(\"gabibbo\");\n  expect(body.is_boss).to.equal(true);\n  expect(body.obtainable).to.equal(false);\n  expect(body.level).to.equal(4);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "04-card-detail-404",
+      "filename": "04-card-detail-404.bru",
+      "seq": 4,
+      "uid": "A8OJc7enBJ1C4wR0PheGp",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/cards/nonexistent_card",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 404\", function () {\n  expect(res.getStatus()).to.equal(404);\n});\n\ntest(\"returns CARD_NOT_FOUND error code\", function () {\n  expect(res.getBody().error.code).to.equal(\"CARD_NOT_FOUND\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "05-card-image-200",
+      "filename": "05-card-image-200.bru",
+      "seq": 5,
+      "uid": "Fn3aL5E9WwQyGEMOGiY2G",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/cards/gabibbo/image",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"serves JPEG card artwork\", function () {\n  expect(res.getHeader(\"content-type\")).to.include(\"image/jpeg\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "06-protected-401-no-token",
+      "filename": "06-protected-401-no-token.bru",
+      "seq": 6,
+      "uid": "n3eEJliaDc6FqCJKU95HS",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/player/profile",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"gateway rejects missing bearer token\", function () {\n  expect(res.getBody().error).to.be.an(\"object\");\n  expect(res.getBody().error.code).to.be.a(\"string\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "07-auth-register-422-invalid",
+      "filename": "07-auth-register-422-invalid.bru",
+      "seq": 7,
+      "uid": "xjFiQBMMDNmc0XTi9UUsG",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/auth/register",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"a!\",\n  \"password\": \"abc12\",\n  \"email\": \"not-an-email\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"returns VALIDATION_ERROR without echoing password\", function () {\n  const body = res.getBody();\n  expect(body.error.code).to.equal(\"VALIDATION_ERROR\");\n  expect(JSON.stringify(body)).to.not.include(\"abc12\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "08-auth-register-201",
+      "filename": "08-auth-register-201.bru",
+      "seq": 8,
+      "uid": "uwhtmFu7tYysZ5i6wXeir",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/auth/register",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"{{test_password}}\",\n  \"email\": \"{{test_username}}@example.com\"\n}",
+          "mode": "json"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 201) {\n  bru.setVar(\"user_id\", res.getBody().user_id);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 201\", function () {\n  expect(res.getStatus()).to.equal(201);\n});\n\ntest(\"creates new account and returns user_id\", function () {\n  const body = res.getBody();\n  expect(body.username).to.equal(bru.getVar(\"test_username\"));\n  expect(body.user_id).to.be.a(\"string\").and.not.empty;\n  expect(body.created_at).to.be.a(\"string\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "09-auth-register-409-duplicate",
+      "filename": "09-auth-register-409-duplicate.bru",
+      "seq": 9,
+      "uid": "NpRbLriIo7iGWZ49vEyyg",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/auth/register",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "json": "{\n  \"username\": \"{{test_username}}\",\n  \"password\": \"{{test_password}}\",\n  \"email\": \"{{test_username}}@example.com\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 409\", function () {\n  expect(res.getStatus()).to.equal(409);\n});\n\ntest(\"returns USERNAME_ALREADY_EXISTS\", function () {\n  expect(res.getBody().error.code).to.equal(\"USERNAME_ALREADY_EXISTS\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "10-auth-token-401-wrong-password",
+      "filename": "10-auth-token-401-wrong-password.bru",
+      "seq": 10,
+      "uid": "HtYPrOjDM3c2b9pevg2H4",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/auth/token",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "formUrlEncoded": [
+            {
+              "uid": "FCNyUCKmziTAjZ8uHzeXj",
+              "name": "username",
+              "value": "{{test_username}}",
+              "enabled": true
+            },
+            {
+              "uid": "XXPB7zBIGo07GgUF97AWR",
+              "name": "password",
+              "value": "WrongPassword!999",
+              "enabled": true
+            }
+          ],
+          "mode": "formUrlEncoded"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"rejects wrong password with INVALID_CREDENTIALS\", function () {\n  expect(res.getBody().error.code).to.equal(\"INVALID_CREDENTIALS\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "11-auth-token-200",
+      "filename": "11-auth-token-200.bru",
+      "seq": 11,
+      "uid": "Yq5gFNLIxMffxuP6ZJrlV",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/auth/token",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "formUrlEncoded": [
+            {
+              "uid": "Ydyt87rs27fvFPWwvUAX7",
+              "name": "username",
+              "value": "{{test_username}}",
+              "enabled": true
+            },
+            {
+              "uid": "RHXviZHEPDlYfGSSFGbq5",
+              "name": "password",
+              "value": "{{test_password}}",
+              "enabled": true
+            }
+          ],
+          "mode": "formUrlEncoded"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 200) {\n  bru.setVar(\"access_token\", res.getBody().access_token);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns RS256 bearer access token\", function () {\n  const body = res.getBody();\n  expect(body.token_type).to.equal(\"bearer\");\n  expect(body.expires_in).to.equal(1800);\n  expect(body.access_token).to.be.a(\"string\").and.include(\".\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "12-auth-session-200",
+      "filename": "12-auth-session-200.bru",
+      "seq": 12,
+      "uid": "ek6uHjkdRHkFwRUEA3A6y",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/auth/session",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns active session matching registered user\", function () {\n  const body = res.getBody();\n  expect(body.user_id).to.equal(bru.getVar(\"user_id\"));\n  expect(body.username).to.equal(bru.getVar(\"test_username\"));\n  expect(body.jti).to.be.a(\"string\").and.not.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "13-player-initialize-201",
+      "filename": "13-player-initialize-201.bru",
+      "seq": 13,
+      "uid": "VRoDUYLfrfNfvkNND9z5S",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/player/initialize",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"faction\": \"DX\"\n}",
+          "mode": "json"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 201) {\n  const starters = res.getBody().starter_cards || [];\n  starters.forEach((card, idx) => {\n    bru.setVar(`starter_${idx + 1}`, card.instance_id);\n  });\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 201\", function () {\n  expect(res.getStatus()).to.equal(201);\n});\n\ntest(\"grants 5 distinct obtainable Lv.1 starter cards\", function () {\n  const body = res.getBody();\n  expect(body.faction).to.equal(\"DX\");\n  expect(body.starter_cards).to.be.an(\"array\").with.lengthOf(5);\n  for (const card of body.starter_cards) {\n    expect(card.level).to.equal(1);\n    expect(card.obtainable).to.equal(true);\n  }\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "14-player-profile-200",
+      "filename": "14-player-profile-200.bru",
+      "seq": 14,
+      "uid": "LcCAaVjKEaDTDhSOm7QyA",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/player/profile",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns initialized player profile with chosen faction\", function () {\n  const body = res.getBody();\n  expect(body.user_id).to.equal(bru.getVar(\"user_id\"));\n  expect(body.faction).to.equal(\"DX\");\n  expect(body.stats).to.be.an(\"object\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "15-player-avatar-put-200",
+      "filename": "15-player-avatar-put-200.bru",
+      "seq": 15,
+      "uid": "LqIysUaXkaXmXZIAEDFQk",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/api/v1/player/avatar",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "multipartForm": [
+            {
+              "uid": "AsnUUizBgViFxIR68fxGa",
+              "name": "file",
+              "value": [
+                "fixtures/avatar.png"
+              ],
+              "enabled": true,
+              "type": "file",
+              "contentType": ""
+            }
+          ],
+          "mode": "multipartForm"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"uploads verified PNG avatar through gateway\", function () {\n  const body = res.getBody();\n  expect(body.content_type).to.equal(\"image/png\");\n  expect(body.avatar_url).to.equal(\"/api/v1/player/avatar\");\n  expect(body.size_bytes).to.be.greaterThan(0);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "16-player-avatar-get-200",
+      "filename": "16-player-avatar-get-200.bru",
+      "seq": 16,
+      "uid": "Yy7CTKBC4eTrNAjLmK54p",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/player/avatar",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"downloads uploaded PNG avatar\", function () {\n  expect(res.getHeader(\"content-type\")).to.include(\"image/png\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "17-collection-200",
+      "filename": "17-collection-200.bru",
+      "seq": 17,
+      "uid": "BfqHyLMOEO5b26uAxylVl",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/collection",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns the 5 starter cards in collection\", function () {\n  const body = res.getBody();\n  expect(body.count).to.equal(5);\n  expect(body.cards).to.be.an(\"array\").with.lengthOf(5);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "18-team-validate-200-invalid",
+      "filename": "18-team-validate-200-invalid.bru",
+      "seq": 18,
+      "uid": "xNrboXKhdKUWYELamxdKV",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/team/validate",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\",\n    \"{{starter_4}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"reports INVALID_TEAM_SIZE for 4-card team\", function () {\n  const body = res.getBody();\n  expect(body.valid).to.equal(false);\n  expect(body.code).to.equal(\"INVALID_TEAM_SIZE\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "19-team-put-200",
+      "filename": "19-team-put-200.bru",
+      "seq": 19,
+      "uid": "g1UJ1AVtIcoyYUj4LXEBh",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/api/v1/team",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"card_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\",\n    \"{{starter_4}}\",\n    \"{{starter_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"saves valid 5-card battle team\", function () {\n  const body = res.getBody();\n  expect(body.valid).to.equal(true);\n  expect(body.size).to.equal(5);\n  expect(body.cards).to.be.an(\"array\").with.lengthOf(5);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "20-encounters-200",
+      "filename": "20-encounters-200.bru",
+      "seq": 20,
+      "uid": "t7Rv3RPBCyX8fCyvcwDgy",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/encounters",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns linear 8-stage campaign ending in Boss Gabibbo\", function () {\n  const body = res.getBody();\n  expect(body.highest_unlocked_stage).to.equal(1);\n  expect(body.encounters).to.be.an(\"array\").with.lengthOf(8);\n  expect(body.encounters[0].unlocked).to.equal(true);\n  expect(body.encounters[1].unlocked).to.equal(false);\n  expect(body.encounters[7].is_boss).to.equal(true);\n  expect(body.encounters[7].enemy_team[0].card_id).to.equal(\"gabibbo\");\n  for (const enc of body.encounters) {\n    expect(enc.escape_probability).to.equal(1);\n  }\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "21-duels-start-403-locked",
+      "filename": "21-duels-start-403-locked.bru",
+      "seq": 21,
+      "uid": "2ixVzKKvrSGaE9InmZZTh",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/duels",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"encounter_id\": \"stage_2\",\n  \"active_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\"\n  ],\n  \"reserve_instance_ids\": [\n    \"{{starter_4}}\",\n    \"{{starter_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"blocks locked stage_2 with ENCOUNTER_LOCKED\", function () {\n  expect(res.getBody().error.code).to.equal(\"ENCOUNTER_LOCKED\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "22-duels-start-201",
+      "filename": "22-duels-start-201.bru",
+      "seq": 22,
+      "uid": "8dMW7eb8moCWCHcl6AuBN",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/duels",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"encounter_id\": \"stage_1\",\n  \"active_instance_ids\": [\n    \"{{starter_1}}\",\n    \"{{starter_2}}\",\n    \"{{starter_3}}\"\n  ],\n  \"reserve_instance_ids\": [\n    \"{{starter_4}}\",\n    \"{{starter_5}}\"\n  ]\n}",
+          "mode": "json"
+        },
+        "script": {
+          "res": "if (res.getStatus() === 201) {\n  bru.setVar(\"duel_id\", res.getBody().duel_id);\n}"
+        },
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 201\", function () {\n  expect(res.getStatus()).to.equal(201);\n});\n\ntest(\"starts stage_1 duel in PlayerTurn with 3 active + 2 reserve cards\", function () {\n  const body = res.getBody();\n  expect(body.encounter_id).to.equal(\"stage_1\");\n  expect(body.fsm_state).to.equal(\"PlayerTurn\");\n  expect(body.turn).to.equal(1);\n  expect(body.player_active).to.be.an(\"array\").with.lengthOf(3);\n  expect(body.player_reserve).to.be.an(\"array\").with.lengthOf(2);\n  expect(body.enemy_active).to.be.an(\"array\").with.lengthOf(3);\n  expect(body.enemy_reserve).to.be.an(\"array\").with.lengthOf(2);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "23-duels-active-200",
+      "filename": "23-duels-active-200.bru",
+      "seq": 23,
+      "uid": "kKJ6vM3GTKQIpV1KKadlu",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/duels/active",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"recovers active duel state snapshot\", function () {\n  const body = res.getBody();\n  expect(body.duel_id).to.equal(bru.getVar(\"duel_id\"));\n  expect(body.fsm_state).to.equal(\"PlayerTurn\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "24-duels-action-200-attack",
+      "filename": "24-duels-action-200-attack.bru",
+      "seq": 24,
+      "uid": "0q8SI7X5REFk074hKKuVa",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"ATTACK\",\n  \"attacker_instance_id\": \"{{starter_1}}\",\n  \"target_slot\": 0\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"resolves ATTACK and appends to combat_log\", function () {\n  const body = res.getBody();\n  expect(body.combat_log).to.be.an(\"array\").and.not.empty;\n  expect(body.turn).to.be.at.least(2);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "25-duels-action-200-escape",
+      "filename": "25-duels-action-200-escape.bru",
+      "seq": 25,
+      "uid": "mDASpJp0FgE8XyDJTkLCj",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/duels/{{duel_id}}/action",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "json": "{\n  \"action\": \"ESCAPE\"\n}",
+          "mode": "json"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"ESCAPE succeeds 100% without reward\", function () {\n  const body = res.getBody();\n  expect(body.fsm_state).to.equal(\"GameOver\");\n  expect(body.outcome).to.equal(\"escaped\");\n  expect(body.reward_card).to.equal(null);\n  expect(body.unlocked_stage).to.equal(null);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "26-duels-history-200",
+      "filename": "26-duels-history-200.bru",
+      "seq": 26,
+      "uid": "Yl9g6lWdwUJLz8pFMyD6I",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/duels/history",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"records finished encounter in duel history\", function () {\n  const body = res.getBody();\n  expect(body.count).to.be.at.least(1);\n  expect(body.history[0].duel_id).to.equal(bru.getVar(\"duel_id\"));\n  expect(body.history[0].outcome).to.equal(\"escaped\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "27-duels-history-detail-200",
+      "filename": "27-duels-history-detail-200.bru",
+      "seq": 27,
+      "uid": "1iJ4wJcGBgEdkJ6myWtn1",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/duels/history/{{duel_id}}",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns encounter combat log and stats\", function () {\n  const body = res.getBody();\n  expect(body.duel_id).to.equal(bru.getVar(\"duel_id\"));\n  expect(body.outcome).to.equal(\"escaped\");\n  expect(body.total_damage_dealt).to.be.greaterThan(0);\n  expect(body.combat_log).to.be.an(\"array\").and.not.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "28-auth-logout-200",
+      "filename": "28-auth-logout-200.bru",
+      "seq": 28,
+      "uid": "GJ9vABwTPzmUk9XFeDago",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/auth/logout",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"revokes active JWT session\", function () {\n  expect(res.getBody().message).to.equal(\"Session revoked successfully.\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "29-auth-session-401-revoked",
+      "filename": "29-auth-session-401-revoked.bru",
+      "seq": 29,
+      "uid": "hhYLek0M0BPd87D9oWFhW",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/auth/session",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"gateway rejects revoked token on /auth/session\", function () {\n  expect(res.getBody().error).to.be.an(\"object\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "30-duels-401-revoked",
+      "filename": "30-duels-401-revoked.bru",
+      "seq": 30,
+      "uid": "sRxLbt7TZZ1ECoGZqeexu",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/encounters",
+        "headers": [],
+        "auth": {
+          "bearer": {
+            "token": "{{access_token}}"
+          },
+          "mode": "bearer"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"gateway blocks revoked token for downstream services\", function () {\n  expect(res.getBody().error).to.be.an(\"object\");\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    }
+  ],
+  "activeEnvironmentUid": "grt8ZnettQCdEaCHO8Qw8",
+  "environments": [
+    {
+      "uid": "grt8ZnettQCdEaCHO8Qw8",
+      "name": "local",
+      "variables": [
+        {
+          "uid": "GQbgJAfAM6ND4WmB3PLDB",
+          "name": "base_url",
+          "value": "https://localhost:8443",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "duSWC3LKBxsPozgNeO6pw",
+          "name": "access_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "XZzYdiNvnRLMx1Oj16e6f",
+          "name": "user_id",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "7WwAV6Sy5mFB8663QvFrT",
+          "name": "test_username",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "7wBOZQuSysojYO5Fdcjmd",
+          "name": "test_password",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "moDWKyD5JzBS980VTR9AW",
+          "name": "duel_id",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "root": {
+    "request": {
+      "headers": [],
+      "auth": {
+        "mode": "none"
+      },
+      "script": {},
+      "vars": {
+        "req": [
+          {
+            "uid": "mtleFQbOGqYKxRzm01CeE",
+            "name": "base_url",
+            "value": "https://localhost:8443",
+            "enabled": true,
+            "local": false
+          }
+        ]
+      },
+      "tests": ""
+    },
+    "docs": "",
+    "meta": {
+      "name": "collection"
+    }
+  },
+  "brunoConfig": {
+    "name": "Monster Tamers - Gateway Integration",
+    "type": "collection",
+    "ignore": [
+      "node_modules",
+      ".git"
+    ],
+    "size": 0.01697254180908203,
+    "filesCount": 31,
+    "clientCertificates": {
+      "enabled": true,
+      "certs": [
+        {
+          "domain": "localhost:8443",
+          "type": "cert",
+          "certFilePath": "../../../secrets/ca.crt",
+          "keyFilePath": "../../../secrets/ca.key",
+          "passphrase": ""
+        }
+      ]
+    },
+    "version": "1"
+  }
+}
