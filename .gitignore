@@ -43,7 +43,7 @@ Thumbs.db
 *.njsproj
 *.sln
 *.pdf
-!docs/report.pdf
+!docs/Report_MESA.pdf
 agy-conv.txt
 
 # -- Secrets & Certificates --
