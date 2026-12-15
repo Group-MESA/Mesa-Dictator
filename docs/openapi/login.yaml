@@ -1,0 +1,273 @@
+openapi: 3.1.0
+info:
+  title: Monster Tamers - Login Service
+  version: 1.0.0
+  description: OAuth2 Password Grant, Bloom Filter pre-check, RS256 JWT issuance, and session/revocation on Redis.
+servers:
+  - url: https://login:8002
+    description: Internal Docker Compose HTTPS
+  - url: https://localhost:8002
+    description: Local isolated Bruno testing
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+  schemas:
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object, nullable: true }
+        request_id: { type: string, nullable: true }
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [ok], default: ok }
+        service: { type: string, enum: [login], default: login }
+    TokenResponse:
+      type: object
+      additionalProperties: false
+      required: [access_token, expires_in]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [bearer], default: bearer, example: bearer }
+        expires_in: { type: integer, minimum: 1, example: 1800 }
+    LogoutResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        message: { type: string, default: Session revoked successfully. }
+    SessionInfoResponse:
+      type: object
+      additionalProperties: false
+      required: [user_id, username, jti, expires_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        jti: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
+    JWKItem:
+      type: object
+      additionalProperties: false
+      required: [kty, use, alg, kid, n, e]
+      properties:
+        kty: { type: string, enum: [RSA] }
+        use: { type: string, enum: [sig] }
+        alg: { type: string, enum: [RS256] }
+        kid: { type: string }
+        n: { type: string }
+        e: { type: string }
+    JWKSResponse:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/JWKItem'
+    InternalSessionStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [jti, active, revoked]
+      properties:
+        jti: { type: string }
+        active: { type: boolean }
+        revoked: { type: boolean }
+    AuditLogEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, service, event_type, timestamp, level]
+      properties:
+        event_id: { type: integer, minimum: 1 }
+        service: { type: string }
+        event_type: { type: string }
+        timestamp: { type: string, format: date-time }
+        level: { type: string }
+        user_id: { type: string, nullable: true }
+        request_id: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+        metadata: { type: object, additionalProperties: true }
+    InternalLogsResponse:
+      type: object
+      additionalProperties: false
+      required: [next_cursor, events]
+      properties:
+        next_cursor: { type: integer, minimum: 0 }
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEvent'
+paths:
+  /health:
+    get:
+      summary: Healthcheck
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /token:
+    post:
+      summary: OAuth2 Password Grant login (US-02)
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                grant_type: { type: string, default: password }
+                username: { type: string, minLength: 3, maxLength: 24 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '200':
+          description: Access token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid credentials or Bloom Filter miss
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Upstream registration unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logout:
+    post:
+      summary: Revoke current JWT session on Redis (US-05)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Session revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
+        '401':
+          description: Missing, expired or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /session:
+    get:
+      summary: Inspect current active JWT session
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active session info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfoResponse'
+        '401':
+          description: Invalid or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /.well-known/jwks.json:
+    get:
+      summary: Public RSA JWKS for distributed JWT verification
+      responses:
+        '200':
+          description: JWKS JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JWKSResponse'
+  /internal/sessions/{jti}:
+    get:
+      summary: Check whether a JWT ID is active or revoked
+      security:
+        - InternalToken: []
+      parameters:
+        - name: jti
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Session status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalSessionStatusResponse'
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /internal/logs:
+    get:
+      summary: Internal endpoint polled periodically by logger
+      security:
+        - InternalToken: []
+      parameters:
+        - name: since_id
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200':
+          description: Buffered audit events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalLogsResponse'
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

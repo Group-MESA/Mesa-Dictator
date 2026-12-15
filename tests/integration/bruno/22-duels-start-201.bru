@@ -1,0 +1,53 @@
+meta {
+  name: 22-duels-start-201
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{base_url}}/api/v1/duels
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "encounter_id": "stage_1",
+    "active_instance_ids": [
+      "{{starter_1}}",
+      "{{starter_2}}",
+      "{{starter_3}}"
+    ],
+    "reserve_instance_ids": [
+      "{{starter_4}}",
+      "{{starter_5}}"
+    ]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("duel_id", res.getBody().duel_id);
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("starts stage_1 duel in PlayerTurn with 3 active + 2 reserve cards", function () {
+    const body = res.getBody();
+    expect(body.encounter_id).to.equal("stage_1");
+    expect(body.fsm_state).to.equal("PlayerTurn");
+    expect(body.turn).to.equal(1);
+    expect(body.player_active).to.be.an("array").with.lengthOf(3);
+    expect(body.player_reserve).to.be.an("array").with.lengthOf(2);
+    expect(body.enemy_active).to.be.an("array").with.lengthOf(3);
+    expect(body.enemy_reserve).to.be.an("array").with.lengthOf(2);
+  });
+}

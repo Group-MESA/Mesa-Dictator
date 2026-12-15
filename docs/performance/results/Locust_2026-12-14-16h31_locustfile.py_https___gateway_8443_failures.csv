@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,/api/v1/duels/{duel_id}/action,"RetriesExceeded('https://gateway:8443/api/v1/duels/49f11b65-1465-4dcd-868b-7355b31caecb/action', 0, original=The read operation timed out)",1,2026-12-14T16:49:03Z,2026-12-14T16:49:03Z
+POST,/api/v1/duels/{duel_id}/action,"RetriesExceeded('https://gateway:8443/api/v1/duels/fbbbe668-057f-455f-922b-7cac03286f1f/action', 0, original=The read operation timed out)",1,2026-12-14T16:48:41Z,2026-12-14T16:48:41Z
+POST,/api/v1/duels/{duel_id}/action,"RetriesExceeded('https://gateway:8443/api/v1/duels/ae7ac68f-a405-4522-81d2-0f173dae94e8/action', 0, original=The read operation timed out)",1,2026-12-14T16:47:45Z,2026-12-14T16:47:45Z

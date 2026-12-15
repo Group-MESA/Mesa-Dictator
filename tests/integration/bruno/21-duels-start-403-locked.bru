@@ -1,0 +1,40 @@
+meta {
+  name: 21-duels-start-403-locked
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{base_url}}/api/v1/duels
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "encounter_id": "stage_2",
+    "active_instance_ids": [
+      "{{starter_1}}",
+      "{{starter_2}}",
+      "{{starter_3}}"
+    ],
+    "reserve_instance_ids": [
+      "{{starter_4}}",
+      "{{starter_5}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+
+  test("blocks locked stage_2 with ENCOUNTER_LOCKED", function () {
+    expect(res.getBody().error.code).to.equal("ENCOUNTER_LOCKED");
+  });
+}

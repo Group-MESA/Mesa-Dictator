@@ -1,0 +1,1 @@
+"""Logger microservice package."""

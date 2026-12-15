@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 2100" width="1500" height="2100">
+  <defs>
+    <!-- Filtri ombra -->
+    <filter id="cardShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-opacity="0.45" flood-color="#000000"/>
+    </filter>
+    <filter id="innerShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="2" dy="4" stdDeviation="4" flood-opacity="0.45"/>
+    </filter>
+
+    <!-- Bordo rosso Pokémon (Fuoco / Tipo Rosso) -->
+    <linearGradient id="pokeRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff6b6b"/>
+      <stop offset="25%" stop-color="#e82c2c"/>
+      <stop offset="70%" stop-color="#b51212"/>
+      <stop offset="100%" stop-color="#ff4d4d"/>
+    </linearGradient>
+
+    <!-- Cornice dorata beveled stile Angular Pokémon -->
+    <linearGradient id="pokeGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff1a8"/>
+      <stop offset="25%" stop-color="#d4a02c"/>
+      <stop offset="50%" stop-color="#fff7c2"/>
+      <stop offset="75%" stop-color="#9e6c10"/>
+      <stop offset="100%" stop-color="#ffd95c"/>
+    </linearGradient>
+
+    <linearGradient id="darkPlateBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2e323b"/>
+      <stop offset="30%" stop-color="#20232a"/>
+      <stop offset="75%" stop-color="#16171d"/>
+      <stop offset="100%" stop-color="#0e0f12"/>
+    </linearGradient>
+
+    <linearGradient id="headerPlateGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e2e5ec"/>
+      <stop offset="20%" stop-color="#ffffff"/>
+      <stop offset="80%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#d0d4de"/>
+    </linearGradient>
+
+    <!-- Maschera trasparenza per la finestra Art esatta di Angular (40, 204, 1420, 1046) -->
+    <mask id="angularArtMask">
+      <rect x="0" y="0" width="1500" height="2100" fill="#ffffff"/>
+      <polygon points="
+        96,204
+        1404,204
+        1460,260
+        1460,1194
+        1404,1250
+        96,1250
+        40,1194
+        40,260
+      " fill="#000000"/>
+    </mask>
+  </defs>
+
+  <g mask="url(#angularArtMask)">
+    <!-- BORDO ESTERNO ROSSO CARD (angoli arrotondati 60px) -->
+    <rect x="8" y="8" width="1484" height="2084" rx="60" fill="url(#pokeRed)" stroke="#7a0a0a" stroke-width="8"/>
+    <rect x="40" y="38" width="1420" height="2024" rx="44" fill="none" stroke="#c41616" stroke-width="3" opacity="0.6"/>
+
+    <!-- SFONDO SCURO INTERNO -->
+    <rect x="54" y="54" width="1392" height="1992" rx="36" fill="#121317"/>
+
+    <!-- Motivo Filigrana Geometrica Holo Pokémon -->
+    <g opacity="0.05" stroke="#ffffff" stroke-width="3">
+      <circle cx="750" cy="600" r="500" fill="none"/>
+      <circle cx="750" cy="600" r="700" fill="none" stroke-dasharray="24 16"/>
+      <line x1="60" y1="1250" x2="1440" y2="1250"/>
+      <line x1="60" y1="1550" x2="1440" y2="1550"/>
+      <line x1="60" y1="1860" x2="1440" y2="1860"/>
+    </g>
+
+    <!-- ==================== HEADER BAR ANGULAR (COMPLETA, SENZA BADGE ROSSO) ==================== -->
+    <g filter="url(#cardShadow)">
+      <polygon points="
+        100,64
+        1400,64
+        1446,110
+        1446,142
+        1400,188
+        100,188
+        54,142
+        54,110
+      " fill="url(#pokeGold)" stroke="#694503" stroke-width="3"/>
+
+      <!-- Placca riflettente chiara a tutta larghezza -->
+      <polygon points="
+        106,72
+        1394,72
+        1438,114
+        1438,138
+        1394,180
+        106,180
+        62,138
+        62,114
+      " fill="url(#headerPlateGrad)" stroke="url(#pokeGold)" stroke-width="2" filter="url(#innerShadow)"/>
+
+      <!-- Borchie/Rivetti metallici angolari stile Angular -->
+      <circle cx="78" cy="126" r="8" fill="#fff1a8" stroke="#694503" stroke-width="2"/>
+      <circle cx="1422" cy="126" r="8" fill="#fff1a8" stroke="#694503" stroke-width="2"/>
+    </g>
+
+    <!-- ==================== AREA REGOLE / ATTACCHI ==================== -->
+    <g filter="url(#cardShadow)">
+      <polygon points="
+        96,1250
+        1404,1250
+        1444,1290
+        1444,1825
+        1404,1865
+        96,1865
+        56,1825
+        56,1290
+      " fill="url(#pokeGold)" stroke="#694503" stroke-width="4"/>
+
+      <polygon points="
+        102,1258
+        1398,1258
+        1436,1296
+        1436,1819
+        1398,1857
+        102,1857
+        64,1819
+        64,1296
+      " fill="url(#darkPlateBg)" stroke="#000000" stroke-width="2"/>
+
+      <!-- Linea divisoria tratteggiata tra mosse -->
+      <line x1="160" y1="1550" x2="1340" y2="1550" stroke="#3a3e4a" stroke-width="2.5" stroke-dasharray="12 8"/>
+    </g>
+
+    <!-- ==================== BANNER TYPE (y: 1875 - 1975) ==================== -->
+    <g filter="url(#cardShadow)">
+      <polygon points="
+        100,1875
+        1400,1875
+        1446,1915
+        1446,1935
+        1400,1975
+        100,1975
+        54,1935
+        54,1915
+      " fill="url(#pokeGold)" stroke="#694503" stroke-width="3"/>
+
+      <polygon points="
+        106,1883
+        1394,1883
+        1438,1919
+        1438,1931
+        1394,1967
+        106,1967
+        62,1931
+        62,1919
+      " fill="#1e2026" stroke="url(#pokeGold)" stroke-width="1.5"/>
+
+      <circle cx="78" cy="1925" r="8" fill="#fff1a8" stroke="#694503" stroke-width="2"/>
+      <circle cx="1422" cy="1925" r="8" fill="#fff1a8" stroke="#694503" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- BORDO FINESTRA D'ARTE SAGOMATA -->
+  <polygon points="
+    96,204
+    1404,204
+    1460,260
+    1460,1194
+    1404,1250
+    96,1250
+    40,1194
+    40,260
+  " fill="none" stroke="url(#pokeGold)" stroke-width="10" filter="url(#cardShadow)"/>
+
+  <polygon points="
+    100,210
+    1400,210
+    1454,264
+    1454,1190
+    1400,1244
+    100,1244
+    46,1190
+    46,264
+  " fill="none" stroke="#000000" stroke-width="4" opacity="0.6"/>
+</svg>

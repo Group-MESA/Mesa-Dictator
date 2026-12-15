@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 960" width="1400" height="960" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Cards and Team Microservice Internal Architecture</title>
+  <desc id="arch-desc">Internal architecture diagram of the Monster Tamers cards_team microservice showing HTTPS ingress on port 8003, FastAPI middleware, REST routes with RAM caching, security and cryptography layer, CardsTeamService and CardCatalog, CardsTeamRepository with SQLite WAL write lock, 4-connection read pool, avatar filesystem, and AuditLogBuffer.</desc>
+
+  <defs>
+    <style>
+      .font-sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .font-mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12px; font-weight: 500; fill: #475569; }
+      .box-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .card-hdr { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .sub-title { font-size: 12px; font-weight: 700; fill: #1e293b; }
+      .body { font-size: 11.2px; font-weight: 400; fill: #334155; }
+      .body-sm { font-size: 10.6px; font-weight: 400; fill: #475569; }
+      .mono { font-size: 10.6px; font-weight: 500; fill: #1e293b; }
+      .pill-txt { font-size: 10.5px; font-weight: 600; }
+      .arrow-lbl { font-size: 10px; font-weight: 600; fill: #475569; }
+    </style>
+
+    <filter id="shadow" x="-2%" y="-2%" width="104%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="0" y="0" width="1400" height="960" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="32" y="40" class="font-sans title">Cards &amp; Team Service — Internal Architecture</text>
+  <text x="32" y="60" class="font-sans subtitle">src/backend/cards_team · FastAPI + Uvicorn (uvloop / httptools) · TLS HTTPS (:8003) · Non-root container (appuser)</text>
+
+  <rect x="1152" y="22" width="216" height="34" rx="17" fill="#eef2ff" stroke="#6366f1" stroke-width="1.3"/>
+  <text x="1260" y="43" text-anchor="middle" class="font-sans pill-txt" fill="#3730a3">HTTPS :8003 · Per-User AES-256-GCM</text>
+
+  <!-- ==================== TIER 1: UPSTREAM CALLERS ==================== -->
+  <!-- API Gateway -->
+  <g filter="url(#shadow)">
+    <rect x="32" y="82" width="570" height="60" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="50" y="106" class="font-sans box-title" fill="#1d4ed8">API Gateway (:8443)</text>
+    <text x="50" y="126" class="font-sans body-sm">Public catalog (/cards*) · Authenticated player, collection &amp; team requests (Bearer RS256 JWT)</text>
+  </g>
+
+  <!-- Duels Service -->
+  <g filter="url(#shadow)">
+    <rect x="622" y="82" width="456" height="60" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+    <text x="640" y="106" class="font-sans box-title" fill="#b45309">Duels Service (:8004)</text>
+    <text x="640" y="126" class="font-sans body-sm">Battle context fetch &amp; idempotent duel rewards (X-Internal-Service-Token)</text>
+  </g>
+
+  <!-- Logger Service -->
+  <g filter="url(#shadow)">
+    <rect x="1098" y="82" width="270" height="60" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+    <text x="1116" y="106" class="font-sans box-title" fill="#6d28d9">Logger Service (:8005)</text>
+    <text x="1116" y="126" class="font-sans body-sm">Periodic pull (GET /internal/logs)</text>
+  </g>
+
+  <!-- Service Boundary Container -->
+  <rect x="20" y="172" width="1360" height="768" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <rect x="44" y="160" width="234" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="161" y="175" text-anchor="middle" class="font-mono pill-txt" fill="#334155">cards_team container (:8003)</text>
+
+  <!-- Arrows Tier 1 -> Tier 2 -->
+  <line x1="317" y1="142" x2="317" y2="192" stroke="#3b82f6" stroke-width="1.8" marker-end="url(#arrow-indigo)"/>
+  <text x="326" y="166" class="font-sans arrow-lbl">HTTPS / TLS</text>
+
+  <line x1="850" y1="142" x2="850" y2="192" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="859" y="166" class="font-sans arrow-lbl">HTTPS / TLS</text>
+
+  <line x1="1233" y1="142" x2="1233" y2="192" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+  <text x="1242" y="166" class="font-sans arrow-lbl">Pull</text>
+
+  <!-- ==================== TIER 2: INGRESS & MIDDLEWARE ==================== -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="194" width="1320" height="60" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6"/>
+    <text x="58" y="218" class="font-sans box-title" fill="#312e81">HTTPS (:8003) · FastAPI App, Lifespan &amp; HTTP Middleware (main.py)</text>
+    <text x="58" y="238" class="font-sans body-sm">X-Request-ID correlation · Security headers (HSTS, nosniff, DENY, no-store) · Sanitized ErrorResponse handlers · telemetry disabled</text>
+
+    <rect x="1136" y="205" width="208" height="38" rx="8" fill="#ffffff" stroke="#818cf8" stroke-width="1.2"/>
+    <text x="1240" y="221" text-anchor="middle" class="font-sans sub-title" fill="#3730a3">Settings (config.py)</text>
+    <text x="1240" y="236" text-anchor="middle" class="font-mono body-sm">Env · DB_MASTER_KEY · paths</text>
+  </g>
+
+  <!-- Arrows Tier 2 -> Tier 3 -->
+  <line x1="193" y1="254" x2="193" y2="276" stroke="#0d9488" stroke-width="1.6" marker-end="url(#arrow-teal)"/>
+  <line x1="447" y1="254" x2="447" y2="276" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#arrow-indigo)"/>
+  <line x1="691" y1="254" x2="691" y2="276" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#arrow-indigo)"/>
+  <line x1="971" y1="254" x2="971" y2="276" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+  <line x1="1234" y1="254" x2="1234" y2="276" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrow-purple)"/>
+
+  <!-- ==================== TIER 3: REST ROUTES LAYER ==================== -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="278" width="1320" height="154" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="58" y="298" class="font-sans box-title">REST Router (routes.py) · Strict Pydantic v2 Schemas (schemas.py, extra="forbid") · GET /health</text>
+
+    <!-- Card 1: Catalog -->
+    <rect x="56" y="308" width="274" height="112" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.4"/>
+    <path d="M 64 308 H 322 A 8 8 0 0 1 330 316 V 332 H 56 V 316 A 8 8 0 0 1 64 308 Z" fill="#0d9488"/>
+    <text x="193" y="324" text-anchor="middle" class="font-sans card-hdr">Catalog (Public · No Auth)</text>
+    <text x="68" y="350" class="font-mono mono">GET /cards (?level, ?faction)</text>
+    <text x="68" y="366" class="font-mono mono">GET /cards/{card_id}</text>
+    <text x="68" y="382" class="font-mono mono">GET /cards/{card_id}/image</text>
+    <rect x="68" y="392" width="250" height="20" rx="5" fill="#ccfbf1"/>
+    <text x="193" y="406" text-anchor="middle" class="font-sans pill-txt" fill="#115e59">RAM JSON + LRU(64) JPEG Cache</text>
+
+    <!-- Card 2: Player -->
+    <rect x="342" y="308" width="210" height="112" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+    <path d="M 350 308 H 544 A 8 8 0 0 1 552 316 V 332 H 342 V 316 A 8 8 0 0 1 350 308 Z" fill="#2563eb"/>
+    <text x="447" y="324" text-anchor="middle" class="font-sans card-hdr">Player (RS256 JWT)</text>
+    <text x="354" y="352" class="font-mono mono">POST /player/initialize</text>
+    <text x="354" y="370" class="font-mono mono">GET  /player/profile</text>
+    <text x="354" y="388" class="font-mono mono">PUT  /player/avatar</text>
+    <text x="354" y="406" class="font-mono mono">GET  /player/avatar</text>
+
+    <!-- Card 3: Collection & Team -->
+    <rect x="564" y="308" width="254" height="112" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+    <path d="M 572 308 H 810 A 8 8 0 0 1 818 316 V 332 H 564 V 316 A 8 8 0 0 1 572 308 Z" fill="#2563eb"/>
+    <text x="691" y="324" text-anchor="middle" class="font-sans card-hdr">Collection &amp; Team (JWT)</text>
+    <text x="576" y="352" class="font-mono mono">GET   /collection</text>
+    <text x="576" y="370" class="font-mono mono">GET   /team · PUT /team</text>
+    <text x="576" y="388" class="font-mono mono">PATCH /team/swap</text>
+    <text x="576" y="406" class="font-mono mono">POST  /team/validate</text>
+
+    <!-- Card 4: Internal Duels -->
+    <rect x="830" y="308" width="282" height="112" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.4"/>
+    <path d="M 838 308 H 1104 A 8 8 0 0 1 1112 316 V 332 H 830 V 316 A 8 8 0 0 1 838 308 Z" fill="#d97706"/>
+    <text x="971" y="324" text-anchor="middle" class="font-sans card-hdr">Internal · Duels (Service Token)</text>
+    <text x="842" y="352" class="font-mono mono">GET  /internal/players/{id}</text>
+    <text x="842" y="368" class="font-mono mono">     /battle-context</text>
+    <text x="842" y="388" class="font-mono mono">POST /internal/players/{id}</text>
+    <text x="842" y="404" class="font-mono mono">     /rewards</text>
+
+    <!-- Card 5: Internal Logs -->
+    <rect x="1124" y="308" width="220" height="112" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+    <path d="M 1132 308 H 1336 A 8 8 0 0 1 1344 316 V 332 H 1124 V 316 A 8 8 0 0 1 1132 308 Z" fill="#7c3aed"/>
+    <text x="1234" y="324" text-anchor="middle" class="font-sans card-hdr">Internal · Logs (Token)</text>
+    <text x="1136" y="356" class="font-mono mono">GET /internal/logs</text>
+    <text x="1136" y="374" class="font-mono body-sm">?since_id=0&amp;limit=200</text>
+    <text x="1136" y="400" class="font-sans body-sm">Cursor-based pull by logger</text>
+  </g>
+
+  <!-- Public Catalog Direct Path (bypasses Auth) -->
+  <line x1="193" y1="420" x2="193" y2="574" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+  <rect x="92" y="476" width="202" height="46" rx="8" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.2"/>
+  <text x="193" y="495" text-anchor="middle" class="font-sans pill-txt" fill="#0f766e">Public Read-Only Path</text>
+  <text x="193" y="512" text-anchor="middle" class="font-sans body-sm">Cache miss → Service / Catalog</text>
+
+  <!-- Arrows Tier 3 -> Tier 4 (Security) -->
+  <line x1="447" y1="420" x2="447" y2="454" stroke="#2563eb" stroke-width="1.7" marker-end="url(#arrow-indigo)"/>
+  <line x1="691" y1="420" x2="691" y2="454" stroke="#2563eb" stroke-width="1.7" marker-end="url(#arrow-indigo)"/>
+  <path d="M 971 420 L 971 440 L 1168 440 L 1168 454" fill="none" stroke="#d97706" stroke-width="1.7" marker-end="url(#arrow-amber)"/>
+  <line x1="1234" y1="420" x2="1234" y2="454" stroke="#7c3aed" stroke-width="1.7" marker-end="url(#arrow-purple)"/>
+
+  <!-- ==================== TIER 4: SECURITY LAYER ==================== -->
+  <g filter="url(#shadow)">
+    <rect x="342" y="456" width="1018" height="96" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="358" y="476" class="font-sans box-title" fill="#92400e">Security, Authentication &amp; Cryptography Layer (security.py)</text>
+
+    <!-- Sub 1: Avatar Validation -->
+    <rect x="356" y="485" width="206" height="56" rx="7" fill="#ffffff" stroke="#fbbf24" stroke-width="1.2"/>
+    <text x="459" y="502" text-anchor="middle" class="font-sans sub-title">Avatar Validation</text>
+    <text x="459" y="518" text-anchor="middle" class="font-sans body-sm">64 KiB stream (max 2 MiB)</text>
+    <text x="459" y="532" text-anchor="middle" class="font-mono body-sm">PNG / JPEG magic bytes</text>
+
+    <!-- Sub 2: Cached RS256 JWT -->
+    <rect x="574" y="485" width="244" height="56" rx="7" fill="#ffffff" stroke="#fbbf24" stroke-width="1.2"/>
+    <text x="696" y="502" text-anchor="middle" class="font-sans sub-title">Cached RS256 JWT Auth</text>
+    <text x="696" y="518" text-anchor="middle" class="font-sans body-sm">LRU(16) RSA public key object</text>
+    <text x="696" y="532" text-anchor="middle" class="font-mono body-sm">sub · exp · iat · access</text>
+
+    <!-- Sub 3: Per-User AEAD Crypto -->
+    <rect x="830" y="485" width="256" height="56" rx="7" fill="#ffffff" stroke="#fbbf24" stroke-width="1.2"/>
+    <text x="958" y="502" text-anchor="middle" class="font-sans sub-title">Per-User AEAD Crypto</text>
+    <text x="958" y="518" text-anchor="middle" class="font-sans body-sm">LRU(4096) HKDF-SHA256 DEK</text>
+    <text x="958" y="532" text-anchor="middle" class="font-mono body-sm">AES-256-GCM + table AAD</text>
+
+    <!-- Sub 4: Internal Service Token -->
+    <rect x="1098" y="485" width="248" height="56" rx="7" fill="#ffffff" stroke="#fbbf24" stroke-width="1.2"/>
+    <text x="1222" y="502" text-anchor="middle" class="font-sans sub-title">Internal Token Guard</text>
+    <text x="1222" y="518" text-anchor="middle" class="font-mono body-sm">X-Internal-Service-Token</text>
+    <text x="1222" y="532" text-anchor="middle" class="font-sans body-sm">Constant-time compare_digest</text>
+  </g>
+
+  <!-- Arrows Tier 4 -> Tier 5 -->
+  <line x1="459" y1="552" x2="459" y2="574" stroke="#059669" stroke-width="1.7" marker-end="url(#arrow-emerald)"/>
+  <line x1="696" y1="552" x2="696" y2="574" stroke="#059669" stroke-width="1.7" marker-end="url(#arrow-emerald)"/>
+  <path d="M 1168 552 L 1168 564 L 1030 564 L 1030 574" fill="none" stroke="#d97706" stroke-width="1.7" marker-end="url(#arrow-amber)"/>
+  <line x1="1234" y1="552" x2="1234" y2="574" stroke="#7c3aed" stroke-width="1.7" marker-end="url(#arrow-purple)"/>
+  <text x="1244" y="568" class="font-mono arrow-lbl">read_since()</text>
+
+  <!-- ==================== TIER 5: DOMAIN & SERVICE LAYER ==================== -->
+  <!-- CardCatalog -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="576" width="300" height="136" rx="10" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.5"/>
+    <text x="56" y="598" class="font-sans box-title" fill="#0f766e">CardCatalog (catalog.py)</text>
+    <text x="56" y="620" class="font-sans body">• Immutable in-memory store (match/case)</text>
+    <text x="56" y="639" class="font-sans body">• 20 collectible (Lv.1–3) + Boss gabibbo</text>
+    <text x="56" y="658" class="font-sans body">• O(1) card_id lookup &amp; level/faction filter</text>
+    <text x="56" y="677" class="font-sans body">• Traversal-safe JPEG path resolution</text>
+    <text x="56" y="696" class="font-sans body">• Supplies metadata for card enrichment</text>
+  </g>
+
+  <!-- CardsTeamService -->
+  <g filter="url(#shadow)">
+    <rect x="360" y="576" width="744" height="136" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+    <text x="378" y="598" class="font-sans box-title" fill="#065f46">CardsTeamService (service.py) — Domain Orchestration &amp; Game Rules</text>
+
+    <text x="378" y="621" class="font-sans body">• Onboarding: DX/SX faction + 5 CSPRNG Lv.1 starters</text>
+    <text x="378" y="641" class="font-sans body">• Profile &amp; Collection: decrypt &amp; enrich with catalog</text>
+    <text x="378" y="661" class="font-sans body">• Avatar upload/fetch: UUID persistence + audit log</text>
+    <text x="378" y="681" class="font-sans body">• Catalog facade: list, detail &amp; image path lookup</text>
+
+    <line x1="734" y1="610" x2="734" y2="696" stroke="#a7f3d0" stroke-width="1.2"/>
+
+    <text x="750" y="621" class="font-sans body">• Team rules (match/case): 5 distinct owned cards</text>
+    <text x="750" y="641" class="font-sans body">• Atomic slot swap (PATCH /team/swap)</text>
+    <text x="750" y="661" class="font-sans body">• Battle context: initialized player + valid 5-card team</text>
+    <text x="750" y="681" class="font-sans body">• Rewards: match/case checks, idempotent by duel_id</text>
+  </g>
+
+  <!-- AuditLogBuffer -->
+  <g filter="url(#shadow)">
+    <rect x="1124" y="576" width="236" height="136" rx="10" fill="#faf5ff" stroke="#9333ea" stroke-width="1.5"/>
+    <text x="1140" y="598" class="font-sans box-title" fill="#6b21a8">AuditLogBuffer</text>
+    <text x="1140" y="616" class="font-mono body-sm">log_buffer.py</text>
+    <text x="1140" y="637" class="font-sans body">• Thread-safe bounded deque</text>
+    <text x="1140" y="655" class="font-sans body">• Max 1,000 events (FIFO ring)</text>
+    <text x="1140" y="673" class="font-sans body">• Monotonic event_id cursor</text>
+    <text x="1140" y="693" class="font-sans body-sm">INIT · AVATAR · TEAM · REWARD</text>
+  </g>
+
+  <!-- Horizontal arrows in Tier 5 -->
+  <line x1="360" y1="644" x2="342" y2="644" stroke="#0d9488" stroke-width="1.7" marker-end="url(#arrow-teal)"/>
+  <line x1="1104" y1="644" x2="1122" y2="644" stroke="#7c3aed" stroke-width="1.7" marker-end="url(#arrow-purple)"/>
+
+  <!-- Arrows Tier 5 -> Tier 6 -->
+  <line x1="190" y1="712" x2="190" y2="738" stroke="#0d9488" stroke-width="1.7" marker-end="url(#arrow-teal)"/>
+  <text x="200" y="730" class="font-sans arrow-lbl">Startup load</text>
+
+  <line x1="650" y1="712" x2="650" y2="738" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+  <text x="660" y="730" class="font-sans arrow-lbl">Async encrypted reads / atomic writes</text>
+
+  <!-- ==================== TIER 6: PERSISTENCE & STORAGE ==================== -->
+  <!-- Static Catalog Volume -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="740" width="300" height="180" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+    <text x="56" y="763" class="font-sans box-title">Static Catalog Volume (RO)</text>
+
+    <rect x="56" y="776" width="268" height="58" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="70" y="795" class="font-mono sub-title">cards/catalog.json</text>
+    <text x="70" y="812" class="font-sans body-sm">Version 1.0.0 · 20 collectible + 1 Boss</text>
+    <text x="70" y="826" class="font-sans body-sm">Stats, factions &amp; passive skill specs</text>
+
+    <rect x="56" y="846" width="268" height="58" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="70" y="865" class="font-mono sub-title">cards/img/*.jpeg</text>
+    <text x="70" y="882" class="font-sans body-sm">21 static JPEG artworks (~1.8 MiB total)</text>
+    <text x="70" y="896" class="font-sans body-sm">Served from @lru_cache RAM bytes</text>
+  </g>
+
+  <!-- CardsTeamRepository -->
+  <g filter="url(#shadow)">
+    <rect x="360" y="740" width="1000" height="180" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+    <text x="378" y="763" class="font-sans box-title">CardsTeamRepository (repository.py) — Encrypted SQLite WAL &amp; Avatar Storage</text>
+
+    <rect x="1032" y="747" width="312" height="22" rx="11" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+    <text x="1188" y="762" text-anchor="middle" class="font-sans pill-txt" fill="#92400e">Encrypt/Decrypt via security.py (HKDF + AES-GCM)</text>
+
+    <!-- Sub 1: Write Path -->
+    <rect x="378" y="776" width="292" height="128" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="392" y="796" class="font-sans sub-title">SQLite Write Path (_write_lock)</text>
+    <text x="392" y="816" class="font-sans body-sm">• Dedicated write conn + asyncio.Lock</text>
+    <text x="392" y="834" class="font-mono body-sm">• PRAGMA journal_mode = WAL</text>
+    <text x="392" y="852" class="font-mono body-sm">• synchronous=NORMAL, FK=ON</text>
+    <text x="392" y="870" class="font-mono body-sm">• busy_timeout=5000, cache=-16 MiB</text>
+    <text x="392" y="888" class="font-sans body-sm">• Atomic txns: init, team, avatar, reward</text>
+
+    <!-- Sub 2: Read Pool & Schema -->
+    <rect x="684" y="776" width="366" height="128" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="698" y="796" class="font-sans sub-title">4-Conn Read Pool &amp; Encrypted Schema</text>
+    <text x="698" y="816" class="font-sans body-sm">• asyncio.Queue of 4 conns (PRAGMA query_only=ON)</text>
+    <text x="698" y="834" class="font-sans body-sm">• Per-row (nonce, ciphertext) AES-256-GCM + AAD:</text>
+    <text x="698" y="854" class="font-mono mono">  players (user_id PK) · teams (user_id PK)</text>
+    <text x="698" y="872" class="font-mono mono">  owned_cards (instance_id PK, user_id idx)</text>
+    <text x="698" y="890" class="font-mono mono">  processed_rewards (duel_id PK idempotency)</text>
+
+    <!-- Sub 3: Avatar Filesystem -->
+    <rect x="1064" y="776" width="280" height="128" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="1078" y="796" class="font-sans sub-title">Avatar Filesystem (AVATARS_DIR)</text>
+    <text x="1078" y="816" class="font-sans body-sm">• Random UUID filenames (.png / .jpg)</text>
+    <text x="1078" y="834" class="font-sans body-sm">• Strict is_relative_to() traversal guard</text>
+    <text x="1078" y="852" class="font-sans body-sm">• Unlinks new file if DB commit rolls back</text>
+    <text x="1078" y="870" class="font-sans body-sm">• Deletes superseded avatar after commit</text>
+    <text x="1078" y="888" class="font-mono body-sm">• Mounted volume: /app/avatars</text>
+  </g>
+</svg>

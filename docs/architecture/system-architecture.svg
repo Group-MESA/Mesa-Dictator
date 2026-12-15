@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" width="1280" height="820" role="img" aria-label="Monster Tamers Global System Architecture">
+  <defs>
+    <style>
+      .title { font: 700 22px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 13px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #475569; }
+      .zone-title { font: 700 12.5px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #1e293b; letter-spacing: 0.4px; }
+      .svc-title { font: 700 13.5px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #ffffff; }
+      .box-title { font: 700 12.5px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .box-text { font: 400 11.2px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #334155; }
+      .mono { font: 600 10.8px 'JetBrains Mono', 'Fira Code', monospace; fill: #1e293b; }
+      .edge-label { font: 600 10.8px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #334155; }
+      .legend-text { font: 500 11px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #334155; }
+      .pill { font: 700 10px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #ffffff; }
+    </style>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="820" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="30" y="38" class="title">Monster Tamers — Global Microservices Architecture (MESA Group)</text>
+  <text x="30" y="58" class="subtitle">1 Stateless HTTPS Gateway · 5 Internal Microservices · 1 Standalone Frontend · Isolated Encrypted Datastores · Strict Acyclic DAG</text>
+
+  <!-- ZONE 1: External Client / Standalone Frontend -->
+  <rect x="24" y="80" width="212" height="476" rx="10" fill="#fff7ed" stroke="#f97316" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="38" y="102" class="zone-title">EXTERNAL CLIENT ZONE</text>
+  <text x="38" y="118" class="box-text">Outside mesa_backend_net</text>
+
+  <rect x="38" y="142" width="184" height="196" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.8"/>
+  <rect x="38" y="142" width="184" height="30" rx="8" fill="#ea580c"/>
+  <text x="52" y="162" class="svc-title">Frontend (:4173)</text>
+  <text x="50" y="190" class="box-text">SvelteKit 5 + Tailwind v4</text>
+  <text x="50" y="208" class="box-text">• Standalone container</text>
+  <text x="50" y="224" class="box-text">• Zero game logic</text>
+  <text x="50" y="240" class="box-text">• sessionStorage JWT</text>
+  <text x="50" y="256" class="box-text">• DuelStateSnapshot UI</text>
+  <text x="50" y="272" class="box-text">• US-25 active resume</text>
+  <text x="50" y="294" class="mono">Only calls :8443</text>
+  <text x="50" y="312" class="mono">USER appuser (10001)</text>
+
+  <rect x="38" y="362" width="184" height="172" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="50" y="384" class="box-title">External Clients / QA</text>
+  <text x="50" y="404" class="box-text">• Browser (HTTPS/TLS)</text>
+  <text x="50" y="422" class="box-text">• Bruno E2E Suite (30 req)</text>
+  <text x="50" y="440" class="box-text">• Locust Load Generator</text>
+  <text x="50" y="458" class="box-text">  (Web UI :8089)</text>
+  <text x="50" y="480" class="box-text">Verify server cert with:</text>
+  <text x="50" y="498" class="mono">secrets/ca.crt</text>
+  <text x="50" y="518" class="box-text">No direct access to</text>
+  <text x="50" y="530" class="mono">:8001 .. :8005</text>
+
+  <!-- ZONE 2: Backend Docker Compose Network -->
+  <rect x="266" y="80" width="990" height="680" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="284" y="102" class="zone-title">DOCKER COMPOSE NETWORK: mesa_backend_net (Internal HTTPS TLS · Non-Root appuser · Single Uvicorn Worker + uvloop)</text>
+
+  <!-- API Gateway -->
+  <rect x="286" y="150" width="218" height="390" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <rect x="286" y="150" width="218" height="34" rx="8" fill="#0d9488"/>
+  <text x="300" y="172" class="svc-title">API Gateway (:8443)</text>
+  <text x="300" y="202" class="box-title">Single Public Entry Point</text>
+  <text x="300" y="220" class="box-text">• Owner: Antonio</text>
+  <text x="300" y="236" class="box-text">• Stateless (No DB)</text>
+  <text x="300" y="258" class="box-title">Edge Security Pipeline</text>
+  <text x="300" y="276" class="box-text">• Pure ASGI Middleware</text>
+  <text x="300" y="292" class="box-text">• CORS + Security Headers</text>
+  <text x="300" y="308" class="box-text">• Sliding-Window Rate Limit</text>
+  <text x="300" y="324" class="box-text">• RS256 JWT + sub/jti check</text>
+  <text x="300" y="340" class="box-text">• ActiveSessionCache (5s TTL</text>
+  <text x="300" y="354" class="box-text">  + instant logout eviction)</text>
+  <text x="300" y="376" class="box-title">Performance &amp; Audit</text>
+  <text x="300" y="394" class="box-text">• Zero-copy 2xx passthrough</text>
+  <text x="300" y="410" class="box-text">• httpx pool (1000 / 200)</text>
+  <text x="300" y="426" class="box-text">• In-memory AuditLogBuffer</text>
+  <text x="300" y="446" class="mono">GET /internal/logs</text>
+  <rect x="300" y="466" width="190" height="58" rx="6" fill="#ccfbf1" stroke="#0d9488" stroke-width="1"/>
+  <text x="310" y="484" class="box-title">Published Host Port</text>
+  <text x="310" y="500" class="mono">0.0.0.0:8443 -&gt; :8443</text>
+  <text x="310" y="516" class="box-text">Never routes to logger</text>
+
+  <!-- Service 1: Registration -->
+  <rect x="572" y="122" width="320" height="106" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+  <rect x="572" y="122" width="320" height="28" rx="8" fill="#2563eb"/>
+  <text x="584" y="141" class="svc-title">Registration (:8001) · Simone</text>
+  <text x="584" y="168" class="box-text">• Argon2id (19 MiB, t=2) + global pepper</text>
+  <text x="584" y="184" class="box-text">• PBKDF2 KEK → AES-256-GCM user DEK (email)</text>
+  <text x="584" y="200" class="box-text">• Username Bloom Filter + /internal/verify-credentials</text>
+  <text x="584" y="216" class="mono">GET /internal/logs · /internal/bloom-filter</text>
+
+  <!-- Datastore 1: Registration -->
+  <rect x="936" y="122" width="300" height="106" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="950" y="144" class="box-title">Registration Datastores (Isolated)</text>
+  <text x="950" y="164" class="mono">registration.db (SQLite WAL)</text>
+  <text x="950" y="180" class="box-text">  users, argon2 hash, wrapped_dek, enc_email</text>
+  <text x="950" y="200" class="mono">registration-redis (Redis 7.4)</text>
+  <text x="950" y="216" class="box-text">  Canonical username Bloom Filter bitset</text>
+
+  <!-- Service 2: Login -->
+  <rect x="572" y="244" width="320" height="104" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+  <rect x="572" y="244" width="320" height="28" rx="8" fill="#2563eb"/>
+  <text x="584" y="263" class="svc-title">Login (:8002) · Simone</text>
+  <text x="584" y="290" class="box-text">• OAuth2 Password Grant (POST /token)</text>
+  <text x="584" y="306" class="box-text">• Local Bloom pre-check → Registration verify</text>
+  <text x="584" y="322" class="box-text">• RS256 JWT signing (private PEM) + JWKS</text>
+  <text x="584" y="338" class="mono">POST /logout · /internal/sessions/{jti}</text>
+
+  <!-- Datastore 2: Login -->
+  <rect x="936" y="244" width="300" height="104" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="950" y="266" class="box-title">Login Datastore (Isolated)</text>
+  <text x="950" y="288" class="mono">login-redis (Redis 7.4)</text>
+  <text x="950" y="306" class="box-text">  Active sessions (jti TTL = 1800s)</text>
+  <text x="950" y="322" class="box-text">  Revoked jti blacklist + Bloom cache</text>
+  <text x="950" y="338" class="box-text">  Volume: login_redis_data</text>
+
+  <!-- Service 3: Cards & Team -->
+  <rect x="572" y="364" width="320" height="108" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
+  <rect x="572" y="364" width="320" height="28" rx="8" fill="#4f46e5"/>
+  <text x="584" y="383" class="svc-title">Cards &amp; Team (:8003) · Enrico</text>
+  <text x="584" y="410" class="box-text">• 20+1 Catalog &amp; 21 JPEGs cached in RAM</text>
+  <text x="584" y="426" class="box-text">• Faction init (5 Lv.1), Avatars (magic bytes, 2MiB)</text>
+  <text x="584" y="442" class="box-text">• 5-card team validation &amp; reward/stats internal API</text>
+  <text x="584" y="458" class="mono">GET /internal/players/{id}/battle-context</text>
+
+  <!-- Datastore 3: Cards & Team -->
+  <rect x="936" y="364" width="300" height="108" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="950" y="386" class="box-title">Cards &amp; Team Datastores (Isolated)</text>
+  <text x="950" y="406" class="mono">cards_team.db (SQLite WAL + 4-conn pool)</text>
+  <text x="950" y="422" class="box-text">  HKDF-SHA256 + AES-256-GCM per-user blobs</text>
+  <text x="950" y="442" class="mono">cards_team_avatars (FS) + cards/ (RO)</text>
+  <text x="950" y="458" class="box-text">  Encrypted avatar files + static catalog</text>
+
+  <!-- Service 4: Duels -->
+  <rect x="572" y="488" width="320" height="112" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
+  <rect x="572" y="488" width="320" height="28" rx="8" fill="#4f46e5"/>
+  <text x="584" y="507" class="svc-title">Duels (:8004) · Enrico</text>
+  <text x="584" y="534" class="box-text">• 8-stage linear campaign + Boss Gabibbo</text>
+  <text x="584" y="550" class="box-text">• 3v3+2 FSM (match/case), board faction bonus</text>
+  <text x="584" y="566" class="box-text">• 100% guaranteed ESCAPE · DuelStateSnapshot JSON</text>
+  <text x="584" y="582" class="box-text">• US-25 crash recovery on every FSM transition</text>
+
+  <!-- Datastore 4: Duels -->
+  <rect x="936" y="488" width="300" height="112" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="950" y="510" class="box-title">Duels Datastores (Isolated)</text>
+  <text x="950" y="530" class="mono">duels-redis (Redis 7.4 · AOF everysec)</text>
+  <text x="950" y="546" class="box-text">  Encrypted active FSM state (AES-256-GCM)</text>
+  <text x="950" y="566" class="mono">duels.db (SQLite WAL + 4-conn pool)</text>
+  <text x="950" y="582" class="box-text">  Checkpoints, history, highest_unlocked_stage</text>
+
+  <!-- Service 5: Logger (Pull Observability Plane) -->
+  <rect x="330" y="636" width="562" height="106" rx="8" fill="#faf5ff" stroke="#7c3aed" stroke-width="2"/>
+  <rect x="330" y="636" width="562" height="28" rx="8" fill="#7c3aed"/>
+  <text x="344" y="655" class="svc-title">Logger (:8005) · Mario — Periodic Pull Observability Plane (Never Pushed To)</text>
+  <text x="344" y="682" class="box-text">• Background Pull Scheduler polls GET /internal/logs?since_id=N every 5 s across all 5 services</text>
+  <text x="344" y="698" class="box-text">• Authenticates with X-Internal-Service-Token · Persists per-service cursors in MongoDB</text>
+  <text x="344" y="714" class="box-text">• Redacts secrets/passwords/tokens before storage · Exposes /logs &amp; /logs/poll-now</text>
+  <text x="344" y="730" class="mono">Zero incoming calls from Gateway (Acyclic DAG invariant preserved)</text>
+
+  <!-- Datastore 5: Logger MongoDB -->
+  <rect x="936" y="636" width="300" height="106" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="950" y="658" class="box-title">Logger Datastore (Isolated)</text>
+  <text x="950" y="680" class="mono">logger-mongo (MongoDB 8.0.4)</text>
+  <text x="950" y="698" class="box-text">  events collection (unique service+id)</text>
+  <text x="950" y="714" class="box-text">  poll_cursors collection (idempotent pull)</text>
+  <text x="950" y="730" class="box-text">  Least-privilege app user (init script)</text>
+
+  <!-- ARROWS -->
+  <!-- Frontend -> Gateway -->
+  <path d="M 222 244 L 284 244" fill="none" stroke="#0d9488" stroke-width="2.4" marker-end="url(#arr-teal)"/>
+  <text x="252" y="234" text-anchor="middle" class="edge-label">HTTPS</text>
+  <text x="252" y="260" text-anchor="middle" class="edge-label">:8443</text>
+
+  <!-- External Clients -> Gateway -->
+  <path d="M 222 436 L 284 436" fill="none" stroke="#0d9488" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-teal)"/>
+
+  <!-- Gateway -> 4 Services -->
+  <path d="M 504 200 L 538 200 L 538 175 L 570 175" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <path d="M 504 296 L 570 296" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <path d="M 504 390 L 538 390 L 538 418 L 570 418" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <path d="M 504 420 L 528 420 L 528 544 L 570 544" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+
+  <!-- Inter-service DAG edges: login -> registration and duels -> cards_team -->
+  <path d="M 732 244 L 732 230" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <rect x="740" y="226" width="142" height="18" rx="3" fill="#dbeafe"/>
+  <text x="745" y="239" class="edge-label">Bloom + Verify (TLS)</text>
+
+  <path d="M 732 488 L 732 474" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <rect x="740" y="470" width="148" height="18" rx="3" fill="#e0e7ff"/>
+  <text x="745" y="483" class="edge-label">Context + Reward (TLS)</text>
+
+  <!-- Service -> Datastore arrows -->
+  <path d="M 892 175 L 934 175" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <path d="M 892 296 L 934 296" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <path d="M 892 418 L 934 418" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <path d="M 892 544 L 934 544" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <path d="M 892 689 L 934 689" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#arr-purple)"/>
+
+  <!-- Logger Pull Arrows (dashed purple) -->
+  <!-- Logger -> Gateway -->
+  <path d="M 395 636 L 395 542" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-purple)"/>
+  <rect x="330" y="578" width="132" height="20" rx="4" fill="#f3e8ff" stroke="#c4b5fd"/>
+  <text x="338" y="592" class="edge-label">PULL /internal/logs</text>
+
+  <!-- Logger -> 4 internal services bus -->
+  <path d="M 552 636 L 552 152 L 570 152" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-purple)"/>
+  <path d="M 552 276 L 570 276" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-purple)"/>
+  <path d="M 552 396 L 570 396" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-purple)"/>
+  <path d="M 552 520 L 570 520" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-purple)"/>
+
+  <!-- Footer Legend -->
+  <rect x="24" y="772" width="1232" height="34" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <line x1="42" y1="789" x2="72" y2="789" stroke="#0d9488" stroke-width="2.4"/>
+  <text x="80" y="793" class="legend-text">Public HTTPS (:8443)</text>
+
+  <line x1="230" y1="789" x2="260" y2="789" stroke="#2563eb" stroke-width="2"/>
+  <text x="268" y="793" class="legend-text">Internal HTTPS + X-Internal-Service-Token (DAG)</text>
+
+  <line x1="560" y1="789" x2="590" y2="789" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 3"/>
+  <text x="598" y="793" class="legend-text">Periodic Pull Audit Ingestion (every 5s)</text>
+
+  <line x1="852" y1="789" x2="882" y2="789" stroke="#475569" stroke-width="1.8"/>
+  <text x="890" y="793" class="legend-text">Private Service-Owned Datastore (Zero Shared DB)</text>
+</svg>

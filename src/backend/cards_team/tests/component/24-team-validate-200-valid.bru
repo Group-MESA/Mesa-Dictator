@@ -1,0 +1,39 @@
+meta {
+  name: 24-team-validate-200-valid
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{base_url}}/team/validate
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "card_instance_ids": [
+      "{{starter_1}}",
+      "{{starter_2}}",
+      "{{starter_3}}",
+      "{{starter_4}}",
+      "{{starter_5}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns valid true", function () {
+    const body = res.getBody();
+    expect(body.valid).to.equal(true);
+    expect(body.reason).to.equal(null);
+  });
+}

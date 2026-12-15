@@ -1,0 +1,40 @@
+# Standalone Docker Compose for running the Locust Web UI against the API Gateway.
+#
+# Usage (from the repository root, with the backend stack already running):
+#   docker compose -f tests/system/locust/compose.yaml up
+#
+# Or from tests/system/locust/:
+#   docker compose up
+#
+# Then open http://localhost:8089 in your browser.
+#
+# If your repository directory is not named 'ase-mesa', override BACKEND_NETWORK:
+#   BACKEND_NETWORK=<project>_mesa_backend_net docker compose -f tests/system/locust/compose.yaml up
+
+services:
+  locust:
+    image: locustio/locust:2.48.0
+    ports:
+      - "8089:8089"
+    environment:
+      GATEWAY_BASE_URL: https://gateway:8443
+      CA_CERT_PATH: /mnt/secrets/ca.crt
+    volumes:
+      - ./locustfile.py:/mnt/locust/locustfile.py:ro
+      - ../../../secrets/ca.crt:/mnt/secrets/ca.crt:ro
+    command:
+      - "-f"
+      - "/mnt/locust/locustfile.py"
+      - "--host"
+      - "https://gateway:8443"
+    networks:
+      - mesa_backend_net
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+networks:
+  mesa_backend_net:
+    external: true
+    name: ${BACKEND_NETWORK:-ase-mesa_mesa_backend_net}

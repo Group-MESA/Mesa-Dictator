@@ -1,0 +1,28 @@
+meta {
+  name: 25-history-detail-200
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{base_url}}/duels/history/{{duel_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns detailed encounter stats and combat log", function () {
+    const body = res.getBody();
+    expect(body.duel_id).to.equal(bru.getVar("duel_id"));
+    expect(body.total_damage_dealt).to.be.greaterThan(0);
+    expect(body.combat_log).to.be.an("array").and.not.empty;
+  });
+}

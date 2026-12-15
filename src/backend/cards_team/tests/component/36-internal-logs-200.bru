@@ -1,0 +1,32 @@
+meta {
+  name: 36-internal-logs-200
+  type: http
+  seq: 36
+}
+
+get {
+  url: {{base_url}}/internal/logs?since_id=0&limit=50
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns cursor and buffered audit events", function () {
+    const body = res.getBody();
+    expect(body.next_cursor).to.be.a("number").and.at.least(1);
+    expect(body.events).to.be.an("array").and.not.empty;
+    const types = body.events.map((ev) => ev.event_type);
+    expect(types).to.include("PLAYER_INITIALIZED");
+    expect(types).to.include("AVATAR_UPDATED");
+    expect(types).to.include("TEAM_UPDATED");
+    expect(types).to.include("REWARD_GRANTED");
+  });
+}

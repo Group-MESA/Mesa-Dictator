@@ -1,0 +1,25 @@
+meta {
+  name: 24-history-detail-404-not-found
+  type: http
+  seq: 24
+}
+
+get {
+  url: {{base_url}}/duels/history/77777777-7777-4777-8777-777777777777
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("error code is DUEL_NOT_FOUND", function () {
+    expect(res.getBody().error.code).to.equal("DUEL_NOT_FOUND");
+  });
+}

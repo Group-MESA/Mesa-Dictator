@@ -1,0 +1,40 @@
+meta {
+  name: 19-team-put-200
+  type: http
+  seq: 19
+}
+
+put {
+  url: {{base_url}}/api/v1/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "card_instance_ids": [
+      "{{starter_1}}",
+      "{{starter_2}}",
+      "{{starter_3}}",
+      "{{starter_4}}",
+      "{{starter_5}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("saves valid 5-card battle team", function () {
+    const body = res.getBody();
+    expect(body.valid).to.equal(true);
+    expect(body.size).to.equal(5);
+    expect(body.cards).to.be.an("array").with.lengthOf(5);
+  });
+}

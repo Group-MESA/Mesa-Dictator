@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 945" width="1440" height="945" role="img" aria-labelledby="title desc">
+  <title id="title">Monster Tamers — Duels Microservice Architecture and Combat FSM</title>
+  <desc id="desc">Internal component architecture, dual Redis/SQLite encrypted persistence, cards_team integration, and finite state machine lifecycle for the duels microservice.</desc>
+
+  <defs>
+    <style>
+      .sans { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+      .h1 { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .h1-sub { font-size: 12px; font-weight: 500; fill: #475569; }
+      .band-title { font-size: 13px; font-weight: 700; fill: #334155; letter-spacing: 0.4px; }
+      .box-title { font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .box-sub { font-size: 11px; font-weight: 600; fill: #475569; }
+      .body { font-size: 11.2px; font-weight: 400; fill: #1e293b; }
+      .body-sm { font-size: 10.5px; font-weight: 400; fill: #334155; }
+      .code { font-size: 10.8px; font-weight: 500; fill: #0f172a; }
+      .code-sm { font-size: 10px; font-weight: 500; fill: #1e293b; }
+      .badge { font-size: 10px; font-weight: 700; fill: #ffffff; }
+      .edge-label { font-size: 10.2px; font-weight: 600; fill: #334155; }
+      .edge-label-red { font-size: 10.2px; font-weight: 700; fill: #be123c; }
+      .edge-label-green { font-size: 10.2px; font-weight: 700; fill: #047857; }
+      .edge-label-purple { font-size: 10.2px; font-weight: 700; fill: #7e22ce; }
+    </style>
+
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0891b2"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9333ea"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="0" y="0" width="1440" height="945" fill="#ffffff"/>
+
+  <!-- Header Banner (Clean White) -->
+  <text x="24" y="30" class="sans h1">Monster Tamers — Duels Microservice Architecture &amp; Combat FSM</text>
+  <text x="24" y="50" class="sans h1-sub">src/backend/duels  |  HTTPS :8004 (FastAPI + Uvicorn uvloop/httptools)  |  Per-User HKDF-SHA256 + AES-256-GCM  |  US-17..US-25</text>
+  <rect x="1216" y="18" width="204" height="28" rx="14" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.2"/>
+  <text x="1318" y="36" text-anchor="middle" class="sans edge-label" fill="#3730a3">HTTPS :8004 · US-25 Crash-Safe</text>
+
+  <!-- ======================================================================= -->
+  <!-- TOP BAND: INTERNAL COMPONENT ARCHITECTURE                               -->
+  <!-- ======================================================================= -->
+  <rect x="16" y="72" width="1408" height="464" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="32" y="95" class="sans band-title">1. INTERNAL MICROSERVICE ARCHITECTURE &amp; DATA FLOW</text>
+
+  <!-- ==================== COLUMN 1: CALLERS & SECURITY ==================== -->
+  <!-- API Gateway -->
+  <rect x="32" y="110" width="218" height="94" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" filter="url(#shadow)"/>
+  <rect x="32" y="110" width="218" height="26" rx="8" fill="#334155"/>
+  <rect x="32" y="128" width="218" height="8" fill="#334155"/>
+  <text x="44" y="127" class="sans badge">API GATEWAY  (gateway :8443)</text>
+  <text x="44" y="154" class="sans body">• Public reverse proxy over TLS</text>
+  <text x="44" y="172" class="sans body">• Forwards RS256 Bearer JWT</text>
+  <text x="44" y="190" class="sans body">• Propagates X-Request-ID</text>
+
+  <!-- Security & Crypto -->
+  <rect x="32" y="224" width="218" height="184" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.5" filter="url(#shadow)"/>
+  <rect x="32" y="224" width="218" height="26" rx="8" fill="#7e22ce"/>
+  <rect x="32" y="242" width="218" height="8" fill="#7e22ce"/>
+  <text x="44" y="241" class="sans badge">SECURITY &amp; CRYPTO  (security.py)</text>
+  <text x="44" y="268" class="sans body">• RS256 JWT verify (sub/exp/iat)</text>
+  <text x="44" y="285" class="sans body-sm">  Cached RSA public key PEM</text>
+  <text x="44" y="305" class="sans body">• X-Internal-Service-Token</text>
+  <text x="44" y="322" class="sans body-sm">  hmac.compare_digest guard</text>
+  <text x="44" y="342" class="sans body">• Per-user HKDF-SHA256</text>
+  <text x="44" y="359" class="sans body-sm">  info=b"duels_v1", lru_cache(4096)</text>
+  <text x="44" y="379" class="sans body">• AES-256-GCM (12B nonce)</text>
+  <text x="44" y="396" class="mono code-sm">  AAD: duels:{tbl}:{uid}:{id}</text>
+
+  <!-- Logger Service -->
+  <rect x="32" y="428" width="218" height="92" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" filter="url(#shadow)"/>
+  <rect x="32" y="428" width="218" height="26" rx="8" fill="#334155"/>
+  <rect x="32" y="446" width="218" height="8" fill="#334155"/>
+  <text x="44" y="445" class="sans badge">LOGGER SERVICE  (logger :8005)</text>
+  <text x="44" y="472" class="sans body">• Periodic pull every 5s (HTTPS)</text>
+  <text x="44" y="490" class="sans body">• Cursor-based incremental poll</text>
+  <text x="44" y="508" class="sans body">• Auth: X-Internal-Service-Token</text>
+
+  <!-- ==================== COLUMN 2: FASTAPI ROUTES ==================== -->
+  <rect x="290" y="110" width="316" height="410" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="290" y="110" width="316" height="28" rx="8" fill="#1d4ed8"/>
+  <rect x="290" y="130" width="316" height="8" fill="#1d4ed8"/>
+  <text x="302" y="128" class="sans badge">HTTPS :8004  —  FASTAPI &amp; ROUTES (main.py / routes.py)</text>
+
+  <!-- Middleware box -->
+  <rect x="304" y="148" width="288" height="58" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+  <text x="314" y="165" class="sans box-title">HTTP Middleware &amp; Error Mapping</text>
+  <text x="314" y="181" class="sans body-sm">HSTS, nosniff, DENY, no-store, X-Request-ID</text>
+  <text x="314" y="196" class="sans body-sm">Unified JSON ErrorResponse (match status_code)</text>
+
+  <!-- Player REST routes box -->
+  <rect x="304" y="216" width="288" height="196" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+  <text x="314" y="233" class="sans box-title">Player &amp; Health Endpoints</text>
+  <text x="314" y="252" class="mono code">GET  /health</text>
+  <text x="480" y="252" class="sans body-sm">SQLite + Redis ping</text>
+  <text x="314" y="272" class="mono code">GET  /encounters</text>
+  <text x="480" y="272" class="sans body-sm">8 stages + unlock</text>
+  <text x="314" y="292" class="mono code">POST /duels</text>
+  <text x="480" y="292" class="sans body-sm">Start 3+2 duel</text>
+  <text x="314" y="312" class="mono code">GET  /duels/active</text>
+  <text x="480" y="312" class="sans body-sm">US-25 recovery</text>
+  <text x="314" y="332" class="mono code">GET  /duels/{id}</text>
+  <text x="480" y="332" class="sans body-sm">Active or history</text>
+  <text x="314" y="352" class="mono code">POST /duels/{id}/action</text>
+  <text x="480" y="352" class="sans body-sm">FSM turn action</text>
+  <text x="314" y="372" class="mono code">GET  /duels/history</text>
+  <text x="480" y="372" class="sans body-sm">Bounded list</text>
+  <text x="314" y="392" class="mono code">GET  /duels/history/{id}</text>
+  <text x="480" y="392" class="sans body-sm">Full combat log</text>
+
+  <!-- Internal Logs + Buffer -->
+  <rect x="304" y="422" width="288" height="86" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+  <text x="314" y="439" class="sans box-title">Internal Audit Log Pull (log_buffer.py)</text>
+  <text x="314" y="456" class="mono code-sm">GET /internal/logs?since_id=0&amp;limit=200</text>
+  <text x="314" y="473" class="sans body-sm">AuditLogBuffer: thread-safe deque(maxlen=1000)</text>
+  <text x="314" y="490" class="sans body-sm">STARTED · TURN_ACTION · FINISHED · UNLOCKED</text>
+
+  <!-- ==================== COLUMN 3: SERVICE & GAME ENGINE ==================== -->
+  <!-- DuelsService -->
+  <rect x="644" y="110" width="328" height="148" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="644" y="110" width="328" height="26" rx="8" fill="#4338ca"/>
+  <rect x="644" y="128" width="328" height="8" fill="#4338ca"/>
+  <text x="656" y="127" class="sans badge">DUELS SERVICE  (service.py)</text>
+  <text x="656" y="153" class="sans body">• Per-user asyncio.Lock (_user_locks[user_id])</text>
+  <text x="656" y="171" class="sans body">• Guards: 1 active duel, stage &lt;= highest_unlocked</text>
+  <text x="656" y="189" class="sans body">• Validates exact 5-card split (3 active + 2 reserve)</text>
+  <text x="656" y="207" class="sans body">• GameOver: CSPRNG reward, unlock stage+1, archive</text>
+  <text x="656" y="225" class="sans body">• Returns DuelStateSnapshot &amp; records audit logs</text>
+  <text x="656" y="244" class="sans body-sm">  Zero-trust owner check (owner_id == claims["sub"])</text>
+
+  <!-- FSM & Combat Engine -->
+  <rect x="644" y="276" width="328" height="132" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="644" y="276" width="328" height="26" rx="8" fill="#b45309"/>
+  <rect x="644" y="294" width="328" height="8" fill="#b45309"/>
+  <text x="656" y="293" class="sans badge">FSM &amp; COMBAT ENGINE  (fsm.py + combat.py)</text>
+  <text x="656" y="319" class="sans body">• match ... case dispatch: ATTACK, SWAP, CHOOSE, ESCAPE</text>
+  <text x="656" y="337" class="sans body">• Board Charisma sum + Homogeneous Faction (+5%)</text>
+  <text x="656" y="355" class="sans body">• Lv.3 &amp; Boss Passives: PROPAGANDA, FASCIO,</text>
+  <text x="656" y="372" class="sans body-sm">  ORDINE_227 (&lt;=50% HP), GUERRA_DI_POPOLO, SPLASH</text>
+  <text x="656" y="392" class="sans body">• Deterministic AI turn + automatic reserve promotion</text>
+
+  <!-- Campaigns & Catalog -->
+  <rect x="644" y="424" width="328" height="96" rx="8" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5" filter="url(#shadow)"/>
+  <rect x="644" y="424" width="328" height="26" rx="8" fill="#0e7490"/>
+  <rect x="644" y="442" width="328" height="8" fill="#0e7490"/>
+  <text x="656" y="441" class="sans badge">CAMPAIGNS &amp; CATALOG  (campaigns.py + catalog.py)</text>
+  <text x="656" y="467" class="sans body">• 8 Linear Stages: stage_1..stage_7 + stage_8 Boss</text>
+  <text x="656" y="485" class="sans body">• cards/catalog.json: 20 collectible + gabibbo (Lv.4)</text>
+  <text x="656" y="503" class="sans body">• CSPRNG roll_reward_card (excludes non-obtainable)</text>
+
+  <!-- ==================== COLUMN 4: EXTERNAL & STORAGE ==================== -->
+  <!-- CardsTeamClient -->
+  <rect x="1014" y="110" width="394" height="122" rx="8" fill="#ecfeff" stroke="#0891b2" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="1014" y="110" width="394" height="26" rx="8" fill="#0e7490"/>
+  <rect x="1014" y="128" width="394" height="8" fill="#0e7490"/>
+  <text x="1026" y="127" class="sans badge">CARDS_TEAM CLIENT  (cards_client.py  -&gt;  cards_team :8003)</text>
+  <text x="1026" y="153" class="sans body">• Async HTTPS (httpx, CA-verified TLS, pool 500/100)</text>
+  <text x="1026" y="171" class="sans body">• Authenticated via X-Internal-Service-Token</text>
+  <text x="1026" y="191" class="mono code">GET  /internal/players/{id}/battle-context</text>
+  <text x="1026" y="209" class="mono code">POST /internal/players/{id}/rewards</text>
+  <text x="1026" y="224" class="sans body-sm">  Structural match on HTTP status + JSON body</text>
+
+  <!-- DuelsRepository -->
+  <rect x="1014" y="248" width="394" height="272" rx="8" fill="#f8fafc" stroke="#0f172a" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="1014" y="248" width="394" height="26" rx="8" fill="#0f172a"/>
+  <rect x="1014" y="266" width="394" height="8" fill="#0f172a"/>
+  <text x="1026" y="265" class="sans badge">DUELS REPOSITORY  (repository.py)  —  US-25 DUAL PERSISTENCE</text>
+
+  <!-- Redis box -->
+  <rect x="1028" y="284" width="366" height="90" rx="6" fill="#fff1f2" stroke="#e11d48" stroke-width="1.4"/>
+  <text x="1038" y="302" class="sans box-title" fill="#9f1239">duels-redis :6379  (AOF appendfsync everysec)</text>
+  <text x="1038" y="320" class="mono code-sm">MSET duel:{duel_id} &lt;AES-GCM JSON&gt;, active_duel:{uid} {id}</text>
+  <text x="1038" y="338" class="sans body-sm">• Primary hot read cache for active duels</text>
+  <text x="1038" y="355" class="sans body-sm">• Best-effort write/delete; failures fall back to SQLite</text>
+  <text x="1038" y="369" class="sans body-sm">• Auto-healed from SQLite checkpoint on miss/restart</text>
+
+  <!-- SQLite box -->
+  <rect x="1028" y="396" width="366" height="114" rx="6" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/>
+  <text x="1038" y="414" class="sans box-title" fill="#065f46">SQLite duels.db  (WAL + 1 Writer / 4 Read-Pool)</text>
+  <text x="1038" y="431" class="sans body-sm">• WAL, synchronous=NORMAL, 4 query_only readers</text>
+  <text x="1038" y="448" class="mono code-sm">• active_duels_checkpoint (user_id PK, enc blob)</text>
+  <text x="1038" y="465" class="mono code-sm">• player_progress (highest_unlocked, completed)</text>
+  <text x="1038" y="482" class="mono code-sm">• duel_history (user_id, finished_at DESC)</text>
+  <text x="1038" y="499" class="sans body-sm">• Atomic finalize_duel: history + progress + del ckpt</text>
+
+  <!-- ==================== TOP BAND ARROWS ==================== -->
+  <!-- Gateway -> Routes -->
+  <line x1="250" y1="158" x2="290" y2="158" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="255" y="149" class="sans edge-label">HTTPS</text>
+
+  <!-- Security -> Routes (dashed auth guard) -->
+  <line x1="250" y1="305" x2="290" y2="305" stroke="#9333ea" stroke-width="1.7" stroke-dasharray="4,3" marker-end="url(#arrow-purple)"/>
+  <text x="257" y="297" class="sans edge-label-purple">Auth</text>
+
+  <!-- Logger -> Internal Logs -->
+  <line x1="250" y1="470" x2="304" y2="470" stroke="#475569" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="256" y="462" class="sans edge-label">Pull</text>
+
+  <!-- Routes -> DuelsService -->
+  <line x1="606" y1="184" x2="642" y2="184" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <!-- DuelsService -> AuditLogBuffer (dashed down-left cleanly along gap) -->
+  <path d="M 644 240 L 624 240 L 624 466 L 594 466" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arrow-slate)"/>
+
+  <!-- DuelsService <-> FSM/Combat -->
+  <line x1="808" y1="258" x2="808" y2="274" stroke="#475569" stroke-width="2" marker-end="url(#arrow-slate)"/>
+
+  <!-- FSM/Combat -> Campaigns/Catalog -->
+  <line x1="808" y1="408" x2="808" y2="422" stroke="#0891b2" stroke-width="1.8" marker-end="url(#arrow-cyan)"/>
+
+  <!-- DuelsService -> CardsTeamClient -->
+  <line x1="972" y1="168" x2="1012" y2="168" stroke="#0891b2" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+  <text x="975" y="160" class="sans edge-label">HTTPS</text>
+
+  <!-- DuelsService -> DuelsRepository -->
+  <path d="M 972 220 L 993 220 L 993 340 L 1012 340" fill="none" stroke="#0f172a" stroke-width="2" marker-end="url(#arrow-slate)"/>
+
+  <!-- Redis <-> SQLite Fallback/Heal arrow -->
+  <line x1="1211" y1="374" x2="1211" y2="394" stroke="#059669" stroke-width="1.8" marker-start="url(#arrow-red)" marker-end="url(#arrow-green)"/>
+  <text x="1222" y="388" class="sans edge-label-green">Fallback &amp; Redis Heal</text>
+
+  <!-- ======================================================================= -->
+  <!-- BOTTOM BAND: DUEL FINITE STATE MACHINE (FSM)                            -->
+  <!-- ======================================================================= -->
+  <rect x="16" y="548" width="1408" height="382" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="32" y="571" class="sans band-title">2. DUEL FINITE STATE MACHINE  (fsm.py + combat.py)  —  PERSISTED ON EVERY TRANSITION</text>
+
+  <!-- Start dot -->
+  <circle cx="54" cy="702" r="9" fill="#0f172a"/>
+  <line x1="63" y1="702" x2="114" y2="702" stroke="#0f172a" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="68" y="684" text-anchor="middle" class="mono code-sm">POST /duels</text>
+
+  <!-- State: Setup -->
+  <rect x="116" y="652" width="164" height="100" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="198" y="674" text-anchor="middle" class="sans box-title">Setup</text>
+  <line x1="128" y1="682" x2="268" y2="682" stroke="#c7d2fe" stroke-width="1"/>
+  <text x="128" y="699" class="sans body-sm">• Check stage unlocked</text>
+  <text x="128" y="715" class="sans body-sm">• Validate 3 active + 2 res</text>
+  <text x="128" y="731" class="sans body-sm">• Spawn enemy 3+2 team</text>
+  <text x="128" y="745" class="sans body-sm">• Calc initial board stats</text>
+
+  <!-- Setup -> PlayerTurn -->
+  <line x1="280" y1="702" x2="352" y2="702" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="316" y="693" text-anchor="middle" class="mono code-sm">INIT_DONE</text>
+
+  <!-- State: PlayerTurn -->
+  <rect x="354" y="636" width="232" height="132" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2" filter="url(#shadow)"/>
+  <text x="470" y="658" text-anchor="middle" class="sans box-title" fill="#1e3a8a">PlayerTurn</text>
+  <line x1="368" y1="666" x2="572" y2="666" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="368" y="684" class="sans body-sm">match (fsm_state, payload):</text>
+  <text x="368" y="702" class="mono code-sm">• ATTACK(attacker, slot 0..2)</text>
+  <text x="368" y="720" class="mono code-sm">• SWAP_CARD(out_id, in_id)</text>
+  <text x="368" y="738" class="mono code-sm">• ESCAPE  (100% guaranteed)</text>
+  <text x="368" y="756" class="sans body-sm">State saved to SQLite + Redis</text>
+
+  <!-- PlayerTurn -> Resolve Combat -->
+  <line x1="586" y1="702" x2="662" y2="702" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="624" y="693" text-anchor="middle" class="mono code-sm">ATTACK /</text>
+  <text x="624" y="718" text-anchor="middle" class="mono code-sm">SWAP_CARD</text>
+
+  <!-- Phase: Resolve Combat & AI Turn -->
+  <rect x="664" y="624" width="302" height="156" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" stroke-dasharray="6,3" filter="url(#shadow)"/>
+  <text x="815" y="646" text-anchor="middle" class="sans box-title" fill="#92400e">Resolve Combat &amp; AI Turn</text>
+  <line x1="678" y1="654" x2="952" y2="654" stroke="#fde68a" stroke-width="1"/>
+  <text x="678" y="672" class="sans body-sm">1. Apply ATTACK or SWAP + recalc board stats</text>
+  <text x="678" y="689" class="sans body-sm">2. Player end-of-turn passives (GUERRA_DI_POPOLO)</text>
+  <text x="678" y="706" class="sans body-sm">3. If enemy alive == 0  -&gt;  GameOver (win)</text>
+  <text x="678" y="723" class="sans body-sm">4. Auto-promote alive enemy reserves to KO slots</text>
+  <text x="678" y="740" class="sans body-sm">5. AI max-ATK attacks min-HP player + passives</text>
+  <text x="678" y="756" class="sans body-sm">   (SPLASH_SUPREMO 8 dmg/heal, GUERRA_POPOLO)</text>
+  <text x="678" y="772" class="sans body-sm">6. Check win / loss / player pending_replacements</text>
+
+  <!-- Loop back: Resolve Combat -> PlayerTurn (top rail) -->
+  <path d="M 813 624 L 813 598 L 470 598 L 470 634" fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <rect x="525" y="586" width="236" height="18" rx="4" fill="#ffffff"/>
+  <text x="643" y="599" text-anchor="middle" class="sans edge-label">Both alive &amp; pending == 0  -&gt;  turn += 1</text>
+
+  <!-- Resolve Combat -> WaitReplacement (down) -->
+  <line x1="813" y1="780" x2="813" y2="812" stroke="#9333ea" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <text x="822" y="801" class="sans edge-label-purple">KO active &amp; reserve alive (pending &gt; 0)</text>
+
+  <!-- State: WaitReplacement -->
+  <rect x="668" y="814" width="292" height="72" rx="10" fill="#faf5ff" stroke="#9333ea" stroke-width="2" filter="url(#shadow)"/>
+  <text x="814" y="835" text-anchor="middle" class="sans box-title" fill="#581c87">WaitReplacement</text>
+  <line x1="682" y1="842" x2="946" y2="842" stroke="#e9d5ff" stroke-width="1"/>
+  <text x="682" y="859" class="mono code-sm">• CHOOSE_CARD(in_id) [stay if pending &gt; 1]</text>
+  <text x="682" y="876" class="mono code-sm">• ESCAPE             [100% guaranteed]</text>
+
+  <!-- WaitReplacement -> PlayerTurn (left & up) -->
+  <path d="M 668 850 L 500 850 L 500 770" fill="none" stroke="#9333ea" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+  <rect x="508" y="834" width="162" height="34" rx="4" fill="#ffffff"/>
+  <text x="589" y="848" text-anchor="middle" class="sans edge-label-purple">CHOOSE_CARD (pending=0)</text>
+  <text x="589" y="863" text-anchor="middle" class="sans edge-label-purple">turn += 1</text>
+
+  <!-- State: GameOver (terminal double border) -->
+  <rect x="1084" y="632" width="320" height="142" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2.2" filter="url(#shadow)"/>
+  <rect x="1089" y="637" width="310" height="132" rx="7" fill="none" stroke="#34d399" stroke-width="1"/>
+  <text x="1244" y="657" text-anchor="middle" class="sans box-title" fill="#064e3b">GameOver  (Terminal State)</text>
+  <line x1="1102" y1="665" x2="1386" y2="665" stroke="#a7f3d0" stroke-width="1"/>
+  <text x="1102" y="683" class="mono code-sm">outcome: "win" | "loss" | "escaped"</text>
+  <text x="1102" y="701" class="sans body-sm">• On win: CSPRNG reward roll + unlock stage+1</text>
+  <text x="1102" y="718" class="sans body-sm">• POST cards_team /internal/players/{id}/rewards</text>
+  <text x="1102" y="735" class="sans body-sm">• SQLite tx: insert history, upsert progress, del ckpt</text>
+  <text x="1102" y="752" class="sans body-sm">• Clear Redis keys (duel:{id}, active_duel:{uid})</text>
+
+  <!-- Resolve Combat -> GameOver (win & loss) -->
+  <line x1="966" y1="674" x2="1082" y2="674" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="1024" y="666" text-anchor="middle" class="sans edge-label-green">enemy_alive == 0</text>
+  <text x="1024" y="688" text-anchor="middle" class="sans edge-label-green">(win)</text>
+
+  <line x1="966" y1="734" x2="1082" y2="734" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <text x="1024" y="726" text-anchor="middle" class="sans edge-label-red">player_alive == 0</text>
+  <text x="1024" y="748" text-anchor="middle" class="sans edge-label-red">(loss)</text>
+
+  <!-- ESCAPE from WaitReplacement -> GameOver -->
+  <path d="M 960 850 L 1205 850 L 1205 776" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-red)"/>
+  <text x="1082" y="843" text-anchor="middle" class="sans edge-label-red">ESCAPE (outcome = escaped, no reward)</text>
+
+  <!-- ESCAPE from PlayerTurn -> GameOver (clean bottom track) -->
+  <path d="M 420 768 L 420 908 L 1272 908 L 1272 776" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-red)"/>
+  <rect x="760" y="897" width="290" height="18" rx="4" fill="#ffffff"/>
+  <text x="905" y="910" text-anchor="middle" class="sans edge-label-red">ESCAPE from PlayerTurn (100% guaranteed, no reward)</text>
+
+  <!-- Combat Math Callout Box (bottom-left empty area) -->
+  <rect x="32" y="794" width="366" height="122" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="44" y="813" class="sans box-title">Combat Formulas  (combat.py)</text>
+  <line x1="44" y1="820" x2="386" y2="820" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="837" class="mono code-sm">atk% = Σ(charisma) + faction_atk + aura_atk + low_hp</text>
+  <text x="44" y="854" class="mono code-sm">def% = Σ(charisma) + faction_def + aura_def</text>
+  <text x="44" y="871" class="mono code-sm">eff  = max(1, round(base * (1 + pct / 100)))</text>
+  <text x="44" y="888" class="mono code-sm">dmg  = max(1, round(eff_atk - 0.5 * eff_def))</text>
+  <text x="44" y="906" class="sans body-sm">Faction Bonus: +5% ATK (DX) / +5% DEF (SX) iff homogeneous</text>
+</svg>

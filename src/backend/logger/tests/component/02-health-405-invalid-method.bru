@@ -1,0 +1,25 @@
+meta {
+  name: 02-health-405-invalid-method
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 405", function () {
+    expect(res.getStatus()).to.equal(405);
+  });
+
+  test("error payload reports METHOD_NOT_ALLOWED", function () {
+    const body = res.getBody();
+    expect(body).to.be.an("object");
+    expect(body.error).to.be.an("object");
+    expect(body.error.code).to.equal("METHOD_NOT_ALLOWED");
+    expect(body.error.message).to.be.a("string").and.not.be.empty;
+  });
+}

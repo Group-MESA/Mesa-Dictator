@@ -1,0 +1,29 @@
+meta {
+  name: 09-auth-register-409-duplicate
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url}}/api/v1/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{test_username}}",
+    "password": "{{test_password}}",
+    "email": "{{test_username}}@example.com"
+  }
+}
+
+tests {
+  test("status is 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+
+  test("returns USERNAME_ALREADY_EXISTS", function () {
+    expect(res.getBody().error.code).to.equal("USERNAME_ALREADY_EXISTS");
+  });
+}

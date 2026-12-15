@@ -1,0 +1,14 @@
+# Hardened MongoDB 8 image for logger-mongo (runs as non-root `user: mongodb`).
+FROM mongo:8
+
+# Patch OS packages (e.g. glibc) and strip unused Go/JS tools that carry CVEs
+# (container already runs as `mongodb`, so `gosu`, `js-yaml`, and CLI dump tools are unused).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /opt/js-yaml /js-yaml.js /usr/local/bin/gosu \
+       /usr/bin/bsondump /usr/bin/mongodump /usr/bin/mongoexport \
+       /usr/bin/mongofiles /usr/bin/mongoimport /usr/bin/mongorestore \
+       /usr/bin/mongostat /usr/bin/mongotop
+
+USER mongodb

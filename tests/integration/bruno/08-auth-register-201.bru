@@ -1,0 +1,38 @@
+meta {
+  name: 08-auth-register-201
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/api/v1/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{test_username}}",
+    "password": "{{test_password}}",
+    "email": "{{test_username}}@example.com"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("user_id", res.getBody().user_id);
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("creates new account and returns user_id", function () {
+    const body = res.getBody();
+    expect(body.username).to.equal(bru.getVar("test_username"));
+    expect(body.user_id).to.be.a("string").and.not.empty;
+    expect(body.created_at).to.be.a("string");
+  });
+}

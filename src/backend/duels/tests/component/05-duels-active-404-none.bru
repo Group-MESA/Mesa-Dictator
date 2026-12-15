@@ -1,0 +1,25 @@
+meta {
+  name: 05-duels-active-404-none
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/duels/active
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("error code is NO_ACTIVE_DUEL", function () {
+    expect(res.getBody().error.code).to.equal("NO_ACTIVE_DUEL");
+  });
+}

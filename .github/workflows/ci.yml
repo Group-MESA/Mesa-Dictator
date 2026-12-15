@@ -1,0 +1,180 @@
+name: CI & Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    name: Code Quality & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python stack & test tooling
+        run: |
+          uv venv --clear --python 3.12 /tmp/ci-venv
+          uv pip install --python /tmp/ci-venv/bin/python -r requirements-common.txt pytest==9.2.0 ruff==0.17.6
+          echo "/tmp/ci-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Run Ruff lint and format checks
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run unit tests per service & offline system tests
+        run: |
+          for svc in gateway registration login cards_team duels logger; do
+            echo "=== Unit tests: ${svc} ==="
+            pytest "src/backend/${svc}/tests/unit"
+          done
+          echo "=== Offline system tests ==="
+          pytest -m "not live" tests/system
+
+  security-checks:
+    name: Security Checks (Bandit, pip-audit & Trivy)
+    runs-on: ubuntu-latest
+    needs: [unit-tests]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install security tooling
+        run: |
+          uv venv --clear --python 3.12 /tmp/ci-venv
+          uv pip install --python /tmp/ci-venv/bin/python bandit==1.9.4 pip-audit==2.10.1
+          echo "/tmp/ci-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Run Bandit static security analysis
+        run: |
+          bandit -r src/backend/*/app -ll -ii
+
+      - name: Run pip-audit on shared and per-service requirements
+        run: |
+          echo "=== Auditing requirements-common.txt ==="
+          pip-audit -r requirements-common.txt
+          for req in src/backend/*/requirements.txt; do
+            if [ -f "$req" ]; then
+              echo "=== Auditing $req ==="
+              pip-audit -r "$req"
+            fi
+          done
+
+      - name: Run Trivy filesystem scan (vulnerabilities & secrets)
+        run: |
+          mkdir -p /tmp/trivy-cache
+          docker run --rm \
+            -v "${PWD}:/workspace:ro" \
+            -v /tmp/trivy-cache:/root/.cache/ \
+            aquasec/trivy:latest fs \
+            --scanners vuln,secret \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --skip-dirs /workspace/.venv \
+            --skip-dirs /workspace/secrets \
+            --skip-dirs /workspace/node_modules \
+            --skip-dirs /workspace/src/frontend/node_modules \
+            --exit-code 1 \
+            /workspace
+
+      - name: Build backend Docker images and scan with Trivy
+        run: |
+          mkdir -p /tmp/trivy-cache
+          for svc in gateway registration login cards_team duels logger; do
+            img="mesa-${svc}:ci"
+            echo "=== Building ${img} ==="
+            docker build -t "${img}" "./src/backend/${svc}"
+            echo "=== Trivy image scan: ${img} ==="
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v /tmp/trivy-cache:/root/.cache/ \
+              aquasec/trivy:latest image \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 \
+              "${img}"
+          done
+
+  integration-and-system-tests:
+    name: Integration & System Tests (Docker Compose)
+    runs-on: ubuntu-latest
+    needs: [unit-tests, security-checks]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install test & Locust tooling
+        run: |
+          uv venv --clear --python 3.12 /tmp/ci-venv
+          uv pip install --python /tmp/ci-venv/bin/python -r requirements-common.txt pytest==9.2.0 locust==2.48.0
+          echo "/tmp/ci-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install Bruno CLI
+        run: |
+          npm install -g @usebruno/cli
+
+      - name: Generate TLS certificates and backend secrets
+        run: |
+          python scripts/generate_secrets.py --force
+
+      - name: Start backend stack with Docker Compose
+        run: |
+          docker compose up --build -d --wait
+          docker compose ps
+
+      - name: Run Bruno integration suite via Gateway
+        run: |
+          ./tests/integration/run_integration_tests.sh
+
+      - name: Run pytest integration suite via Gateway
+        run: |
+          pytest -m live -v tests/integration
+
+      - name: Run live system E2E suite (hardening, US-25 recovery, logger, Locust)
+        run: |
+          pytest -m live -v tests/system
+
+      - name: Dump Compose logs on failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail=60
+
+      - name: Tear down Compose stack and volumes
+        if: always()
+        run: |
+          docker compose down -v --remove-orphans
+
+  frontend-check:
+    name: Frontend Check (SvelteKit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - name: Check, test, and build SvelteKit frontend
+        working-directory: src/frontend
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build

@@ -1,0 +1,43 @@
+# Monster Tamers (Gruppo MESA) — Ruff Linter & Formatter Configuration (Python 3.12)
+target-version = "py312"
+line-length = 88
+
+# Keep Ruff focused on Python sources (avoid churning Markdown documentation).
+extend-exclude = ["*.md"]
+
+[lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # Pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade (Python 3.12 idioms)
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "PIE",  # flake8-pie
+    "FLY",  # flynt (f-strings)
+    "PYI",  # flake8-pyi
+    "RUF",  # Ruff-specific rules
+]
+ignore = [
+    "E501", # Line length is handled by `ruff format`
+]
+
+[lint.flake8-bugbear]
+# Idiomatic FastAPI dependency/parameter defaults
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Cookie",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Path",
+    "fastapi.Query",
+    "fastapi.Security",
+]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"

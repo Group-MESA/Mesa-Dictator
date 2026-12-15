@@ -1,0 +1,27 @@
+meta {
+  name: 10-profile-200-before-init
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{base_url}}/player/profile
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns profile for authenticated user", function () {
+    const body = res.getBody();
+    expect(body.user_id).to.equal(bru.getEnvVar("user_id"));
+    expect(body.stats).to.be.an("object");
+  });
+}

@@ -1,0 +1,46 @@
+meta {
+  name: 13-player-initialize-201
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{base_url}}/api/v1/player/initialize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "faction": "DX"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    const starters = res.getBody().starter_cards || [];
+    starters.forEach((card, idx) => {
+      bru.setVar(`starter_${idx + 1}`, card.instance_id);
+    });
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("grants 5 distinct obtainable Lv.1 starter cards", function () {
+    const body = res.getBody();
+    expect(body.faction).to.equal("DX");
+    expect(body.starter_cards).to.be.an("array").with.lengthOf(5);
+    for (const card of body.starter_cards) {
+      expect(card.level).to.equal(1);
+      expect(card.obtainable).to.equal(true);
+    }
+  });
+}

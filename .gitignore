@@ -1,0 +1,54 @@
+# -- Node --
+node_modules/
+/package.json
+/package-lock.json
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# -- SvelteKit --
+.svelte-kit/
+dist/
+build/
+.output/
+
+# -- Env Files --
+*.env
+.env
+.env.*
+!.env.example
+
+# -- Python --
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# -- System Files & Editor --
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.pdf
+!docs/report.pdf
+agy-conv.txt
+
+# -- Secrets & Certificates --
+secrets/*
+!secrets/.gitkeep
+
+# Note: Persistent SQLite, Redis, MongoDB, and avatar datastores are managed
+# exclusively by Docker named volumes (compose.yaml), never inside the project root.

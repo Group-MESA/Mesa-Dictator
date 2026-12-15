@@ -1,0 +1,10 @@
+# Monster Tamers — Registration Service (:8001)
+# Versioni bloccate canoniche (allineate a requirements-common.txt e GUIDELINE.md)
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+email-validator==2.4.0
+argon2-cffi==25.1.0
+cryptography==51.0.0
+aiosqlite==0.22.1
+redis==8.2.0

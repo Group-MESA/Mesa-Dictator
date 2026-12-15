@@ -1,0 +1,25 @@
+meta {
+  name: 14-logout-401-invalid-token
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{base_url}}/logout
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: invalid.jwt.token
+}
+
+tests {
+  test("status is 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("error code is INVALID_TOKEN", function () {
+    expect(res.getBody().error.code).to.equal("INVALID_TOKEN");
+  });
+}

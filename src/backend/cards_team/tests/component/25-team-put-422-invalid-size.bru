@@ -1,0 +1,36 @@
+meta {
+  name: 25-team-put-422-invalid-size
+  type: http
+  seq: 25
+}
+
+put {
+  url: {{base_url}}/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "card_instance_ids": [
+      "{{starter_1}}",
+      "{{starter_2}}",
+      "{{starter_3}}",
+      "{{starter_4}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error code is INVALID_TEAM_SIZE", function () {
+    expect(res.getBody().error.code).to.equal("INVALID_TEAM_SIZE");
+  });
+}

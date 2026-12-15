@@ -1,0 +1,35 @@
+meta {
+  name: 24-duels-action-200-attack
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{base_url}}/api/v1/duels/{{duel_id}}/action
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "action": "ATTACK",
+    "attacker_instance_id": "{{starter_1}}",
+    "target_slot": 0
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("resolves ATTACK and appends to combat_log", function () {
+    const body = res.getBody();
+    expect(body.combat_log).to.be.an("array").and.not.empty;
+    expect(body.turn).to.be.at.least(2);
+  });
+}

@@ -1,0 +1,371 @@
+{
+  "version": "1",
+  "uid": "yNKLWAJ5oYkdPepUEZjO2",
+  "name": "Monster Tamers - Component logger",
+  "items": [
+    {
+      "type": "http-request",
+      "name": "01-health-200",
+      "filename": "01-health-200.bru",
+      "seq": 1,
+      "uid": "E17r40C8mcMAgFi7JRLmr",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"health payload confirms logger and mongodb connection\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.status).to.equal(\"ok\");\n  expect(body.service).to.equal(\"logger\");\n  expect(body.mongodb_connected).to.equal(true);\n  expect(body.poll_interval_seconds).to.be.a(\"number\");\n  expect(typeof body.services).to.equal(\"object\");\n  expect(body.services).to.not.equal(null);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "02-health-405-invalid-method",
+      "filename": "02-health-405-invalid-method.bru",
+      "seq": 2,
+      "uid": "Z8mVTd8uWnt0ZwyPrZJeK",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/health",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 405\", function () {\n  expect(res.getStatus()).to.equal(405);\n});\n\ntest(\"error payload reports METHOD_NOT_ALLOWED\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.error).to.be.an(\"object\");\n  expect(body.error.code).to.equal(\"METHOD_NOT_ALLOWED\");\n  expect(body.error.message).to.be.a(\"string\").and.not.be.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "03-poll-now-403-invalid-token",
+      "filename": "03-poll-now-403-invalid-token.bru",
+      "seq": 3,
+      "uid": "I6eRoDR4vA0KmxRFdScGE",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/logs/poll-now",
+        "headers": [
+          {
+            "uid": "c5o3yOr0QIVn7I90zne1E",
+            "name": "X-Internal-Service-Token",
+            "value": "invalid-token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 403\", function () {\n  expect(res.getStatus()).to.equal(403);\n});\n\ntest(\"error payload reports INVALID_INTERNAL_TOKEN\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.error).to.be.an(\"object\");\n  expect(body.error.code).to.equal(\"INVALID_INTERNAL_TOKEN\");\n  expect(body.error.message).to.be.a(\"string\").and.not.be.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "04-poll-now-200",
+      "filename": "04-poll-now-200.bru",
+      "seq": 4,
+      "uid": "bYSMEp0Z8E4NPHK88Ql0x",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/logs/poll-now",
+        "headers": [
+          {
+            "uid": "hJHV5CMaczciQ7XN1QF8v",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"poll-now payload reports polled_services and ingested counts\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.polled_services).to.be.a(\"number\").and.at.least(1);\n  expect(body.ingested).to.be.a(\"number\").and.at.least(0);\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "05-logs-200-internal-all",
+      "filename": "05-logs-200-internal-all.bru",
+      "seq": 5,
+      "uid": "iQAkvGJNp2FjwIlmKluDx",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/logs?limit=20",
+        "headers": [
+          {
+            "uid": "x9DsTVk0Ys18iy2pdS0M3",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns ingested logs with count\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.count).to.be.a(\"number\").and.at.least(1);\n  expect(body.logs).to.be.an(\"array\").with.lengthOf(body.count);\n});\n\ntest(\"sensitive metadata fields are masked to ***\", function () {\n  const body = res.getBody();\n  const sensitiveKeys = [\"password\", \"access_token\", \"wrapped_dek\", \"authorization\"];\n  const seen = {\n    password: 0,\n    access_token: 0,\n    wrapped_dek: 0,\n    authorization: 0,\n  };\n\n  function inspectMetadata(node) {\n    if (Array.isArray(node)) {\n      for (const item of node) {\n        inspectMetadata(item);\n      }\n      return;\n    }\n    if (node && typeof node === \"object\") {\n      for (const [key, value] of Object.entries(node)) {\n        if (sensitiveKeys.includes(key)) {\n          seen[key] += 1;\n          expect(value).to.equal(\"***\");\n        } else {\n          inspectMetadata(value);\n        }\n      }\n    }\n  }\n\n  for (const log of body.logs) {\n    expect(log).to.be.an(\"object\");\n    expect(log.metadata).to.be.an(\"object\");\n    inspectMetadata(log.metadata);\n  }\n\n  for (const key of sensitiveKeys) {\n    expect(seen[key]).to.be.at.least(1);\n  }\n});",
+        "docs": "",
+        "params": [
+          {
+            "uid": "pEdc5hNe7E4VttfriX3j4",
+            "name": "limit",
+            "value": "20",
+            "enabled": true,
+            "type": "query"
+          }
+        ]
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "06-logs-200-jwt-scoped",
+      "filename": "06-logs-200-jwt-scoped.bru",
+      "seq": 6,
+      "uid": "X3ROhaHug6jPFDLP3nJP6",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/logs?service=gateway&limit=10",
+        "headers": [
+          {
+            "uid": "I77UloNu9neDxUkqdle9j",
+            "name": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 200\", function () {\n  expect(res.getStatus()).to.equal(200);\n});\n\ntest(\"returns only gateway logs belonging to jwt_sub\", function () {\n  const body = res.getBody();\n  const expectedSub = bru.getEnvVar(\"jwt_sub\");\n  expect(expectedSub).to.be.a(\"string\").and.not.be.empty;\n  expect(body).to.be.an(\"object\");\n  expect(body.count).to.be.a(\"number\").and.at.least(1);\n  expect(body.logs).to.be.an(\"array\").with.lengthOf(body.count);\n\n  for (const item of body.logs) {\n    expect(item.user_id).to.equal(expectedSub);\n    expect(item.service).to.equal(\"gateway\");\n  }\n});",
+        "docs": "",
+        "params": [
+          {
+            "uid": "0CRXroL8pkYFcqckWtdgF",
+            "name": "service",
+            "value": "gateway",
+            "enabled": true,
+            "type": "query"
+          },
+          {
+            "uid": "8k5FXF1AVAhNIVMnrS5Iu",
+            "name": "limit",
+            "value": "10",
+            "enabled": true,
+            "type": "query"
+          }
+        ]
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "07-logs-401-unauthorized",
+      "filename": "07-logs-401-unauthorized.bru",
+      "seq": 7,
+      "uid": "wjgZdOwsZ12p9mqfnE9q7",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/logs",
+        "headers": [],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error payload reports UNAUTHORIZED\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.error).to.be.an(\"object\");\n  expect(body.error.code).to.equal(\"UNAUTHORIZED\");\n  expect(body.error.message).to.be.a(\"string\").and.not.be.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "08-logs-401-invalid-jwt",
+      "filename": "08-logs-401-invalid-jwt.bru",
+      "seq": 8,
+      "uid": "ZBlAvDQDePJZfAbqzyxUR",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/logs",
+        "headers": [
+          {
+            "uid": "2gAPbp8Kk36QnSNdrCeaP",
+            "name": "Authorization",
+            "value": "Bearer invalid.jwt.token",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 401\", function () {\n  expect(res.getStatus()).to.equal(401);\n});\n\ntest(\"error payload reports UNAUTHORIZED\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.error).to.be.an(\"object\");\n  expect(body.error.code).to.equal(\"UNAUTHORIZED\");\n  expect(body.error.message).to.be.a(\"string\").and.not.be.empty;\n});",
+        "docs": "",
+        "params": []
+      },
+      "settings": {},
+      "tags": []
+    },
+    {
+      "type": "http-request",
+      "name": "09-logs-422-invalid-query",
+      "filename": "09-logs-422-invalid-query.bru",
+      "seq": 9,
+      "uid": "x5TvDxD6mNuaVYcxzifiu",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/logs?service=invalid&limit=500",
+        "headers": [
+          {
+            "uid": "btgwkQUhDIaIpKVIwUybN",
+            "name": "X-Internal-Service-Token",
+            "value": "{{internal_token}}",
+            "enabled": true
+          }
+        ],
+        "auth": {
+          "mode": "none"
+        },
+        "body": {
+          "mode": "none"
+        },
+        "script": {},
+        "vars": {},
+        "assertions": [],
+        "tests": "test(\"status is 422\", function () {\n  expect(res.getStatus()).to.equal(422);\n});\n\ntest(\"error payload reports VALIDATION_ERROR\", function () {\n  const body = res.getBody();\n  expect(body).to.be.an(\"object\");\n  expect(body.error).to.be.an(\"object\");\n  expect(body.error.code).to.equal(\"VALIDATION_ERROR\");\n  expect(body.error.message).to.be.a(\"string\").and.not.be.empty;\n});",
+        "docs": "",
+        "params": [
+          {
+            "uid": "tlCPcpuYDTB54ipNFeNSY",
+            "name": "service",
+            "value": "invalid",
+            "enabled": true,
+            "type": "query"
+          },
+          {
+            "uid": "V21910g9ZlxhKa7XaFrNr",
+            "name": "limit",
+            "value": "500",
+            "enabled": true,
+            "type": "query"
+          }
+        ]
+      },
+      "settings": {},
+      "tags": []
+    }
+  ],
+  "activeEnvironmentUid": "AI6SFtHMDDqN9IZq7pYl0",
+  "environments": [
+    {
+      "uid": "AI6SFtHMDDqN9IZq7pYl0",
+      "name": "local",
+      "variables": [
+        {
+          "uid": "BdgQ237UJAaBBQs3sqGBV",
+          "name": "base_url",
+          "value": "https://localhost:8005",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "0rnhPLAGjABWSbAqRe7pS",
+          "name": "access_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "R1swXcOvyYcBFoN4eIxjv",
+          "name": "internal_token",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        },
+        {
+          "uid": "lNUkFtcmAJbCYW5XkGnKN",
+          "name": "jwt_sub",
+          "value": "",
+          "type": "text",
+          "enabled": true,
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "brunoConfig": {
+    "version": "1",
+    "name": "Monster Tamers - Component logger",
+    "type": "collection",
+    "ignore": [
+      "node_modules",
+      ".git"
+    ]
+  }
+}

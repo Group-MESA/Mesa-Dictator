@@ -1,0 +1,25 @@
+meta {
+  name: 19-internal-logs-422-invalid-query
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{base_url}}/internal/logs?since_id=-1&limit=999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: {{internal_token}}
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error code is VALIDATION_ERROR", function () {
+    expect(res.getBody().error.code).to.equal("VALIDATION_ERROR");
+  });
+}

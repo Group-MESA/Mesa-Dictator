@@ -1,0 +1,29 @@
+meta {
+  name: 03-poll-now-403-invalid-token
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/logs/poll-now
+  body: none
+  auth: none
+}
+
+headers {
+  X-Internal-Service-Token: invalid-token
+}
+
+tests {
+  test("status is 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+
+  test("error payload reports INVALID_INTERNAL_TOKEN", function () {
+    const body = res.getBody();
+    expect(body).to.be.an("object");
+    expect(body.error).to.be.an("object");
+    expect(body.error.code).to.equal("INVALID_INTERNAL_TOKEN");
+    expect(body.error.message).to.be.a("string").and.not.be.empty;
+  });
+}

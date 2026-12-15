@@ -1,0 +1,25 @@
+meta {
+  name: 14-duels-get-200
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{base_url}}/duels/{{duel_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns current duel state for owner", function () {
+    expect(res.getBody().duel_id).to.equal(bru.getVar("duel_id"));
+  });
+}

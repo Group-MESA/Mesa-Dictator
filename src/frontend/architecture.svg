@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 680" width="1120" height="680" role="img" aria-label="Standalone Frontend Internal Architecture">
+  <defs>
+    <style>
+      .title { font: 700 20px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 13px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #475569; }
+      .group-title { font: 700 13px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #1e293b; letter-spacing: 0.4px; }
+      .box-title { font: 700 13px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .box-text { font: 400 11.5px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #334155; }
+      .mono { font: 600 11px 'JetBrains Mono', 'Fira Code', monospace; fill: #1e293b; }
+      .badge { font: 700 10.5px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #ffffff; }
+      .edge-label { font: 600 11px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #334155; }
+      .boundary-label { font: 700 11px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #b45309; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1120" height="680" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="40" class="title">Standalone Frontend — Internal Architecture (SvelteKit 5 + Tailwind CSS v4)</text>
+  <text x="32" y="60" class="subtitle">Zero-logic UI client running outside the backend Docker network (port 4173) · Communicates exclusively with API Gateway (:8443)</text>
+
+  <!-- Container / Runtime Boundary -->
+  <rect x="24" y="80" width="760" height="574" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="40" y="102" class="group-title">STANDALONE FRONTEND CONTAINER (node:22.11.0-alpine · non-root appuser · :4173)</text>
+
+  <!-- Layer 1: Shell & Routes -->
+  <rect x="44" y="118" width="720" height="170" rx="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="60" y="140" class="group-title">1. SvelteKit 5 Presentation &amp; Routing Layer (src/routes/)</text>
+
+  <!-- Layout Box -->
+  <rect x="60" y="152" width="160" height="120" rx="6" fill="#ffffff" stroke="#fb923c" stroke-width="1.2"/>
+  <text x="72" y="172" class="box-title">Root Shell</text>
+  <text x="72" y="190" class="mono">+layout.svelte</text>
+  <text x="72" y="210" class="box-text">• Responsive Navbar</text>
+  <text x="72" y="226" class="box-text">• Auth Status Badge</text>
+  <text x="72" y="242" class="box-text">• Global Sign-Out</text>
+  <text x="72" y="258" class="box-text">• Tailwind v4 Theme</text>
+
+  <!-- Auth & Onboarding Routes -->
+  <rect x="234" y="152" width="160" height="120" rx="6" fill="#ffffff" stroke="#fb923c" stroke-width="1.2"/>
+  <text x="246" y="172" class="box-title">Identity &amp; Profile</text>
+  <text x="246" y="190" class="mono">/, /login, /register</text>
+  <text x="246" y="206" class="mono">/onboarding, /profile</text>
+  <text x="246" y="226" class="box-text">• Password Visibility</text>
+  <text x="246" y="242" class="box-text">• DX/SX Faction Setup</text>
+  <text x="246" y="258" class="box-text">• Avatar Upload (2MB)</text>
+
+  <!-- Collection & Team Routes -->
+  <rect x="408" y="152" width="160" height="120" rx="6" fill="#ffffff" stroke="#fb923c" stroke-width="1.2"/>
+  <text x="420" y="172" class="box-title">Deck &amp; Catalog</text>
+  <text x="420" y="190" class="mono">/cards, /collection</text>
+  <text x="420" y="206" class="mono">/team</text>
+  <text x="420" y="226" class="box-text">• 20+1 Card Filters</text>
+  <text x="420" y="242" class="box-text">• 5-Card Team Builder</text>
+  <text x="420" y="258" class="box-text">• CardTile Component</text>
+
+  <!-- Combat & History Routes -->
+  <rect x="582" y="152" width="166" height="120" rx="6" fill="#ffffff" stroke="#fb923c" stroke-width="1.2"/>
+  <text x="594" y="172" class="box-title">Campaign &amp; Arena</text>
+  <text x="594" y="190" class="mono">/encounters</text>
+  <text x="594" y="206" class="mono">/duel/[id], /history</text>
+  <text x="594" y="226" class="box-text">• 8-Stage Progression</text>
+  <text x="594" y="242" class="box-text">• DuelStateSnapshot UI</text>
+  <text x="594" y="258" class="box-text">• US-25 Active Resume</text>
+
+  <!-- Layer 2: Reactive State & Persistence -->
+  <rect x="44" y="316" width="340" height="148" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="60" y="338" class="group-title">2. Reactive State &amp; Browser Storage</text>
+
+  <rect x="60" y="352" width="150" height="96" rx="6" fill="#ffffff" stroke="#3b82f6" stroke-width="1.2"/>
+  <text x="72" y="372" class="box-title">authStore ($state)</text>
+  <text x="72" y="388" class="mono">auth.svelte.ts</text>
+  <text x="72" y="406" class="box-text">• JWT access token</text>
+  <text x="72" y="422" class="box-text">• username &amp; expiry</text>
+  <text x="72" y="438" class="box-text">• isAuthenticated</text>
+
+  <rect x="222" y="352" width="146" height="96" rx="6" fill="#ffffff" stroke="#3b82f6" stroke-width="1.2"/>
+  <text x="234" y="372" class="box-title">Browser Storage</text>
+  <text x="234" y="392" class="box-text">• sessionStorage:</text>
+  <text x="234" y="408" class="box-text">  JWT (tab-scoped)</text>
+  <text x="234" y="424" class="box-text">• localStorage:</text>
+  <text x="234" y="440" class="box-text">  last deployment/card</text>
+
+  <!-- Layer 3: Typed API Client & Domain Contracts -->
+  <rect x="404" y="316" width="360" height="148" rx="8" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5"/>
+  <text x="420" y="338" class="group-title">3. Typed Gateway Client (src/lib/api/)</text>
+
+  <rect x="420" y="352" width="170" height="96" rx="6" fill="#ffffff" stroke="#14b8a6" stroke-width="1.2"/>
+  <text x="432" y="372" class="box-title">apiFetch&lt;T&gt; Wrapper</text>
+  <text x="432" y="388" class="mono">client.ts</text>
+  <text x="432" y="406" class="box-text">• Injects Bearer JWT</text>
+  <text x="432" y="422" class="box-text">• 401 → Clear &amp; /login</text>
+  <text x="432" y="438" class="box-text">• formatFriendlyError()</text>
+
+  <rect x="602" y="352" width="146" height="96" rx="6" fill="#ffffff" stroke="#14b8a6" stroke-width="1.2"/>
+  <text x="614" y="372" class="box-title">Domain Facades</text>
+  <text x="614" y="388" class="mono">types/api.ts</text>
+  <text x="614" y="406" class="box-text">• authApi / playerApi</text>
+  <text x="614" y="422" class="box-text">• cardsApi / teamApi</text>
+  <text x="614" y="438" class="box-text">• duelsApi</text>
+
+  <!-- Layer 4: Build, TLS & Test Tooling -->
+  <rect x="44" y="490" width="720" height="144" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="60" y="512" class="group-title">4. Server Runtime, Optional Local TLS &amp; Automated Verification</text>
+
+  <rect x="60" y="526" width="218" height="92" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+  <text x="72" y="546" class="box-title">Vite 8 Dev / Preview</text>
+  <text x="72" y="562" class="mono">vite.config.ts</text>
+  <text x="72" y="580" class="box-text">• Local dev: HTTPS via secrets/</text>
+  <text x="72" y="596" class="box-text">• Docker: HTTP :4173 preview</text>
+  <text x="72" y="612" class="box-text">• Strict port 4173 (CORS match)</text>
+
+  <rect x="294" y="526" width="218" height="92" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+  <text x="306" y="546" class="box-title">Zero Game Logic Rule</text>
+  <text x="306" y="566" class="box-text">• Never computes HP/damage/RNG</text>
+  <text x="306" y="582" class="box-text">• Renders DuelStateSnapshot JSON</text>
+  <text x="306" y="598" class="box-text">• No direct calls to :8001-:8005</text>
+  <text x="306" y="614" class="box-text">• Zero DB or secret access</text>
+
+  <rect x="528" y="526" width="220" height="92" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+  <text x="540" y="546" class="box-title">CI &amp; Unit Testing</text>
+  <text x="540" y="562" class="mono">vitest + svelte-check</text>
+  <text x="540" y="580" class="box-text">• jsdom store &amp; fetch mocks</text>
+  <text x="540" y="596" class="box-text">• 401 redirect &amp; error mapping</text>
+  <text x="540" y="612" class="box-text">• Production Vite build check</text>
+
+  <!-- Network Isolation Divider -->
+  <line x1="818" y1="88" x2="818" y2="652" stroke="#d97706" stroke-width="2" stroke-dasharray="8 6"/>
+  <rect x="786" y="102" width="66" height="22" rx="4" fill="#d97706"/>
+  <text x="795" y="117" class="badge">ISOLATED</text>
+  <text x="826" y="646" class="boundary-label">Network Boundary</text>
+
+  <!-- External Backend Target (Gateway Only) -->
+  <rect x="854" y="118" width="242" height="516" rx="10" fill="#fefce8" stroke="#eab308" stroke-width="1.5"/>
+  <text x="870" y="142" class="group-title">BACKEND COMPOSE NETWORK</text>
+  <text x="870" y="158" class="subtitle">(Separate Docker Network)</text>
+
+  <rect x="872" y="182" width="206" height="202" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="2"/>
+  <rect x="872" y="182" width="206" height="32" rx="8" fill="#0d9488"/>
+  <text x="888" y="203" class="badge">API GATEWAY (:8443 HTTPS)</text>
+  <text x="886" y="232" class="mono">/api/v1/auth/*</text>
+  <text x="886" y="250" class="mono">/api/v1/player/*</text>
+  <text x="886" y="268" class="mono">/api/v1/cards/*</text>
+  <text x="886" y="286" class="mono">/api/v1/collection</text>
+  <text x="886" y="304" class="mono">/api/v1/team/*</text>
+  <text x="886" y="322" class="mono">/api/v1/encounters</text>
+  <text x="886" y="340" class="mono">/api/v1/duels/*</text>
+  <text x="886" y="366" class="box-text">CORS: localhost:4173</text>
+
+  <rect x="872" y="424" width="206" height="186" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="886" y="448" class="box-title">Internal Microservices</text>
+  <text x="886" y="466" class="box-text">(Unreachable from browser)</text>
+  <text x="886" y="490" class="mono">registration :8001</text>
+  <text x="886" y="510" class="mono">login        :8002</text>
+  <text x="886" y="530" class="mono">cards_team   :8003</text>
+  <text x="886" y="550" class="mono">duels        :8004</text>
+  <text x="886" y="570" class="mono">logger       :8005</text>
+  <text x="886" y="594" class="box-text">No host ports published</text>
+
+  <!-- Arrows -->
+  <!-- Routes to authStore -->
+  <path d="M 210 288 L 210 316" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <!-- Routes to API client -->
+  <path d="M 560 288 L 560 316" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <!-- authStore <-> apiFetch -->
+  <path d="M 384 396 L 404 396" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <!-- apiFetch -> Gateway HTTPS -->
+  <path d="M 764 388 L 818 388 L 818 282 L 870 282" fill="none" stroke="#0d9488" stroke-width="2.4" marker-end="url(#arrow-teal)"/>
+  <rect x="774" y="324" width="90" height="36" rx="4" fill="#ffffff" stroke="#0d9488" stroke-width="1"/>
+  <text x="782" y="339" class="edge-label">HTTPS TLS</text>
+  <text x="782" y="353" class="edge-label">Bearer JWT</text>
+
+  <!-- Gateway -> Internal Services -->
+  <path d="M 975 384 L 975 422" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+</svg>

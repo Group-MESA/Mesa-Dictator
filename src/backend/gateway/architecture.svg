@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 820" width="1320" height="820" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Monster Tamers API Gateway Internal Architecture</title>
+  <desc id="diagram-desc">Internal request pipeline of the API Gateway microservice: TLS ingress on port 8443, CORSMiddleware, pure ASGI RequestContextAndSecurityMiddleware with X-Request-ID and SlidingWindowRateLimiter, FastAPI Router, require_authenticated_user with RS256 verification and 5s ActiveSessionCache plus login session fallback, _forward_to_upstream reverse proxy with header sanitization, body cap, zero-copy JSON passthrough and 1000-connection httpx pool, upstream HTTPS microservices, and AuditLogBuffer polled by logger.</desc>
+
+  <defs>
+    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow-sky" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0284c7"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .title { font-size: 21px; font-weight: 700; fill: #0f172a; letter-spacing: -0.2px; }
+    .subtitle { font-size: 12.5px; font-weight: 400; fill: #475569; }
+    .zone-title { font-size: 12.5px; font-weight: 700; fill: #1e293b; letter-spacing: 0.4px; }
+    .card-hdr { font-size: 12.5px; font-weight: 700; fill: #ffffff; }
+    .sub-hdr { font-size: 11.5px; font-weight: 700; fill: #0f172a; }
+    .body { font-size: 10.8px; font-weight: 400; fill: #1e293b; }
+    .muted { font-size: 10.3px; font-weight: 400; fill: #475569; }
+    .code { font-size: 10.2px; font-weight: 500; fill: #0f172a; }
+    .code-sky { font-size: 10.2px; font-weight: 600; fill: #0369a1; }
+    .code-amber { font-size: 10.2px; font-weight: 600; fill: #b45309; }
+    .code-emerald { font-size: 10.2px; font-weight: 600; fill: #047857; }
+    .code-rose { font-size: 10.2px; font-weight: 600; fill: #be123c; }
+    .edge-lbl { font-size: 10px; font-weight: 600; fill: #334155; }
+    .legend-txt { font-size: 10.5px; font-weight: 500; fill: #334155; }
+  </style>
+
+  <!-- Canvas Background (Pure White) -->
+  <rect x="0" y="0" width="1320" height="820" fill="#ffffff"/>
+
+  <!-- Header Banner -->
+  <text x="28" y="42" class="sans title">Monster Tamers — API Gateway Internal Architecture (:8443)</text>
+  <text x="28" y="64" class="sans subtitle">Single Public HTTPS Entry Point · Pure ASGI Middleware · Cached RS256 + Session Revocation · Acyclic Reverse Proxy</text>
+
+  <!-- Legend -->
+  <g transform="translate(866, 28)">
+    <rect x="0" y="0" width="430" height="36" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+    <line x1="16" y1="18" x2="42" y2="18" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+    <text x="50" y="22" class="sans legend-txt">Request / Proxy Flow</text>
+
+    <line x1="176" y1="18" x2="202" y2="18" stroke="#d97706" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrow-amber)"/>
+    <text x="210" y="22" class="sans legend-txt">Internal Token / Pull</text>
+
+    <line x1="336" y1="18" x2="362" y2="18" stroke="#059669" stroke-width="2" stroke-dasharray="3,3" marker-end="url(#arrow-emerald)"/>
+    <text x="370" y="22" class="sans legend-txt">Audit Log</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- MAIN CONTAINER: API GATEWAY PROCESS                                 -->
+  <!-- =================================================================== -->
+  <rect x="244" y="88" width="752" height="708" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="266" y="112" class="sans zone-title">API GATEWAY CONTAINER — Uvicorn (uvloop + httptools) · FastAPI · Non-Root appuser</text>
+
+  <!-- =================================================================== -->
+  <!-- RIGHT CONTAINER: UPSTREAM MICROSERVICES                             -->
+  <!-- =================================================================== -->
+  <rect x="1040" y="88" width="256" height="708" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="1168" y="112" text-anchor="middle" class="sans zone-title">UPSTREAM SERVICES (HTTPS)</text>
+
+  <!-- =================================================================== -->
+  <!-- LEFT EXTERNAL COLUMN                                                -->
+  <!-- =================================================================== -->
+
+  <!-- Standalone Frontend / Client -->
+  <g filter="url(#card-shadow)">
+    <rect x="24" y="132" width="182" height="122" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.4"/>
+    <path d="M 34 132 H 196 Q 206 132 206 142 V 160 H 24 V 142 Q 24 132 34 132 Z" fill="#0284c7"/>
+    <text x="115" y="150" text-anchor="middle" class="sans card-hdr">External Client</text>
+    <text x="36" y="180" class="sans body">SvelteKit 5 Frontend (:4173)</text>
+    <text x="36" y="198" class="mono code-sky">HTTPS / TLS (:8443)</text>
+    <text x="36" y="216" class="sans muted">Authorization: Bearer JWT</text>
+    <text x="36" y="234" class="sans muted">Optional X-Request-ID</text>
+  </g>
+
+  <!-- Gateway Contracts Callout -->
+  <g>
+    <rect x="24" y="314" width="182" height="252" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,3"/>
+    <text x="115" y="338" text-anchor="middle" class="sans sub-hdr">Gateway Invariants</text>
+    <line x1="38" y1="348" x2="192" y2="348" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="36" y="368" class="sans body">• Acyclic DAG only</text>
+    <text x="44" y="384" class="sans muted">(never calls logger)</text>
+    <text x="36" y="406" class="sans body">• Zero-trust identity</text>
+    <text x="44" y="422" class="sans muted">RS256 sub + live jti</text>
+    <text x="36" y="444" class="sans body">• Standard error shape</text>
+    <text x="42" y="460" class="mono muted">{"error": {code, msg,</text>
+    <text x="42" y="475" class="mono muted"> details, request_id}}</text>
+    <text x="36" y="497" class="sans body">• Fail-closed auth</text>
+    <text x="44" y="513" class="sans muted">401 revoked / 502 err</text>
+    <text x="36" y="535" class="sans body">• Sanitised 422 errors</text>
+    <text x="44" y="551" class="sans muted">No raw input echoed</text>
+  </g>
+
+  <!-- Logger Service (External Pull) -->
+  <g filter="url(#card-shadow)">
+    <rect x="24" y="644" width="182" height="132" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+    <path d="M 34 644 H 196 Q 206 644 206 654 V 672 H 24 V 654 Q 24 644 34 644 Z" fill="#b45309"/>
+    <text x="115" y="662" text-anchor="middle" class="sans card-hdr">Logger Service</text>
+    <text x="36" y="692" class="mono code-amber">logger:8005 (Pull)</text>
+    <text x="36" y="710" class="sans body">Polls every 5s via HTTPS</text>
+    <text x="36" y="728" class="mono muted">GET /internal/logs</text>
+    <text x="36" y="746" class="sans muted">Header: X-Internal-Service-</text>
+    <text x="36" y="761" class="sans muted">Token · Persists to Mongo</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ROW 1: INGRESS & MIDDLEWARE PIPELINE                                -->
+  <!-- =================================================================== -->
+
+  <!-- 1. TLS Ingress -->
+  <g filter="url(#card-shadow)">
+    <rect x="266" y="132" width="170" height="122" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.4"/>
+    <path d="M 276 132 H 426 Q 436 132 436 142 V 160 H 266 V 142 Q 266 132 276 132 Z" fill="#0284c7"/>
+    <text x="351" y="150" text-anchor="middle" class="sans card-hdr">1. TLS Ingress</text>
+    <text x="278" y="180" class="mono code-sky">0.0.0.0:8443 (HTTPS)</text>
+    <text x="278" y="198" class="sans body">Uvicorn + uvloop</text>
+    <text x="278" y="216" class="sans body">httptools · backlog 4096</text>
+    <text x="278" y="234" class="mono muted">gateway.crt / .key</text>
+  </g>
+
+  <!-- 2. CORSMiddleware -->
+  <g filter="url(#card-shadow)">
+    <rect x="464" y="132" width="186" height="122" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.4"/>
+    <path d="M 474 132 H 640 Q 650 132 650 142 V 160 H 464 V 142 Q 464 132 474 132 Z" fill="#4f46e5"/>
+    <text x="557" y="150" text-anchor="middle" class="sans card-hdr">2. CORSMiddleware</text>
+    <text x="476" y="180" class="sans body">Outer ASGI wrapper</text>
+    <text x="476" y="197" class="sans muted">(wraps 429 &amp; 500 responses)</text>
+    <text x="476" y="215" class="mono code">ALLOWED_ORIGINS</text>
+    <text x="476" y="233" class="sans muted">No '*' · exposes Request-ID</text>
+  </g>
+
+  <!-- 3. RequestContextAndSecurityMiddleware -->
+  <g filter="url(#card-shadow)">
+    <rect x="678" y="126" width="296" height="134" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+    <path d="M 688 126 H 964 Q 974 126 974 136 V 154 H 678 V 136 Q 678 126 688 126 Z" fill="#6d28d9"/>
+    <text x="826" y="144" text-anchor="middle" class="sans card-hdr">3. RequestContextAndSecurityMiddleware</text>
+    <text x="690" y="173" class="sans body">• Pure ASGI (no BaseHTTPMiddleware overhead)</text>
+    <text x="690" y="191" class="sans body">• Resolve / generate <tspan class="mono code-sky">X-Request-ID</tspan></text>
+    <text x="690" y="209" class="sans body">• <tspan class="mono code">SlidingWindowRateLimiter</tspan> (per-IP)</text>
+    <text x="700" y="225" class="sans muted">POST /auth/register, /token → <tspan class="code-rose">429 + Retry-After</tspan></text>
+    <text x="690" y="244" class="sans muted">• HSTS · nosniff · DENY · no-referrer · no-store</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ROW 2: ROUTER & AUTHENTICATION DEPENDENCY                           -->
+  <!-- =================================================================== -->
+
+  <!-- 4. FastAPI Router -->
+  <g filter="url(#card-shadow)">
+    <rect x="266" y="296" width="310" height="140" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.4"/>
+    <path d="M 276 296 H 566 Q 576 296 576 306 V 324 H 266 V 306 Q 266 296 276 296 Z" fill="#0369a1"/>
+    <text x="421" y="314" text-anchor="middle" class="sans card-hdr">4. FastAPI Router &amp; Route Resolution</text>
+    <text x="278" y="344" class="sans body">• <tspan class="mono code">resolve_gateway_route()</tspan> (Python 3.12 match)</text>
+    <text x="278" y="362" class="sans body">• Local: <tspan class="mono code-sky">GET /health</tspan> · <tspan class="mono code-amber">GET /internal/logs</tspan></text>
+    <text x="278" y="380" class="sans body">• Public: <tspan class="mono muted">/auth/register, /token, /cards*</tspan></text>
+    <text x="278" y="398" class="sans body">• Protected: <tspan class="mono muted">/player*, /team*, /duels*</tspan></text>
+    <text x="278" y="418" class="sans muted">• Path guards: <tspan class="mono code">card_id</tspan> &amp; <tspan class="mono code">duel_id</tspan> UUID → 422</text>
+  </g>
+
+  <!-- 5. require_authenticated_user -->
+  <g filter="url(#card-shadow)">
+    <rect x="618" y="296" width="356" height="140" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+    <path d="M 628 296 H 964 Q 974 296 974 306 V 324 H 618 V 306 Q 618 296 628 296 Z" fill="#b45309"/>
+    <text x="796" y="314" text-anchor="middle" class="sans card-hdr">5. require_authenticated_user (security.py)</text>
+    <text x="630" y="344" class="sans body">• Bearer + <tspan class="mono code">RS256</tspan> verify (<tspan class="mono code-sky">@lru_cache</tspan> RSA key)</text>
+    <text x="630" y="362" class="sans body">• Claims: <tspan class="mono muted">sub, jti, exp, iat, token_type="access"</tspan></text>
+    <text x="630" y="380" class="sans body">• <tspan class="mono code-emerald">ActiveSessionCache</tspan> (5s TTL, instant <tspan class="mono muted">/logout</tspan>)</text>
+    <text x="630" y="398" class="sans body">• Miss → <tspan class="mono code-amber">GET /internal/sessions/{jti}</tspan> on login</text>
+    <text x="630" y="418" class="sans muted">• Fail-closed: revoked → <tspan class="code-rose">401</tspan> · login err → <tspan class="code-rose">502/504</tspan></text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ROW 3: REVERSE PROXY ENGINE (_forward_to_upstream)                  -->
+  <!-- =================================================================== -->
+  <g filter="url(#card-shadow)">
+    <rect x="266" y="474" width="708" height="132" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.4"/>
+    <path d="M 276 474 H 964 Q 974 474 974 484 V 500 H 266 V 484 Q 266 474 276 474 Z" fill="#0369a1"/>
+    <text x="620" y="491" text-anchor="middle" class="sans card-hdr">6. Reverse Proxy Pipeline — _forward_to_upstream (routes.py)</text>
+
+    <!-- Sub-box 6a -->
+    <rect x="282" y="510" width="214" height="84" rx="8" fill="#ffffff" stroke="#bae6fd" stroke-width="1.2"/>
+    <text x="389" y="528" text-anchor="middle" class="sans sub-hdr">Header &amp; Body Guards</text>
+    <text x="292" y="546" class="sans body">• Strip hop-by-hop, <tspan class="mono code-rose">x-internal-*</tspan></text>
+    <text x="292" y="563" class="sans body">• Inject sanitized <tspan class="mono code-sky">X-Request-ID</tspan></text>
+    <text x="292" y="580" class="sans muted">• Stream cap: 1 MiB / 2.5 MiB (413)</text>
+
+    <!-- Sub-box 6b -->
+    <rect x="513" y="510" width="214" height="84" rx="8" fill="#ffffff" stroke="#bae6fd" stroke-width="1.2"/>
+    <text x="620" y="528" text-anchor="middle" class="sans sub-hdr">httpx.AsyncClient Pool</text>
+    <text x="524" y="546" class="mono code-sky">max_connections = 1000</text>
+    <text x="524" y="563" class="mono muted">keepalive = 200 · timeout = 10s</text>
+    <text x="524" y="580" class="sans muted">CA TLS verify · no redirects</text>
+
+    <!-- Sub-box 6c -->
+    <rect x="744" y="510" width="214" height="84" rx="8" fill="#ffffff" stroke="#bae6fd" stroke-width="1.2"/>
+    <text x="851" y="528" text-anchor="middle" class="sans sub-hdr">Response &amp; Error Norm.</text>
+    <text x="754" y="546" class="sans body">• Zero-copy 2xx JSON &amp; binary</text>
+    <text x="754" y="563" class="sans body">• 4xx/5xx → <tspan class="mono code">normalize_error</tspan></text>
+    <text x="754" y="580" class="sans muted">• Timeout → <tspan class="code-rose">504</tspan> · ConnErr → <tspan class="code-rose">502</tspan></text>
+
+    <!-- Internal arrows between 6a, 6b, 6c -->
+    <line x1="496" y1="552" x2="511" y2="552" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow-sky)"/>
+    <line x1="727" y1="552" x2="742" y2="552" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow-sky)"/>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ROW 4: INTERNAL LOGS ENDPOINT & AUDIT LOG BUFFER                    -->
+  <!-- =================================================================== -->
+
+  <!-- Internal Pull Endpoint (widened gap to 74px between 552 and 626) -->
+  <g filter="url(#card-shadow)">
+    <rect x="266" y="644" width="286" height="132" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+    <path d="M 276 644 H 542 Q 552 644 552 654 V 672 H 266 V 654 Q 266 644 276 644 Z" fill="#b45309"/>
+    <text x="409" y="662" text-anchor="middle" class="sans card-hdr">Internal Pull: GET /internal/logs</text>
+    <text x="278" y="692" class="sans body">• <tspan class="mono code-amber">require_internal_service_token</tspan></text>
+    <text x="278" y="710" class="sans body">• Constant-time <tspan class="mono code">hmac.compare_digest</tspan></text>
+    <text x="278" y="728" class="sans body">• Query: <tspan class="mono muted">since_id (&gt;=0), limit (1..500)</tspan></text>
+    <text x="278" y="746" class="sans muted">• Returns <tspan class="mono code">{service, next_cursor, events}</tspan></text>
+    <text x="278" y="764" class="sans muted">• Invalid token → <tspan class="code-rose">403 FORBIDDEN_INTERNAL</tspan></text>
+  </g>
+
+  <!-- AuditLogBuffer -->
+  <g filter="url(#card-shadow)">
+    <rect x="626" y="644" width="348" height="132" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/>
+    <path d="M 636 644 H 964 Q 974 644 974 654 V 672 H 626 V 654 Q 626 644 636 644 Z" fill="#047857"/>
+    <text x="800" y="662" text-anchor="middle" class="sans card-hdr">AuditLogBuffer (log_buffer.py)</text>
+    <text x="638" y="692" class="sans body">• Bounded ring buffer (<tspan class="mono code-emerald">deque maxlen=1000</tspan>)</text>
+    <text x="638" y="710" class="sans body">• <tspan class="mono code">asyncio.Lock</tspan> + monotonic <tspan class="mono code">event_id</tspan></text>
+    <text x="638" y="728" class="sans body">• <tspan class="mono code">sanitize_log_data()</tspan>: redacts JWT/secrets</text>
+    <text x="638" y="746" class="sans muted">• Mongo-safe keys (<tspan class="mono muted">'.' → '_'</tspan>, leading <tspan class="mono muted">'$' → '_$'</tspan>)</text>
+    <text x="638" y="764" class="sans muted">• Records rate limits, auth &amp; upstream errors</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- UPSTREAM MICROSERVICE CARDS                                         -->
+  <!-- =================================================================== -->
+
+  <!-- registration -->
+  <g filter="url(#card-shadow)">
+    <rect x="1058" y="132" width="220" height="122" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.3"/>
+    <path d="M 1068 132 H 1268 Q 1278 132 1278 142 V 160 H 1058 V 142 Q 1058 132 1068 132 Z" fill="#1e40af"/>
+    <text x="1168" y="150" text-anchor="middle" class="sans card-hdr">registration (:8001)</text>
+    <text x="1072" y="180" class="mono code-sky">POST /register</text>
+    <text x="1072" y="198" class="sans body">Public · Rate-limited</text>
+    <text x="1072" y="216" class="sans muted">Argon2id + per-user DEK</text>
+    <text x="1072" y="234" class="sans muted">SQLite + Redis Bloom Filter</text>
+  </g>
+
+  <!-- login -->
+  <g filter="url(#card-shadow)">
+    <rect x="1058" y="278" width="220" height="162" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.4"/>
+    <path d="M 1068 278 H 1268 Q 1278 278 1278 288 V 306 H 1058 V 288 Q 1058 278 1068 278 Z" fill="#b45309"/>
+    <text x="1168" y="296" text-anchor="middle" class="sans card-hdr">login (:8002)</text>
+    <text x="1072" y="326" class="mono code-sky">POST /token</text>
+    <text x="1072" y="344" class="mono code-sky">POST /logout · GET /session</text>
+    <line x1="1072" y1="357" x2="1264" y2="357" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="1072" y="376" class="mono code-amber">GET /internal/sessions/{jti}</text>
+    <text x="1072" y="394" class="sans body">Live revocation check</text>
+    <text x="1072" y="412" class="sans muted">RS256 issuer · Redis session</text>
+    <text x="1072" y="428" class="sans muted">store &amp; revoked jti list</text>
+  </g>
+
+  <!-- cards_team -->
+  <g filter="url(#card-shadow)">
+    <rect x="1058" y="464" width="220" height="148" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.3"/>
+    <path d="M 1068 464 H 1268 Q 1278 464 1278 474 V 492 H 1058 V 474 Q 1058 464 1068 464 Z" fill="#1e40af"/>
+    <text x="1168" y="482" text-anchor="middle" class="sans card-hdr">cards_team (:8003)</text>
+    <text x="1072" y="512" class="mono code-sky">GET /cards · /cards/{id}*</text>
+    <text x="1072" y="530" class="mono code-sky">/player/* · /collection</text>
+    <text x="1072" y="548" class="mono code-sky">/team · /team/swap|validate</text>
+    <text x="1072" y="570" class="sans muted">Binary images &amp; avatars</text>
+    <text x="1072" y="588" class="sans muted">Encrypted SQLite (HKDF)</text>
+  </g>
+
+  <!-- duels -->
+  <g filter="url(#card-shadow)">
+    <rect x="1058" y="636" width="220" height="140" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.3"/>
+    <path d="M 1068 636 H 1268 Q 1278 636 1278 646 V 664 H 1058 V 646 Q 1058 636 1068 636 Z" fill="#1e40af"/>
+    <text x="1168" y="654" text-anchor="middle" class="sans card-hdr">duels (:8004)</text>
+    <text x="1072" y="684" class="mono code-sky">GET /encounters</text>
+    <text x="1072" y="702" class="mono code-sky">POST /duels · GET /active</text>
+    <text x="1072" y="720" class="mono code-sky">/history* · /{id}/action</text>
+    <text x="1072" y="742" class="sans muted">Combat FSM · Redis AOF</text>
+    <text x="1072" y="759" class="sans muted">Encrypted SQLite checkpoints</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- CONNECTORS & ARROWS                                                 -->
+  <!-- =================================================================== -->
+
+  <!-- Client -> TLS Ingress -->
+  <line x1="206" y1="193" x2="264" y2="193" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <text x="235" y="184" text-anchor="middle" class="sans edge-lbl">HTTPS</text>
+
+  <!-- TLS Ingress -> CORSMiddleware -->
+  <line x1="436" y1="193" x2="462" y2="193" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+
+  <!-- CORSMiddleware -> Pure ASGI Middleware -->
+  <line x1="650" y1="193" x2="676" y2="193" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+
+  <!-- Pure ASGI Middleware -> FastAPI Router -->
+  <path d="M 826 260 V 277 H 421 V 294" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <text x="624" y="272" text-anchor="middle" class="sans edge-lbl">HTTP scope + state.request_id</text>
+
+  <!-- FastAPI Router -> require_authenticated_user -->
+  <line x1="576" y1="366" x2="616" y2="366" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <text x="596" y="357" text-anchor="middle" class="sans edge-lbl">Auth</text>
+
+  <!-- FastAPI Router -> _forward_to_upstream (Public routes) -->
+  <line x1="421" y1="436" x2="421" y2="472" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <text x="430" y="458" class="sans edge-lbl">Public routes</text>
+
+  <!-- require_authenticated_user -> _forward_to_upstream (Verified JWT) -->
+  <line x1="796" y1="436" x2="796" y2="472" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <text x="805" y="458" class="sans edge-lbl">Verified claims</text>
+
+  <!-- Reverse Proxy -> AuditLogBuffer -->
+  <line x1="796" y1="606" x2="796" y2="642" stroke="#059669" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arrow-emerald)"/>
+  <text x="805" y="628" class="sans edge-lbl" fill="#047857">record() errors &amp; auth/rate events</text>
+
+  <!-- AuditLogBuffer -> Internal Pull Endpoint -->
+  <line x1="626" y1="710" x2="554" y2="710" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-emerald)"/>
+  <text x="590" y="700" text-anchor="middle" class="mono edge-lbl" fill="#047857">get_since</text>
+
+  <!-- Logger Service -> Internal Pull Endpoint -->
+  <line x1="206" y1="710" x2="264" y2="710" stroke="#d97706" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrow-amber)"/>
+  <text x="235" y="701" text-anchor="middle" class="sans edge-lbl" fill="#b45309">Pull 5s</text>
+
+  <!-- Reverse Proxy Bus to Upstream Services -->
+  <path d="M 974 540 H 1020" fill="none" stroke="#0284c7" stroke-width="2"/>
+  <path d="M 1020 193 V 706" fill="none" stroke="#0284c7" stroke-width="2"/>
+  <line x1="1020" y1="193" x2="1056" y2="193" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <line x1="1020" y1="336" x2="1056" y2="336" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <line x1="1020" y1="540" x2="1056" y2="540" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+  <line x1="1020" y1="706" x2="1056" y2="706" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-sky)"/>
+
+  <!-- Session Fallback Arrow: require_authenticated_user -> login /internal/sessions/{jti} -->
+  <line x1="1014" y1="398" x2="1026" y2="398" stroke="#ffffff" stroke-width="6"/>
+  <line x1="974" y1="398" x2="1056" y2="398" stroke="#d97706" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrow-amber)"/>
+  <rect x="977" y="405" width="42" height="15" rx="3" fill="#ffffff"/>
+  <text x="998" y="416" text-anchor="middle" class="sans edge-lbl" fill="#b45309">jti chk</text>
+</svg>

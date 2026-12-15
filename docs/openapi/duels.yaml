@@ -1,0 +1,533 @@
+openapi: 3.1.0
+info:
+  title: Monster Tamers - Duels Service
+  version: 1.0.0
+  description: Encounter catalog, turn-based combat FSM, state persistence on Redis (US-25), and match history on SQLite (US-23/24).
+servers:
+  - url: https://duels:8004
+    description: Internal Docker Compose HTTPS
+  - url: https://localhost:8004
+    description: Local isolated Bruno testing
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+  schemas:
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: [object, 'null'] }
+        request_id: { type: [string, 'null'] }
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { $ref: '#/components/schemas/ErrorDetail' }
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status, service, stages_count, db_connected, redis_connected]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string, enum: [duels] }
+        stages_count: { type: integer, minimum: 1 }
+        db_connected: { type: boolean }
+        redis_connected: { type: boolean }
+    EnemyCardPreview:
+      type: object
+      additionalProperties: false
+      required: [card_id, name, faction, level, attack, defense, hp, charisma_pct, is_boss, image_url]
+      properties:
+        card_id: { type: string }
+        name: { type: string }
+        faction: { type: string, enum: [DX, SX] }
+        level: { type: integer, minimum: 1, maximum: 4 }
+        attack: { type: integer, minimum: 1 }
+        defense: { type: integer, minimum: 1 }
+        hp: { type: integer, minimum: 1 }
+        charisma_pct: { type: integer, minimum: 0 }
+        is_boss: { type: boolean, default: false }
+        image_url: { type: string }
+        passive_skill: { type: [object, 'null'] }
+    EncounterSummary:
+      type: object
+      additionalProperties: false
+      required: [encounter_id, stage_number, name, difficulty, is_boss, unlocked, completed, repeatable, escape_probability, reward_drop_rates, enemy_team]
+      properties:
+        encounter_id: { type: string }
+        stage_number: { type: integer, minimum: 1, maximum: 8 }
+        name: { type: string }
+        difficulty: { type: string, enum: [easy, medium, hard, boss] }
+        is_boss: { type: boolean }
+        unlocked: { type: boolean }
+        completed: { type: boolean }
+        repeatable: { type: boolean, default: true }
+        escape_probability: { type: number, default: 1.0 }
+        reward_drop_rates:
+          type: object
+          additionalProperties: { type: number }
+        enemy_team:
+          type: array
+          items: { $ref: '#/components/schemas/EnemyCardPreview' }
+    EncountersListResponse:
+      type: object
+      additionalProperties: false
+      required: [highest_unlocked_stage, encounters]
+      properties:
+        highest_unlocked_stage: { type: integer, minimum: 1, maximum: 8 }
+        encounters:
+          type: array
+          items: { $ref: '#/components/schemas/EncounterSummary' }
+    StartDuelRequest:
+      type: object
+      additionalProperties: false
+      required: [encounter_id, active_instance_ids, reserve_instance_ids]
+      properties:
+        encounter_id: { type: string, minLength: 1, maxLength: 64 }
+        active_instance_ids:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: { type: string, format: uuid }
+        reserve_instance_ids:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: string, format: uuid }
+    DuelActionRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [ATTACK, SWAP_CARD, CHOOSE_CARD, ESCAPE]
+        attacker_instance_id: { type: [string, 'null'], format: uuid }
+        target_slot: { type: [integer, 'null'], minimum: 0, maximum: 2 }
+        out_instance_id: { type: [string, 'null'], format: uuid }
+        in_instance_id: { type: [string, 'null'], format: uuid }
+    CardBattleState:
+      type: object
+      additionalProperties: false
+      required: [slot, instance_id, card_id, name, faction, level, hp, max_hp, alive, base_attack, base_defense, effective_attack, effective_defense, charisma_pct, image_url]
+      properties:
+        slot: { type: integer, minimum: 0, maximum: 2 }
+        instance_id: { type: string }
+        card_id: { type: string }
+        name: { type: string }
+        faction: { type: string, enum: [DX, SX] }
+        level: { type: integer, enum: [1, 2, 3, 4] }
+        hp: { type: integer, minimum: 0 }
+        max_hp: { type: integer, minimum: 1 }
+        alive: { type: boolean }
+        base_attack: { type: integer, minimum: 1 }
+        base_defense: { type: integer, minimum: 1 }
+        effective_attack: { type: integer, minimum: 1 }
+        effective_defense: { type: integer, minimum: 1 }
+        charisma_pct: { type: integer, minimum: 0 }
+        image_url: { type: string }
+        passive_skill: { type: [object, 'null'] }
+    DuelStateSnapshot:
+      type: object
+      additionalProperties: false
+      required: [duel_id, encounter_id, stage_number, is_boss, fsm_state, turn, pending_replacements, available_actions, player_faction_bonus_active, enemy_faction_bonus_active, player_active, player_reserve, enemy_active, enemy_reserve, combat_log, updated_at]
+      properties:
+        duel_id: { type: string, format: uuid }
+        encounter_id: { type: string }
+        stage_number: { type: integer, minimum: 1, maximum: 8 }
+        is_boss: { type: boolean }
+        fsm_state: { type: string, enum: [Setup, PlayerTurn, WaitReplacement, GameOver] }
+        turn: { type: integer, minimum: 1 }
+        pending_replacements: { type: integer, minimum: 0 }
+        available_actions:
+          type: array
+          items: { type: string, enum: [ATTACK, SWAP_CARD, CHOOSE_CARD, ESCAPE] }
+        player_faction_bonus_active: { type: boolean }
+        enemy_faction_bonus_active: { type: boolean }
+        player_active:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        player_reserve:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        enemy_active:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        enemy_reserve:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        combat_log:
+          type: array
+          items: { type: object }
+        outcome:
+          type: [string, 'null']
+          enum: [win, loss, escaped, null]
+        reward_card: { type: [object, 'null'] }
+        unlocked_stage: { type: [integer, 'null'] }
+        updated_at: { type: string, format: date-time }
+    DuelHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [duel_id, encounter_id, stage_number, encounter_name, difficulty, is_boss, outcome, turns, total_damage_dealt, total_damage_taken, started_at, finished_at]
+      properties:
+        duel_id: { type: string, format: uuid }
+        encounter_id: { type: string }
+        stage_number: { type: integer, minimum: 1, maximum: 8 }
+        encounter_name: { type: string }
+        difficulty: { type: string, enum: [easy, medium, hard, boss] }
+        is_boss: { type: boolean }
+        outcome: { type: string, enum: [win, loss, escaped] }
+        turns: { type: integer, minimum: 1 }
+        total_damage_dealt: { type: integer, minimum: 0 }
+        total_damage_taken: { type: integer, minimum: 0 }
+        reward_card: { type: [object, 'null'] }
+        unlocked_stage: { type: [integer, 'null'] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    DuelHistoryListResponse:
+      type: object
+      additionalProperties: false
+      required: [count, history]
+      properties:
+        count: { type: integer, minimum: 0 }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/DuelHistoryItem' }
+    DuelHistoryDetailResponse:
+      type: object
+      additionalProperties: false
+      required: [duel_id, encounter_id, stage_number, encounter_name, difficulty, is_boss, outcome, turns, total_damage_dealt, total_damage_taken, started_at, finished_at, player_active, player_reserve, enemy_active, enemy_reserve, combat_log]
+      properties:
+        duel_id: { type: string, format: uuid }
+        encounter_id: { type: string }
+        stage_number: { type: integer, minimum: 1, maximum: 8 }
+        encounter_name: { type: string }
+        difficulty: { type: string, enum: [easy, medium, hard, boss] }
+        is_boss: { type: boolean }
+        outcome: { type: string, enum: [win, loss, escaped] }
+        turns: { type: integer, minimum: 1 }
+        total_damage_dealt: { type: integer, minimum: 0 }
+        total_damage_taken: { type: integer, minimum: 0 }
+        reward_card: { type: [object, 'null'] }
+        unlocked_stage: { type: [integer, 'null'] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        player_active:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        player_reserve:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        enemy_active:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        enemy_reserve:
+          type: array
+          items: { $ref: '#/components/schemas/CardBattleState' }
+        combat_log:
+          type: array
+          items: { type: object }
+    InternalLogEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, event_type, timestamp, level, metadata]
+      properties:
+        event_id: { type: integer, minimum: 1 }
+        event_type: { type: string, minLength: 1 }
+        timestamp: { type: string, format: date-time }
+        level: { type: string }
+        user_id: { type: [string, 'null'] }
+        request_id: { type: [string, 'null'] }
+        message: { type: [string, 'null'] }
+        metadata: { type: object }
+    InternalLogsResponse:
+      type: object
+      additionalProperties: false
+      required: [next_cursor, events]
+      properties:
+        next_cursor: { type: integer, minimum: 0 }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/InternalLogEvent' }
+paths:
+  /health:
+    get:
+      summary: Healthcheck
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
+  /encounters:
+    get:
+      summary: List available encounters, difficulty, reward rates and escape probability (US-17)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Encounter list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EncountersListResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /duels:
+    post:
+      summary: Start an unlocked campaign stage deploying 3 active + 2 reserve cards (US-18)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartDuelRequest' }
+      responses:
+        '201':
+          description: Duel started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: Encounter stage still locked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: Encounter not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Active duel already exists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid team deployment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '502':
+          description: Upstream cards_team error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: Upstream cards_team unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /duels/active:
+    get:
+      summary: Resume active duel state from Redis AOF / SQLite checkpoint after disconnect or crash (US-25)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Active duel state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: No active duel
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /duels/history:
+    get:
+      summary: List completed encounters (US-23)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Encounter history list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelHistoryListResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /duels/history/{duel_id}:
+    get:
+      summary: Get detailed statistics for a past encounter (US-24)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Encounter details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelHistoryDetailResponse' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: Not duel owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: Duel not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid duel_id UUID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /duels/{duel_id}:
+    get:
+      summary: Get current state or final result of a duel (US-20)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Duel state or result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: Not duel owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: Duel not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid duel_id UUID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /duels/{duel_id}/action:
+    post:
+      summary: Perform duel turn action ATTACK / SWAP_CARD / CHOOSE_CARD / ESCAPE (US-19, US-21, US-22)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: duel_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DuelActionRequest' }
+      responses:
+        '200':
+          description: Updated duel state / final outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelStateSnapshot' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: Not duel owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: Duel not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Duel already finished
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid action for current FSM state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '502':
+          description: Upstream cards_team error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: Upstream cards_team unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /internal/logs:
+    get:
+      summary: Internal endpoint polled periodically by logger
+      security: [{ InternalToken: [] }]
+      parameters:
+        - name: since_id
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200':
+          description: Buffered audit events
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalLogsResponse' }
+        '403':
+          description: Invalid internal token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }

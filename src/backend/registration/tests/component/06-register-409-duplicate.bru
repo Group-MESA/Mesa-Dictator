@@ -1,0 +1,30 @@
+meta {
+  name: 06-register-409-duplicate
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{test_username}}",
+    "password": "{{test_password}}"
+  }
+}
+
+tests {
+  test("status is 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+
+  test("error code is USERNAME_ALREADY_EXISTS with username detail", function () {
+    const body = res.getBody();
+    expect(body.error.code).to.equal("USERNAME_ALREADY_EXISTS");
+    expect(body.error.details.username).to.equal(bru.getEnvVar("test_username"));
+  });
+}

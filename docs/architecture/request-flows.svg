@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" aria-label="Monster Tamers End-to-End Request Flows">
+  <defs>
+    <style>
+      .title { font: 700 20px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 12.5px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #475569; }
+      .flow-title { font: 700 13.5px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #ffffff; }
+      .step-num { font: 700 11px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #ffffff; }
+      .box-title { font: 700 12px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .box-text { font: 400 11px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #334155; }
+      .mono { font: 600 10.5px 'JetBrains Mono', 'Fira Code', monospace; fill: #1e293b; }
+    </style>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="720" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="28" y="38" class="title">Monster Tamers — Core End-to-End Request Flows</text>
+  <text x="28" y="58" class="subtitle">Authentication &amp; Session Cache · Turn-Based Combat &amp; US-25 Crash Recovery · Pull-Based Audit Logging</text>
+
+  <!-- FLOW 1: Auth & Session Validation -->
+  <rect x="24" y="78" width="1152" height="190" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.6"/>
+  <rect x="24" y="78" width="1152" height="30" rx="10" fill="#2563eb"/>
+  <text x="40" y="98" class="flow-title">Flow 1 — Registration, Login (Bloom Filter + Argon2id + RS256 JWT) &amp; Protected Request Validation</text>
+
+  <!-- Step 1.1 -->
+  <rect x="44" y="124" width="190" height="126" rx="7" fill="#eff6ff" stroke="#3b82f6"/>
+  <circle cx="62" cy="142" r="10" fill="#2563eb"/><text x="58.5" y="146" class="step-num">1</text>
+  <text x="80" y="146" class="box-title">Client → Gateway</text>
+  <text x="54" y="168" class="mono">POST /api/v1/auth/token</text>
+  <text x="54" y="186" class="box-text">• Pure ASGI middleware</text>
+  <text x="54" y="202" class="box-text">• Sliding-window limit</text>
+  <text x="54" y="218" class="box-text">• Proxied over internal</text>
+  <text x="54" y="232" class="box-text">  TLS to Login (:8002)</text>
+
+  <!-- Step 1.2 -->
+  <rect x="270" y="124" width="210" height="126" rx="7" fill="#eff6ff" stroke="#3b82f6"/>
+  <circle cx="288" cy="142" r="10" fill="#2563eb"/><text x="284.5" y="146" class="step-num">2</text>
+  <text x="306" y="146" class="box-title">Login Bloom Pre-Check</text>
+  <text x="280" y="168" class="mono">login-redis bitset</text>
+  <text x="280" y="186" class="box-text">• Fast negative rejection</text>
+  <text x="280" y="202" class="box-text">  if username absent</text>
+  <text x="280" y="218" class="box-text">• On miss, syncs filter</text>
+  <text x="280" y="232" class="box-text">  from Registration (:8001)</text>
+
+  <!-- Step 1.3 -->
+  <rect x="516" y="124" width="210" height="126" rx="7" fill="#eff6ff" stroke="#3b82f6"/>
+  <circle cx="534" cy="142" r="10" fill="#2563eb"/><text x="530.5" y="146" class="step-num">3</text>
+  <text x="552" y="146" class="box-title">Registration Verify</text>
+  <text x="526" y="168" class="mono">/internal/verify-credentials</text>
+  <text x="526" y="186" class="box-text">• Reads user in SQLite</text>
+  <text x="526" y="202" class="box-text">• Argon2id + pepper verify</text>
+  <text x="526" y="218" class="box-text">  in threadpool (non-block)</text>
+  <text x="526" y="232" class="box-text">• Returns user_id only</text>
+
+  <!-- Step 1.4 -->
+  <rect x="762" y="124" width="184" height="126" rx="7" fill="#eff6ff" stroke="#3b82f6"/>
+  <circle cx="780" cy="142" r="10" fill="#2563eb"/><text x="776.5" y="146" class="step-num">4</text>
+  <text x="798" y="146" class="box-title">JWT Mint &amp; Session</text>
+  <text x="772" y="168" class="mono">RS256 (TTL 1800s)</text>
+  <text x="772" y="186" class="box-text">• Signs sub, jti, exp</text>
+  <text x="772" y="202" class="box-text">• Stores jti in login-redis</text>
+  <text x="772" y="218" class="box-text">• Returns Bearer token</text>
+  <text x="772" y="232" class="box-text">  to Frontend</text>
+
+  <!-- Step 1.5 -->
+  <rect x="982" y="124" width="176" height="126" rx="7" fill="#f0fdfa" stroke="#0d9488"/>
+  <circle cx="1000" cy="142" r="10" fill="#0d9488"/><text x="996.5" y="146" class="step-num">5</text>
+  <text x="1018" y="146" class="box-title">Subsequent Calls</text>
+  <text x="992" y="168" class="mono">Bearer JWT → Gateway</text>
+  <text x="992" y="186" class="box-text">• Local RS256 verify</text>
+  <text x="992" y="202" class="box-text">• ActiveSessionCache</text>
+  <text x="992" y="218" class="box-text">  (5s TTL, instant evict</text>
+  <text x="992" y="232" class="box-text">  on /auth/logout)</text>
+
+  <path d="M 234 187 L 268 187" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+  <path d="M 480 187 L 514 187" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+  <path d="M 726 187 L 760 187" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+  <path d="M 946 187 L 980 187" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+
+  <!-- FLOW 2: Duel Execution, Rewards & Crash Recovery -->
+  <rect x="24" y="286" width="1152" height="202" rx="10" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.6"/>
+  <rect x="24" y="286" width="1152" height="30" rx="10" fill="#4f46e5"/>
+  <text x="40" y="306" class="flow-title">Flow 2 — Gameplay Loop: Duel Setup, Turn-Based FSM, US-25 Crash Recovery &amp; Reward Sync</text>
+
+  <!-- Step 2.1 -->
+  <rect x="44" y="332" width="204" height="138" rx="7" fill="#eef2ff" stroke="#6366f1"/>
+  <circle cx="62" cy="350" r="10" fill="#4f46e5"/><text x="58.5" y="354" class="step-num">1</text>
+  <text x="80" y="354" class="box-title">Start Duel (Setup)</text>
+  <text x="54" y="374" class="mono">POST /api/v1/duels</text>
+  <text x="54" y="391" class="box-text">• Verifies unlocked stage</text>
+  <text x="54" y="405" class="box-text">  &amp; no active duel</text>
+  <text x="54" y="421" class="box-text">• Calls Cards &amp; Team:</text>
+  <text x="54" y="436" class="mono">/internal/players/{id}</text>
+  <text x="54" y="450" class="mono">/battle-context</text>
+  <text x="54" y="464" class="box-text">  (faction + 5 owned cards)</text>
+
+  <!-- Step 2.2 -->
+  <rect x="280" y="332" width="212" height="138" rx="7" fill="#eef2ff" stroke="#6366f1"/>
+  <circle cx="298" cy="350" r="10" fill="#4f46e5"/><text x="294.5" y="354" class="step-num">2</text>
+  <text x="316" y="354" class="box-title">FSM Turn Execution</text>
+  <text x="290" y="376" class="mono">POST /duels/{id}/action</text>
+  <text x="290" y="394" class="box-text">• Python 3.12 match/case:</text>
+  <text x="290" y="410" class="box-text">  ATTACK / SWAP / CHOOSE /</text>
+  <text x="290" y="424" class="box-text">  ESCAPE (100% guaranteed)</text>
+  <text x="290" y="440" class="box-text">• Board faction bonus (+5%)</text>
+  <text x="290" y="456" class="box-text">  + Charisma + Lv.3/Boss passives</text>
+
+  <!-- Step 2.3 -->
+  <rect x="524" y="332" width="218" height="138" rx="7" fill="#eef2ff" stroke="#6366f1"/>
+  <circle cx="542" cy="350" r="10" fill="#4f46e5"/><text x="538.5" y="354" class="step-num">3</text>
+  <text x="560" y="354" class="box-title">Crash-Safe Persist (US-25)</text>
+  <text x="534" y="376" class="mono">HKDF + AES-256-GCM</text>
+  <text x="534" y="394" class="box-text">• Every FSM transition writes:</text>
+  <text x="534" y="410" class="box-text">  1) duels-redis (MSET, AOF)</text>
+  <text x="534" y="426" class="box-text">  2) duels.db encrypted ckpt</text>
+  <text x="534" y="442" class="box-text">• Client reconnect calls</text>
+  <text x="534" y="458" class="mono">GET /duels/active</text>
+
+  <!-- Step 2.4 -->
+  <rect x="774" y="332" width="194" height="138" rx="7" fill="#eef2ff" stroke="#6366f1"/>
+  <circle cx="792" cy="350" r="10" fill="#4f46e5"/><text x="788.5" y="354" class="step-num">4</text>
+  <text x="810" y="354" class="box-title">Win / Loss / Escape</text>
+  <text x="784" y="376" class="mono">GameOver + History</text>
+  <text x="784" y="394" class="box-text">• On Win: rolls weighted</text>
+  <text x="784" y="408" class="box-text">  reward + unlocks stage+1</text>
+  <text x="784" y="424" class="box-text">• Calls Cards &amp; Team:</text>
+  <text x="784" y="440" class="mono">POST /internal/players/{id}</text>
+  <text x="784" y="456" class="mono">     /rewards (idempotent)</text>
+
+  <!-- Step 2.5 -->
+  <rect x="998" y="332" width="160" height="138" rx="7" fill="#fff7ed" stroke="#f97316"/>
+  <circle cx="1016" cy="350" r="10" fill="#ea580c"/><text x="1012.5" y="354" class="step-num">5</text>
+  <text x="1034" y="354" class="box-title">Snapshot UI</text>
+  <text x="1008" y="376" class="mono">DuelStateSnapshot</text>
+  <text x="1008" y="396" class="box-text">• Active &amp; reserve HP</text>
+  <text x="1008" y="412" class="box-text">• Effective ATK/DEF</text>
+  <text x="1008" y="428" class="box-text">• Available actions</text>
+  <text x="1008" y="444" class="box-text">• Outcome &amp; reward</text>
+  <text x="1008" y="460" class="box-text">  rendered verbatim</text>
+
+  <path d="M 248 401 L 278 401" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+  <path d="M 492 401 L 522 401" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+  <path d="M 742 401 L 772 401" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+  <path d="M 968 401 L 996 401" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+
+  <!-- FLOW 3: Pull-Based Audit Logging -->
+  <rect x="24" y="506" width="1152" height="190" rx="10" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.6"/>
+  <rect x="24" y="506" width="1152" height="30" rx="10" fill="#7c3aed"/>
+  <text x="40" y="526" class="flow-title">Flow 3 — Asynchronous Pull-Based Audit Logging (Zero Impact on Request Latency · No Cyclic Dependency)</text>
+
+  <rect x="44" y="552" width="250" height="126" rx="7" fill="#faf5ff" stroke="#8b5cf6"/>
+  <circle cx="62" cy="570" r="10" fill="#7c3aed"/><text x="58.5" y="574" class="step-num">1</text>
+  <text x="80" y="574" class="box-title">In-Memory Ring Buffer</text>
+  <text x="54" y="596" class="mono">All 5 Producer Services</text>
+  <text x="54" y="614" class="box-text">• Gateway, Reg, Login, Cards, Duels</text>
+  <text x="54" y="630" class="box-text">• Append structured events with</text>
+  <text x="54" y="644" class="box-text">  monotonic seq_id in O(1) RAM</text>
+  <text x="54" y="660" class="box-text">• Never makes network calls to Logger</text>
+
+  <rect x="332" y="552" width="250" height="126" rx="7" fill="#faf5ff" stroke="#8b5cf6"/>
+  <circle cx="350" cy="570" r="10" fill="#7c3aed"/><text x="346.5" y="574" class="step-num">2</text>
+  <text x="368" y="574" class="box-title">Periodic Poll (every 5 s)</text>
+  <text x="342" y="596" class="mono">GET /internal/logs?since_id=N</text>
+  <text x="342" y="614" class="box-text">• Logger scheduler polls all 5</text>
+  <text x="342" y="630" class="box-text">  services concurrently over TLS</text>
+  <text x="342" y="646" class="box-text">• Sends X-Internal-Service-Token</text>
+  <text x="342" y="662" class="box-text">• Resets cursor safely on restart</text>
+
+  <rect x="620" y="552" width="250" height="126" rx="7" fill="#faf5ff" stroke="#8b5cf6"/>
+  <circle cx="638" cy="570" r="10" fill="#7c3aed"/><text x="634.5" y="574" class="step-num">3</text>
+  <text x="656" y="574" class="box-title">Sanitize &amp; Redact</text>
+  <text x="630" y="596" class="mono">match/case sanitizer</text>
+  <text x="630" y="614" class="box-text">• Strips passwords, JWTs, secrets,</text>
+  <text x="630" y="630" class="box-text">  cookies &amp; internal tokens</text>
+  <text x="630" y="646" class="box-text">• Normalizes timestamps, request_id,</text>
+  <text x="630" y="662" class="box-text">  actor_id &amp; severity level</text>
+
+  <rect x="908" y="552" width="250" height="126" rx="7" fill="#faf5ff" stroke="#8b5cf6"/>
+  <circle cx="926" cy="570" r="10" fill="#7c3aed"/><text x="922.5" y="574" class="step-num">4</text>
+  <text x="944" y="574" class="box-title">MongoDB Persistence</text>
+  <text x="918" y="596" class="mono">events + poll_cursors</text>
+  <text x="918" y="614" class="box-text">• Idempotent bulk $setOnInsert</text>
+  <text x="918" y="630" class="box-text">• Monotonic $max cursor advance</text>
+  <text x="918" y="646" class="box-text">• Queryable via GET /logs</text>
+  <text x="918" y="662" class="box-text">  (JWT user-scoped or internal)</text>
+
+  <path d="M 294 615 L 330 615" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrow-purple)"/>
+  <path d="M 582 615 L 618 615" fill="none" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+  <path d="M 870 615 L 906 615" fill="none" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+</svg>

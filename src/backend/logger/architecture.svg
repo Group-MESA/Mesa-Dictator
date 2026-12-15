@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 880" width="1500" height="880" role="img" aria-labelledby="title desc">
+  <title id="title">Logger Microservice Internal Architecture</title>
+  <desc id="desc">Internal architecture of the Monster Tamers pull-based logger microservice: concurrent LogPoller pulling from 5 backend services over HTTPS, recursive secret sanitization, idempotent MongoDB persistence via Motor, and authenticated REST endpoints.</desc>
+
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .header-bg { fill: #ffffff; }
+      .title-text { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .subtitle-text { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 400; fill: #475569; }
+      .badge-text { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+
+      .zone-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 12; ry: 12; }
+      .zone-dashed { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 6 4; rx: 12; ry: 12; }
+      .logger-container { fill: #ffffff; stroke: #1e3a8a; stroke-width: 2; rx: 14; ry: 14; }
+      .logger-header { fill: #1e3a8a; }
+      .mongo-container { fill: #f0fdf4; stroke: #15803d; stroke-width: 2; rx: 12; ry: 12; }
+      .mongo-header { fill: #15803d; }
+
+      .card-blue { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.5; rx: 10; ry: 10; }
+      .card-amber { fill: #fffbeb; stroke: #d97706; stroke-width: 1.5; rx: 10; ry: 10; }
+      .card-purple { fill: #f5f3ff; stroke: #7c3aed; stroke-width: 1.5; rx: 10; ry: 10; }
+      .card-teal { fill: #f0fdfa; stroke: #0d9488; stroke-width: 1.5; rx: 10; ry: 10; }
+      .card-slate { fill: #f8fafc; stroke: #64748b; stroke-width: 1.25; rx: 8; ry: 8; }
+      .card-target { fill: #ffffff; stroke: #475569; stroke-width: 1.25; rx: 8; ry: 8; }
+      .card-endpoint { fill: #ffffff; stroke: #7c3aed; stroke-width: 1.25; rx: 7; ry: 7; }
+      .card-collection { fill: #ffffff; stroke: #16a34a; stroke-width: 1.25; rx: 8; ry: 8; }
+      .card-dag { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.25; rx: 8; ry: 8; }
+      .card-caller-int { fill: #ffffff; stroke: #0284c7; stroke-width: 1.25; rx: 8; ry: 8; }
+      .card-caller-usr { fill: #ffffff; stroke: #7c3aed; stroke-width: 1.25; rx: 8; ry: 8; }
+
+      .zone-title { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 700; letter-spacing: 0.6px; fill: #334155; }
+      .zone-title-light { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; fill: #ffffff; }
+      .card-title { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .subcard-title { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .body-text { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 11.2px; fill: #334155; }
+      .body-bold { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 11.2px; font-weight: 600; fill: #1e293b; }
+      .mono { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; fill: #1e293b; }
+      .mono-sm { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.8px; fill: #334155; }
+      .pill-text { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #ffffff; }
+      .arrow-label { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: #1e293b; }
+      .arrow-sub { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.6px; fill: #475569; }
+      .dag-title { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #991b1b; }
+      .dag-text { font-family: 'Inter', 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif; font-size: 10.3px; fill: #7f1d1d; }
+
+      .arrow-blue { fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-amber { fill: none; stroke: #d97706; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-teal { fill: none; stroke: #0d9488; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-green { fill: none; stroke: #15803d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-purple { fill: none; stroke: #7c3aed; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-sky { fill: none; stroke: #0284c7; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-slate { fill: none; stroke: #475569; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-dashed { fill: none; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 5 4; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+
+    <marker id="head-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="head-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="head-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="head-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#15803d"/>
+    </marker>
+    <marker id="head-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="head-sky" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0284c7"/>
+    </marker>
+    <marker id="head-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="0" y="0" width="1500" height="880" class="bg"/>
+
+  <!-- Top Header Banner -->
+  <rect x="0" y="0" width="1500" height="68" class="header-bg"/>
+  <text x="28" y="31" class="title-text">Logger Microservice — Internal Architecture</text>
+  <text x="28" y="52" class="subtitle-text">Monster Tamers (MESA Group) · Pull-based centralized audit logging · Acyclic DAG · HTTPS :8005 · Dedicated MongoDB</text>
+
+  <!-- Header Badges -->
+  <rect x="1062" y="20" width="128" height="28" rx="14" fill="#eff6ff" stroke="#3b82f6"/>
+  <text x="1126" y="38" text-anchor="middle" class="badge-text" fill="#1d4ed8">FastAPI + Motor</text>
+  <rect x="1202" y="20" width="144" height="28" rx="14" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="1274" y="38" text-anchor="middle" class="badge-text">USER appuser (10001)</text>
+  <rect x="1358" y="20" width="118" height="28" rx="14" fill="#f0fdf4" stroke="#16a34a"/>
+  <text x="1417" y="38" text-anchor="middle" class="badge-text" fill="#15803d">TLS 1.2+ Only</text>
+  <line x1="24" y1="68" x2="1476" y2="68" stroke="#e2e8f0" stroke-width="1.2"/>
+
+  <!-- =================================================================== -->
+  <!-- ZONE 1 (TOP-LEFT): UPSTREAM TARGET MICROSERVICES (PULL SOURCES)     -->
+  <!-- =================================================================== -->
+  <rect x="24" y="86" width="230" height="460" class="zone-dashed"/>
+  <text x="139" y="108" text-anchor="middle" class="zone-title">UPSTREAM TARGETS (PULL)</text>
+
+  <!-- Target 1: gateway -->
+  <rect x="40" y="122" width="198" height="56" class="card-target"/>
+  <text x="52" y="142" class="subcard-title">gateway</text>
+  <text x="52" y="158" class="mono-sm">https://gateway:8443</text>
+  <text x="52" y="171" class="mono-sm">GET /internal/logs</text>
+
+  <!-- Target 2: registration -->
+  <rect x="40" y="188" width="198" height="56" class="card-target"/>
+  <text x="52" y="208" class="subcard-title">registration</text>
+  <text x="52" y="224" class="mono-sm">https://registration:8001</text>
+  <text x="52" y="237" class="mono-sm">GET /internal/logs</text>
+
+  <!-- Target 3: login -->
+  <rect x="40" y="254" width="198" height="56" class="card-target"/>
+  <text x="52" y="274" class="subcard-title">login</text>
+  <text x="52" y="290" class="mono-sm">https://login:8002</text>
+  <text x="52" y="303" class="mono-sm">GET /internal/logs</text>
+
+  <!-- Target 4: cards_team -->
+  <rect x="40" y="320" width="198" height="56" class="card-target"/>
+  <text x="52" y="340" class="subcard-title">cards_team</text>
+  <text x="52" y="356" class="mono-sm">https://cards_team:8003</text>
+  <text x="52" y="369" class="mono-sm">GET /internal/logs</text>
+
+  <!-- Target 5: duels -->
+  <rect x="40" y="386" width="198" height="56" class="card-target"/>
+  <text x="52" y="406" class="subcard-title">duels</text>
+  <text x="52" y="422" class="mono-sm">https://duels:8004</text>
+  <text x="52" y="435" class="mono-sm">GET /internal/logs</text>
+
+  <!-- Acyclic DAG Invariant Callout -->
+  <rect x="40" y="458" width="198" height="72" class="card-dag"/>
+  <text x="52" y="476" class="dag-title">Acyclic DAG Invariant</text>
+  <text x="52" y="493" class="dag-text">• No service pushes to logger</text>
+  <text x="52" y="508" class="dag-text">• Gateway never proxies logger</text>
+  <text x="52" y="523" class="dag-text">• Logger initiates all pulls</text>
+
+  <!-- =================================================================== -->
+  <!-- ZONE 1B (BOTTOM-LEFT): API CALLERS                                  -->
+  <!-- =================================================================== -->
+  <rect x="24" y="566" width="230" height="286" class="zone-dashed"/>
+  <text x="139" y="588" text-anchor="middle" class="zone-title">API CALLERS (HTTPS :8005)</text>
+
+  <!-- Caller 1: Internal / Ops / Tests -->
+  <rect x="40" y="604" width="198" height="114" class="card-caller-int"/>
+  <text x="52" y="624" class="subcard-title">Internal / Ops / Tests</text>
+  <text x="52" y="642" class="mono-sm">X-Internal-Service-Token</text>
+  <text x="52" y="660" class="body-text">• POST /logs/poll-now</text>
+  <text x="52" y="677" class="body-text">• GET /health (probe)</text>
+  <text x="52" y="694" class="body-text">• GET /logs (unscoped)</text>
+  <text x="52" y="709" class="arrow-sub">  all services &amp; users</text>
+
+  <!-- Caller 2: Authenticated User -->
+  <rect x="40" y="734" width="198" height="100" class="card-caller-usr"/>
+  <text x="52" y="754" class="subcard-title">Authenticated User</text>
+  <text x="52" y="772" class="mono-sm">Authorization: Bearer JWT</text>
+  <text x="52" y="790" class="body-text">• GET /logs</text>
+  <text x="52" y="807" class="body-text">• RS256 verified (sub)</text>
+  <text x="52" y="824" class="body-text">• Strictly own logs only</text>
+
+  <!-- =================================================================== -->
+  <!-- ZONE 2 (CENTER): LOGGER MICROSERVICE CONTAINER                      -->
+  <!-- =================================================================== -->
+  <rect x="434" y="86" width="696" height="766" class="logger-container"/>
+  <path d="M 434 100 Q 434 86 448 86 L 1116 86 Q 1130 86 1130 100 L 1130 120 L 434 120 Z" class="logger-header"/>
+  <text x="454" y="108" class="zone-title-light">LOGGER MICROSERVICE  (src/backend/logger/app/ · HTTPS :8005 · Uvicorn + uvloop)</text>
+
+  <!-- COMPONENT 1: LogPoller (poller.py) -->
+  <rect x="454" y="136" width="306" height="226" class="card-blue"/>
+  <text x="470" y="160" class="card-title">LogPoller (poller.py)</text>
+  <rect x="652" y="145" width="94" height="20" rx="10" fill="#2563eb"/>
+  <text x="699" y="159" text-anchor="middle" class="pill-text">5s Pull Loop</text>
+
+  <text x="470" y="185" class="body-text">• <tspan class="body-bold">_run_loop()</tspan>: 5s interval, wake on stop</text>
+  <text x="470" y="205" class="body-text">• <tspan class="body-bold">asyncio.Lock</tspan>: serializes auto &amp; manual</text>
+  <text x="470" y="225" class="body-text">• <tspan class="body-bold">asyncio.gather()</tspan>: parallel HTTPS pulls</text>
+  <text x="470" y="245" class="body-text">• Shared <tspan class="mono-sm">httpx.AsyncClient</tspan> (CA TLS, 3s)</text>
+  <text x="470" y="265" class="body-text">• Batch <tspan class="mono-sm">limit=200</tspan> (configurable 1..500)</text>
+  <text x="470" y="285" class="body-text">• <tspan class="body-bold">Per-target isolation</tspan>: errors saved via</text>
+  <text x="470" y="302" class="body-text">  <tspan class="mono-sm">record_poll_error()</tspan>, cursor unchanged</text>
+  <text x="470" y="322" class="body-text">• <tspan class="body-bold">Safe order</tspan>: persist events -&gt; cursor</text>
+  <text x="470" y="342" class="body-text">• Scrubs token &amp; Mongo URI in error logs</text>
+
+  <!-- COMPONENT 2: Sanitizer (sanitizer.py) -->
+  <rect x="810" y="136" width="300" height="226" class="card-amber"/>
+  <text x="826" y="160" class="card-title">Sanitizer (sanitizer.py)</text>
+  <rect x="988" y="145" width="108" height="20" rx="10" fill="#d97706"/>
+  <text x="1042" y="159" text-anchor="middle" class="pill-text">Max Depth 16</text>
+
+  <text x="826" y="185" class="body-text">• <tspan class="body-bold">normalize_raw_event()</tspan> via match/case</text>
+  <text x="826" y="205" class="body-text">• <tspan class="body-bold">sanitize_value()</tspan> recursive redaction:</text>
+  <text x="826" y="224" class="body-text">  keys (<tspan class="mono-sm">password</tspan>, <tspan class="mono-sm">token</tspan>, <tspan class="mono-sm">secret</tspan>, <tspan class="mono-sm">dek</tspan>,</text>
+  <text x="826" y="241" class="body-text">  <tspan class="mono-sm">kek</tspan>, <tspan class="mono-sm">wrapped_dek</tspan>, <tspan class="mono-sm">pepper</tspan>, ...) -&gt; <tspan class="mono-sm">***</tspan></text>
+  <text x="826" y="261" class="body-text">• Redacts <tspan class="mono-sm">Bearer ...</tspan> &amp; raw <tspan class="mono-sm">eyJ...</tspan> JWTs</text>
+  <text x="826" y="281" class="body-text">• Neutralizes MongoDB <tspan class="mono-sm">.</tspan> and leading <tspan class="mono-sm">$</tspan></text>
+  <text x="826" y="301" class="body-text">• Forces <tspan class="mono-sm">service</tspan> from target config</text>
+  <text x="826" y="321" class="body-text">• Extra fields folded safely to <tspan class="mono-sm">metadata</tspan></text>
+  <text x="826" y="341" class="body-text">• Skips bad events; keeps valid batch</text>
+
+  <!-- COMPONENT 3: REST API & Security (routes.py + security.py) -->
+  <rect x="454" y="428" width="306" height="304" class="card-purple"/>
+  <text x="470" y="452" class="card-title">REST API (:8005) &amp; Security</text>
+  <text x="470" y="467" class="mono-sm">routes.py · security.py</text>
+
+  <!-- Endpoint 1: POST /logs/poll-now -->
+  <rect x="468" y="478" width="278" height="66" class="card-endpoint"/>
+  <rect x="478" y="487" width="44" height="18" rx="4" fill="#0284c7"/>
+  <text x="500" y="500" text-anchor="middle" class="pill-text">POST</text>
+  <text x="530" y="500" class="subcard-title">/logs/poll-now</text>
+  <text x="478" y="519" class="body-text">Requires <tspan class="mono-sm">X-Internal-Service-Token</tspan> (403)</text>
+  <text x="478" y="535" class="body-text">Triggers immediate <tspan class="mono-sm">poller.poll_once()</tspan></text>
+
+  <!-- Endpoint 2: GET /health -->
+  <rect x="468" y="554" width="278" height="62" class="card-endpoint"/>
+  <rect x="478" y="563" width="38" height="18" rx="4" fill="#16a34a"/>
+  <text x="497" y="576" text-anchor="middle" class="pill-text">GET</text>
+  <text x="524" y="576" class="subcard-title">/health</text>
+  <text x="478" y="595" class="body-text">MongoDB ping + per-service cursors</text>
+  <text x="478" y="610" class="body-text">Returns <tspan class="mono-sm">200 ok</tspan> or <tspan class="mono-sm">503 degraded</tspan></text>
+
+  <!-- Endpoint 3: GET /logs -->
+  <rect x="468" y="626" width="278" height="94" class="card-endpoint"/>
+  <rect x="478" y="635" width="38" height="18" rx="4" fill="#7c3aed"/>
+  <text x="497" y="648" text-anchor="middle" class="pill-text">GET</text>
+  <text x="524" y="648" class="subcard-title">/logs</text>
+  <text x="478" y="667" class="body-text">• <tspan class="body-bold">InternalToken</tspan> (<tspan class="mono-sm">compare_digest</tspan>): all logs</text>
+  <text x="478" y="684" class="body-text">• <tspan class="body-bold">Bearer RS256 JWT</tspan>: scoped to <tspan class="mono-sm">sub</tspan></text>
+  <text x="478" y="701" class="body-text">• Filters: <tspan class="mono-sm">service</tspan>, <tspan class="mono-sm">event_type</tspan>, <tspan class="mono-sm">limit</tspan></text>
+  <text x="478" y="715" class="arrow-sub">  (invalid token -&gt; 401, no fallback)</text>
+
+  <!-- COMPONENT 4: MongoLogRepository (repository.py) -->
+  <rect x="810" y="428" width="300" height="304" class="card-teal"/>
+  <text x="826" y="452" class="card-title">MongoLogRepository</text>
+  <text x="826" y="467" class="mono-sm">repository.py · LogRepositoryProtocol</text>
+  <rect x="1008" y="438" width="88" height="20" rx="10" fill="#0d9488"/>
+  <text x="1052" y="452" text-anchor="middle" class="pill-text">Motor Async</text>
+
+  <text x="826" y="492" class="body-text">• <tspan class="body-bold">AsyncIOMotorClient</tspan> (tz_aware, 2s)</text>
+  <text x="826" y="514" class="body-text">• <tspan class="body-bold">insert_events_idempotent()</tspan>:</text>
+  <text x="826" y="531" class="body-text">  in-batch dedup + <tspan class="mono-sm">bulk_write</tspan></text>
+  <text x="826" y="548" class="body-text">  <tspan class="mono-sm">UpdateOne($setOnInsert, upsert)</tspan></text>
+  <text x="826" y="570" class="body-text">• <tspan class="body-bold">get_cursor()</tspan> / <tspan class="body-bold">update_cursor()</tspan>:</text>
+  <text x="826" y="587" class="body-text">  monotonic <tspan class="mono-sm">$max</tspan>, clears <tspan class="mono-sm">last_error</tspan></text>
+  <text x="826" y="609" class="body-text">• <tspan class="body-bold">record_poll_error()</tspan>: stores redacted</text>
+  <text x="826" y="626" class="body-text">  error, keeps <tspan class="mono-sm">last_cursor</tspan> intact</text>
+  <text x="826" y="648" class="body-text">• <tspan class="body-bold">query_logs()</tspan>: strict <tspan class="mono-sm">str</tspan> filters</text>
+  <text x="826" y="665" class="body-text">  (NoSQL-safe), sort <tspan class="mono-sm">ts DESC, id DESC</tspan></text>
+  <text x="826" y="687" class="body-text">• <tspan class="body-bold">ensure_indexes()</tspan>: deferred retry on</text>
+  <text x="826" y="704" class="body-text">  first write if Mongo starts slowly</text>
+  <text x="826" y="722" class="body-text">• <tspan class="body-bold">ping()</tspan> &amp; <tspan class="body-bold">get_all_cursor_states()</tspan></text>
+
+  <!-- SUPPORT ROW: main.py, config.py, schemas.py -->
+  <rect x="454" y="750" width="208" height="86" class="card-slate"/>
+  <text x="466" y="770" class="subcard-title">main.py (App &amp; Lifespan)</text>
+  <text x="466" y="788" class="body-text">• X-Request-ID &amp; HSTS/DENY</text>
+  <text x="466" y="805" class="body-text">• Sanitized 422 / Safe 500</text>
+  <text x="466" y="822" class="body-text">• FastAPI telemetry disabled</text>
+
+  <rect x="680" y="750" width="208" height="86" class="card-slate"/>
+  <text x="692" y="770" class="subcard-title">config.py (Fail-Fast)</text>
+  <text x="692" y="788" class="body-text">• Frozen Pydantic Settings</text>
+  <text x="692" y="805" class="body-text">• HTTPS-only POLL_TARGETS</text>
+  <text x="692" y="822" class="body-text">• match/case JSON/CSV parse</text>
+
+  <rect x="906" y="750" width="204" height="86" class="card-slate"/>
+  <text x="918" y="770" class="subcard-title">schemas.py (Contracts)</text>
+  <text x="918" y="788" class="body-text">• Pydantic v2 extra="forbid"</text>
+  <text x="918" y="805" class="body-text">• LogEvent, Health, PollNow</text>
+  <text x="918" y="822" class="body-text">• EVENT_TYPE_PATTERN regex</text>
+
+  <!-- =================================================================== -->
+  <!-- ZONE 3 (TOP-RIGHT): TLS & RUNTIME SECRETS                           -->
+  <!-- =================================================================== -->
+  <rect x="1198" y="86" width="278" height="240" class="zone-box"/>
+  <text x="1337" y="109" text-anchor="middle" class="zone-title">RUNTIME SECRETS &amp; TLS</text>
+  <line x1="1214" y1="120" x2="1460" y2="120" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="1214" y="143" class="body-text">• <tspan class="mono-sm">CA_CERT_PATH</tspan></text>
+  <text x="1224" y="159" class="arrow-sub">Verifies target HTTPS certificates</text>
+
+  <text x="1214" y="182" class="body-text">• <tspan class="mono-sm">JWT_PUBLIC_KEY_PATH</tspan></text>
+  <text x="1224" y="198" class="arrow-sub">RS256 key cached in app.state</text>
+
+  <text x="1214" y="221" class="body-text">• <tspan class="mono-sm">INTERNAL_SERVICE_TOKEN</tspan></text>
+  <text x="1224" y="237" class="arrow-sub">HMAC constant-time verification</text>
+
+  <text x="1214" y="260" class="body-text">• <tspan class="mono-sm">logger.crt / logger.key</tspan></text>
+  <text x="1224" y="276" class="arrow-sub">Uvicorn server TLS on port 8005</text>
+
+  <text x="1214" y="299" class="body-text">• <tspan class="mono-sm">MONGO_URI</tspan></text>
+  <text x="1224" y="315" class="arrow-sub">Non-root readWrite credentials</text>
+
+  <!-- =================================================================== -->
+  <!-- ZONE 3B (BOTTOM-RIGHT): DEDICATED MONGODB (mesa_logs)               -->
+  <!-- =================================================================== -->
+  <rect x="1198" y="348" width="278" height="504" class="mongo-container"/>
+  <path d="M 1198 360 Q 1198 348 1210 348 L 1464 348 Q 1476 348 1476 360 L 1476 384 L 1198 384 Z" class="mongo-header"/>
+  <text x="1337" y="371" text-anchor="middle" class="zone-title-light">MONGODB (mesa_logs)</text>
+
+  <text x="1337" y="405" text-anchor="middle" class="arrow-sub">Dedicated DB · init-logger-user.sh (readWrite)</text>
+
+  <!-- Collection 1: events -->
+  <rect x="1214" y="418" width="246" height="226" class="card-collection"/>
+  <text x="1228" y="440" class="subcard-title">Collection: events</text>
+  <rect x="1376" y="426" width="74" height="18" rx="9" fill="#15803d"/>
+  <text x="1413" y="439" text-anchor="middle" class="pill-text">Idempotent</text>
+
+  <text x="1228" y="463" class="body-bold">Unique Deduplication Index:</text>
+  <text x="1228" y="480" class="mono-sm">uq_service_event_id</text>
+  <text x="1228" y="495" class="mono-sm">  (service ASC, event_id ASC)</text>
+
+  <text x="1228" y="519" class="body-bold">Query Indexes:</text>
+  <text x="1228" y="536" class="mono-sm">• idx_user_id (user_id)</text>
+  <text x="1228" y="552" class="mono-sm">• idx_timestamp_desc (ts -1)</text>
+  <text x="1228" y="568" class="mono-sm">• idx_event_type (event_type)</text>
+  <text x="1228" y="584" class="mono-sm">• idx_user_timestamp (u, ts)</text>
+
+  <text x="1228" y="608" class="body-bold">Stored Fields:</text>
+  <text x="1228" y="625" class="arrow-sub">service, event_id, timestamp, level,</text>
+  <text x="1228" y="638" class="arrow-sub">user_id, metadata, ingested_at</text>
+
+  <!-- Collection 2: poll_cursors -->
+  <rect x="1214" y="660" width="246" height="176" class="card-collection"/>
+  <text x="1228" y="682" class="subcard-title">Collection: poll_cursors</text>
+  <rect x="1372" y="668" width="78" height="18" rx="9" fill="#0d9488"/>
+  <text x="1411" y="681" text-anchor="middle" class="pill-text">Monotonic</text>
+
+  <text x="1228" y="706" class="mono-sm">_id: service name</text>
+  <text x="1228" y="724" class="mono-sm">last_cursor: int ($max)</text>
+  <text x="1228" y="742" class="mono-sm">last_success_at: UTC</text>
+  <text x="1228" y="760" class="mono-sm">last_attempt_at: UTC</text>
+  <text x="1228" y="778" class="mono-sm">last_error: str | null</text>
+  <line x1="1228" y1="792" x2="1446" y2="792" stroke="#dcfce7" stroke-width="1"/>
+  <text x="1228" y="810" class="body-text">Persists resume checkpoints</text>
+  <text x="1228" y="826" class="body-text">and per-target health state.</text>
+
+  <!-- =================================================================== -->
+  <!-- ARROWS & DATA FLOW CONNECTIONS                                      -->
+  <!-- =================================================================== -->
+
+  <!-- 1. Upstream Targets Bus (x=272) connecting 5 services to LogPoller -->
+  <line x1="238" y1="150" x2="272" y2="150" class="arrow-blue"/>
+  <line x1="238" y1="216" x2="272" y2="216" class="arrow-blue"/>
+  <line x1="238" y1="282" x2="272" y2="282" class="arrow-blue"/>
+  <line x1="238" y1="348" x2="272" y2="348" class="arrow-blue"/>
+  <line x1="238" y1="414" x2="272" y2="414" class="arrow-blue"/>
+  <line x1="272" y1="150" x2="272" y2="414" class="arrow-blue"/>
+
+  <!-- Pull request arrow: LogPoller -> Targets (LEFT) -->
+  <line x1="454" y1="214" x2="278" y2="214" class="arrow-blue" marker-end="url(#head-blue)"/>
+  <text x="352" y="182" text-anchor="middle" class="arrow-label">HTTPS GET /internal/logs</text>
+  <text x="352" y="198" text-anchor="middle" class="arrow-sub">?since_id=N&amp;limit=200</text>
+  <rect x="280" y="222" width="144" height="19" rx="9" fill="#1e40af"/>
+  <text x="352" y="235" text-anchor="middle" class="pill-text">X-Internal-Service-Token</text>
+
+  <!-- Pull response arrow: Targets -> LogPoller (RIGHT) -->
+  <line x1="272" y1="286" x2="448" y2="286" class="arrow-slate" marker-end="url(#head-slate)"/>
+  <text x="352" y="276" text-anchor="middle" class="arrow-label">200 JSON Batch</text>
+  <text x="352" y="302" text-anchor="middle" class="arrow-sub">{next_cursor, events[]}</text>
+  <text x="352" y="317" text-anchor="middle" class="arrow-sub">TLS verified (ca.crt)</text>
+
+  <!-- 2. LogPoller -> Sanitizer -->
+  <line x1="760" y1="246" x2="804" y2="246" class="arrow-amber" marker-end="url(#head-amber)"/>
+  <text x="785" y="225" text-anchor="middle" class="arrow-label">raw</text>
+  <text x="785" y="238" text-anchor="middle" class="arrow-sub">events</text>
+
+  <!-- 3. Sanitizer -> MongoLogRepository -->
+  <line x1="960" y1="362" x2="960" y2="422" class="arrow-teal" marker-end="url(#head-teal)"/>
+  <text x="970" y="388" class="arrow-label">Sanitized</text>
+  <text x="970" y="403" class="arrow-sub">LogEvent[] -&gt; bulk_write</text>
+
+  <!-- 4. LogPoller <-> MongoLogRepository (cursors & error recording via middle gutter) -->
+  <path d="M 760 332 L 786 332 L 786 462 L 804 462" class="arrow-teal" marker-start="url(#head-teal)" marker-end="url(#head-teal)"/>
+  <text x="774" y="395" text-anchor="middle" class="arrow-sub" transform="rotate(-90 774 395)">cursors / errors</text>
+
+  <!-- 5. POST /logs/poll-now -> LogPoller (straight UP) -->
+  <line x1="607" y1="428" x2="607" y2="368" class="arrow-sky" marker-end="url(#head-sky)"/>
+  <text x="617" y="393" class="arrow-label">poll_once()</text>
+  <text x="617" y="408" class="arrow-sub">under asyncio.Lock</text>
+
+  <!-- 6. REST API -> MongoLogRepository (GET /health & GET /logs) -->
+  <line x1="760" y1="585" x2="804" y2="585" class="arrow-purple" marker-end="url(#head-purple)"/>
+  <text x="785" y="564" text-anchor="middle" class="arrow-label">ping /</text>
+  <text x="785" y="577" text-anchor="middle" class="arrow-sub">query</text>
+
+  <!-- 7. MongoLogRepository <-> MongoDB (mesa_logs) -->
+  <line x1="1110" y1="542" x2="1192" y2="542" class="arrow-green" marker-end="url(#head-green)"/>
+  <rect x="1132" y="510" width="60" height="27" rx="4" fill="#ffffff"/>
+  <text x="1162" y="522" text-anchor="middle" class="arrow-label">upsert</text>
+  <text x="1162" y="534" text-anchor="middle" class="arrow-sub">events</text>
+
+  <line x1="1198" y1="602" x2="1116" y2="602" class="arrow-green" marker-start="url(#head-green)" marker-end="url(#head-green)"/>
+  <rect x="1134" y="576" width="56" height="16" rx="3" fill="#ffffff"/>
+  <text x="1162" y="588" text-anchor="middle" class="arrow-label">Motor</text>
+  <rect x="1134" y="608" width="56" height="16" rx="3" fill="#ffffff"/>
+  <text x="1162" y="619" text-anchor="middle" class="arrow-sub">cursors</text>
+
+  <!-- 8. API Callers -> REST API (zero-crossing orthogonal paths) -->
+  <!-- Internal / Ops -> POST /logs/poll-now, GET /health, GET /logs (unscoped) -->
+  <path d="M 238 648 L 354 648 L 354 511 L 462 511" class="arrow-sky" marker-end="url(#head-sky)"/>
+  <path d="M 354 585 L 462 585" class="arrow-sky" marker-end="url(#head-sky)"/>
+  <path d="M 354 648 L 462 648" class="arrow-sky" marker-end="url(#head-sky)"/>
+  <text x="304" y="638" text-anchor="middle" class="arrow-label">Internal HTTPS</text>
+  <text x="304" y="664" text-anchor="middle" class="arrow-sub">InternalToken</text>
+
+  <!-- Authenticated User -> GET /logs (user-scoped) -->
+  <path d="M 238 784 L 386 784 L 386 692 L 462 692" class="arrow-purple" marker-end="url(#head-purple)"/>
+  <text x="320" y="774" text-anchor="middle" class="arrow-label">User HTTPS</text>
+  <text x="320" y="799" text-anchor="middle" class="arrow-sub">Bearer RS256 JWT</text>
+
+  <!-- Subtle dashed config/secrets reference arrow into Logger Container -->
+  <line x1="1198" y1="206" x2="1136" y2="206" class="arrow-dashed" marker-end="url(#head-slate)"/>
+  <text x="1166" y="196" text-anchor="middle" class="arrow-sub">mount</text>
+</svg>

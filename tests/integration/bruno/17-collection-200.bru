@@ -1,0 +1,27 @@
+meta {
+  name: 17-collection-200
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{base_url}}/api/v1/collection
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the 5 starter cards in collection", function () {
+    const body = res.getBody();
+    expect(body.count).to.equal(5);
+    expect(body.cards).to.be.an("array").with.lengthOf(5);
+  });
+}

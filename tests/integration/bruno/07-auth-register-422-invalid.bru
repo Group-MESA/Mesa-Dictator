@@ -1,0 +1,31 @@
+meta {
+  name: 07-auth-register-422-invalid
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/api/v1/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "a!",
+    "password": "abc12",
+    "email": "not-an-email"
+  }
+}
+
+tests {
+  test("status is 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("returns VALIDATION_ERROR without echoing password", function () {
+    const body = res.getBody();
+    expect(body.error.code).to.equal("VALIDATION_ERROR");
+    expect(JSON.stringify(body)).to.not.include("abc12");
+  });
+}

@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 864" width="1280" height="864" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Monster Tamers — Registration Microservice Internal Architecture</title>
+  <desc id="arch-desc">Architectural diagram of the registration microservice showing HTTPS :8001 ingress, FastAPI middleware and routes, RegistrationService, asyncio.to_thread Crypto Engine (Argon2id + pepper, PBKDF2-HMAC-SHA256 KEK, AES-256-GCM wrapped DEK and encrypted email), RegistrationRepository with SQLite WAL and Redis Bloom filter synchronization, and AuditLogBuffer.</desc>
+
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#E11D48"/>
+    </marker>
+
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+
+    <style>
+      .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-size: 12px; font-weight: 500; fill: #475569; }
+      .sec-hdr { font-size: 12px; font-weight: 700; }
+      .card-hdr { font-size: 11px; font-weight: 700; fill: #0F172A; }
+      .body-sm { font-size: 10px; fill: #334155; }
+      .body-xs { font-size: 9.5px; fill: #475569; }
+      .mono-sm { font-size: 9.5px; fill: #1E293B; }
+      .mono-xs { font-size: 9px; fill: #334155; }
+      .badge-txt { font-size: 10.5px; font-weight: 600; }
+      .edge-lbl { font-size: 9.5px; font-weight: 600; fill: #475569; }
+    </style>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="0" y="0" width="1280" height="864" fill="#ffffff"/>
+
+  <!-- Header Banner -->
+  <text x="36" y="40" class="sans title">Monster Tamers — Registration Microservice Internal Architecture</text>
+  <text x="36" y="61" class="sans subtitle">HTTPS :8001 (TLS + Uvicorn uvloop)  •  FastAPI + Python 3.12  •  OWASP Argon2id &amp; Per-User DEK/KEK Envelope Encryption  •  Non-Root (appuser)</text>
+
+  <!-- Top-Right Summary Badges -->
+  <rect x="938" y="23" width="136" height="28" rx="14" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1"/>
+  <text x="1006" y="41" text-anchor="middle" class="sans badge-txt" fill="#1D4ED8">HTTPS :8001 TLS</text>
+
+  <rect x="1084" y="23" width="160" height="28" rx="14" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+  <text x="1164" y="41" text-anchor="middle" class="sans badge-txt" fill="#B45309">Zero-Trust Internal Auth</text>
+
+  <!-- ====================================================================== -->
+  <!-- TOP ROW: EXTERNAL CALLERS & CONFIGURATION                              -->
+  <!-- ====================================================================== -->
+
+  <!-- Config & Secrets (config.py) -->
+  <g filter="url(#shadow)">
+    <rect x="52" y="84" width="290" height="68" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+    <rect x="52" y="84" width="290" height="22" rx="8" fill="#E2E8F0"/>
+    <rect x="52" y="98" width="290" height="8" fill="#E2E8F0"/>
+    <text x="64" y="99" class="sans sec-hdr" fill="#1E293B">Configuration &amp; Secrets (config.py)</text>
+    <text x="64" y="122" class="mono mono-xs">PASSWORD_PEPPER • INTERNAL_SERVICE_TOKEN</text>
+    <text x="64" y="138" class="sans body-xs">TLS cert/key • PBKDF2-SHA256 • BF (8192b, k=5)</text>
+  </g>
+
+  <!-- API Gateway -->
+  <g filter="url(#shadow)">
+    <rect x="366" y="84" width="156" height="68" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+    <rect x="366" y="84" width="156" height="22" rx="8" fill="#DBEAFE"/>
+    <rect x="366" y="98" width="156" height="8" fill="#DBEAFE"/>
+    <text x="444" y="99" text-anchor="middle" class="sans sec-hdr" fill="#1E40AF">API Gateway (:8443)</text>
+    <text x="444" y="122" text-anchor="middle" class="sans body-sm">Public Registration</text>
+    <text x="444" y="138" text-anchor="middle" class="mono mono-xs">POST /register</text>
+  </g>
+
+  <!-- Login Microservice -->
+  <g filter="url(#shadow)">
+    <rect x="538" y="84" width="396" height="68" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+    <rect x="538" y="84" width="396" height="22" rx="8" fill="#DBEAFE"/>
+    <rect x="538" y="98" width="396" height="8" fill="#DBEAFE"/>
+    <text x="736" y="99" text-anchor="middle" class="sans sec-hdr" fill="#1E40AF">Login Microservice (:8002)</text>
+    <text x="736" y="122" text-anchor="middle" class="sans body-sm">Credential Verification &amp; Bloom Filter Synchronization</text>
+    <text x="736" y="138" text-anchor="middle" class="mono mono-xs">Header: X-Internal-Service-Token (HTTPS)</text>
+  </g>
+
+  <!-- Logger Microservice -->
+  <g filter="url(#shadow)">
+    <rect x="950" y="84" width="156" height="68" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/>
+    <rect x="950" y="84" width="156" height="22" rx="8" fill="#F3E8FF"/>
+    <rect x="950" y="98" width="156" height="8" fill="#F3E8FF"/>
+    <text x="1028" y="99" text-anchor="middle" class="sans sec-hdr" fill="#5B21B6">Logger (:8005)</text>
+    <text x="1028" y="122" text-anchor="middle" class="sans body-sm">Periodic Log Pull</text>
+    <text x="1028" y="138" text-anchor="middle" class="mono mono-xs">since_id &amp; limit</text>
+  </g>
+
+  <!-- Docker Healthcheck -->
+  <g filter="url(#shadow)">
+    <rect x="1120" y="84" width="108" height="68" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+    <rect x="1120" y="84" width="108" height="22" rx="8" fill="#CCFBF1"/>
+    <rect x="1120" y="98" width="108" height="8" fill="#CCFBF1"/>
+    <text x="1174" y="99" text-anchor="middle" class="sans sec-hdr" fill="#115E59">Healthcheck</text>
+    <text x="1174" y="122" text-anchor="middle" class="sans body-xs">Docker Probe</text>
+    <text x="1174" y="138" text-anchor="middle" class="mono mono-xs">TLS / 10s</text>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- REGISTRATION CONTAINER BOUNDARY                                        -->
+  <!-- ====================================================================== -->
+  <rect x="30" y="182" width="1220" height="506" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8" stroke-dasharray="7 4"/>
+  <rect x="150" y="170" width="278" height="22" rx="11" fill="#0F172A"/>
+  <text x="289" y="185" text-anchor="middle" class="sans badge-txt" fill="#F8FAFC">registration container  •  HTTPS :8001</text>
+
+  <!-- ====================================================================== -->
+  <!-- LAYER 1: MIDDLEWARE (main.py) & ROUTES (routes.py + schemas.py)        -->
+  <!-- ====================================================================== -->
+
+  <!-- Middleware & Lifespan Box -->
+  <g filter="url(#shadow)">
+    <rect x="52" y="210" width="290" height="106" rx="8" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/>
+    <rect x="52" y="210" width="290" height="24" rx="8" fill="#334155"/>
+    <rect x="52" y="226" width="290" height="8" fill="#334155"/>
+    <text x="64" y="226" class="sans sec-hdr" fill="#FFFFFF">ASGI, Middleware &amp; Lifespan (main.py)</text>
+    <text x="64" y="250" class="sans body-xs">• X-Request-ID propagation (or UUIDv4 fallback)</text>
+    <text x="64" y="266" class="sans body-xs">• Headers: HSTS, nosniff, DENY, no-store</text>
+    <text x="64" y="282" class="sans body-xs">• Sanitized 422 errors &amp; opaque 500 JSON</text>
+    <text x="64" y="298" class="sans body-xs">• Lifespan: dummy crypto warmup &amp; DB/BF init</text>
+  </g>
+
+  <!-- Routes & Schemas Box -->
+  <g filter="url(#shadow)">
+    <rect x="366" y="210" width="862" height="106" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+    <rect x="366" y="210" width="862" height="24" rx="8" fill="#2563EB"/>
+    <rect x="366" y="226" width="862" height="8" fill="#2563EB"/>
+    <text x="378" y="226" class="sans sec-hdr" fill="#FFFFFF">HTTP Endpoints (routes.py)  &amp;  Strict Pydantic v2 Schemas (schemas.py, extra="forbid")</text>
+
+    <!-- Pill 1: POST /register -->
+    <rect x="378" y="244" width="136" height="60" rx="6" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="446" y="261" text-anchor="middle" class="mono mono-sm" font-weight="700" fill="#1E40AF">POST /register</text>
+    <text x="446" y="277" text-anchor="middle" class="sans body-xs">201 / 409 / 422</text>
+    <text x="446" y="293" text-anchor="middle" class="sans body-xs" fill="#2563EB">Public (via GW)</text>
+
+    <!-- Pill 2: POST /internal/verify-credentials -->
+    <rect x="524" y="244" width="228" height="60" rx="6" fill="#FFFFFF" stroke="#D97706" stroke-width="1.2"/>
+    <text x="638" y="261" text-anchor="middle" class="mono mono-sm" font-weight="700" fill="#92400E">POST /internal/verify-credentials</text>
+    <text x="638" y="277" text-anchor="middle" class="sans body-xs">200 / 401 / 403 / 422</text>
+    <text x="638" y="293" text-anchor="middle" class="sans body-xs" fill="#B45309">Requires Internal Token</text>
+
+    <!-- Pill 3: GET /internal/bloom-filter -->
+    <rect x="762" y="244" width="186" height="60" rx="6" fill="#FFFFFF" stroke="#D97706" stroke-width="1.2"/>
+    <text x="855" y="261" text-anchor="middle" class="mono mono-sm" font-weight="700" fill="#92400E">GET /internal/bloom-filter</text>
+    <text x="855" y="277" text-anchor="middle" class="sans body-xs">200 / 403 (Base64 bitset)</text>
+    <text x="855" y="293" text-anchor="middle" class="sans body-xs" fill="#B45309">Requires Internal Token</text>
+
+    <!-- Pill 4: GET /internal/logs -->
+    <rect x="958" y="244" width="144" height="60" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.2"/>
+    <text x="1030" y="261" text-anchor="middle" class="mono mono-sm" font-weight="700" fill="#5B21B6">GET /internal/logs</text>
+    <text x="1030" y="277" text-anchor="middle" class="sans body-xs">200 / 403 / 422</text>
+    <text x="1030" y="293" text-anchor="middle" class="sans body-xs" fill="#6D28D9">Requires Internal Token</text>
+
+    <!-- Pill 5: GET /health -->
+    <rect x="1112" y="244" width="104" height="60" rx="6" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="1164" y="261" text-anchor="middle" class="mono mono-sm" font-weight="700" fill="#115E59">GET /health</text>
+    <text x="1164" y="277" text-anchor="middle" class="sans body-xs">200 OK</text>
+    <text x="1164" y="293" text-anchor="middle" class="sans body-xs" fill="#0F766E">Status Probe</text>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- LAYER 2: INTERNAL AUTH GUARD & REGISTRATION SERVICE                    -->
+  <!-- ====================================================================== -->
+
+  <!-- Internal Auth Guard -->
+  <g filter="url(#shadow)">
+    <rect x="52" y="346" width="290" height="72" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.4"/>
+    <rect x="52" y="346" width="290" height="22" rx="8" fill="#FEF3C7"/>
+    <rect x="52" y="360" width="290" height="8" fill="#FEF3C7"/>
+    <text x="64" y="361" class="sans sec-hdr" fill="#92400E">Internal Token Guard (routes.py)</text>
+    <text x="64" y="384" class="sans body-xs">• Constant-time hmac.compare_digest check</text>
+    <text x="64" y="400" class="sans body-xs">• Invalid -&gt; 403 + logs INTERNAL_AUTH_REJECTED</text>
+  </g>
+
+  <!-- RegistrationService -->
+  <g filter="url(#shadow)">
+    <rect x="366" y="346" width="862" height="72" rx="8" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.6"/>
+    <rect x="366" y="346" width="862" height="22" rx="8" fill="#1E293B"/>
+    <rect x="366" y="360" width="862" height="8" fill="#1E293B"/>
+    <text x="378" y="361" class="sans sec-hdr" fill="#FFFFFF">RegistrationService (service.py) — Application Orchestration &amp; Python 3.12 Structural Pattern Matching</text>
+
+    <rect x="378" y="375" width="198" height="35" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="477" y="389" text-anchor="middle" class="mono mono-xs" font-weight="700">register_user()</text>
+    <text x="477" y="403" text-anchor="middle" class="sans body-xs">UUIDv4 • Crypto • DB/BF • Audit</text>
+
+    <rect x="586" y="375" width="224" height="35" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="698" y="389" text-anchor="middle" class="mono mono-xs" font-weight="700">verify_user_credentials()</text>
+    <text x="698" y="403" text-anchor="middle" class="sans body-xs">Fetch • Argon2id+DEK • match/401</text>
+
+    <rect x="820" y="375" width="224" height="35" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="932" y="389" text-anchor="middle" class="mono mono-xs" font-weight="700">get_bloom_filter_snapshot()</text>
+    <text x="932" y="403" text-anchor="middle" class="sans body-xs">Validate snapshot dict • Audit</text>
+
+    <rect x="1054" y="375" width="162" height="35" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="1135" y="389" text-anchor="middle" class="mono mono-xs" font-weight="700">get_logs()</text>
+    <text x="1135" y="403" text-anchor="middle" class="sans body-xs">Cursor batch from buffer</text>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- LAYER 3: CRYPTO ENGINE, REPOSITORY + BLOOM, AUDIT LOG BUFFER           -->
+  <!-- ====================================================================== -->
+
+  <!-- Column A: Crypto Engine (security.py) -->
+  <g filter="url(#shadow)">
+    <rect x="52" y="454" width="430" height="218" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+    <rect x="52" y="454" width="430" height="26" rx="8" fill="#D97706"/>
+    <rect x="52" y="472" width="430" height="8" fill="#D97706"/>
+    <text x="64" y="471" class="sans sec-hdr" fill="#FFFFFF">Crypto Engine (security.py) — Offloaded via asyncio.to_thread</text>
+
+    <!-- Sub-box 1: Argon2id -->
+    <rect x="66" y="486" width="402" height="44" rx="6" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.1"/>
+    <text x="76" y="502" class="sans card-hdr" fill="#92400E">1. Password Hashing (OWASP Argon2id + Pepper)</text>
+    <text x="76" y="519" class="mono mono-xs">HMAC(pepper, "argon2id:"||pwd) -&gt; Argon2id (19 MiB, t=2, p=1)</text>
+
+    <!-- Sub-box 2: Envelope Encryption -->
+    <rect x="66" y="537" width="402" height="72" rx="6" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.1"/>
+    <text x="76" y="553" class="sans card-hdr" fill="#92400E">2. Per-User Envelope Encryption (PBKDF2 KEK -&gt; DEK)</text>
+    <text x="76" y="569" class="mono mono-xs">PBKDF2-HMAC-SHA256 ("kek-v1:", 16B salt) -&gt; 256-bit KEK</text>
+    <text x="76" y="584" class="mono mono-xs">AES-256-GCM(KEK, 12B, AAD="reg:dek:{uid}") -&gt; wrapped_dek</text>
+    <text x="76" y="599" class="mono mono-xs">AES-256-GCM(DEK, 12B, AAD="reg:email:{uid}") -&gt; email_ct</text>
+
+    <!-- Sub-box 3: Anti-Enumeration -->
+    <rect x="66" y="616" width="402" height="48" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="1.1"/>
+    <text x="76" y="631" class="sans card-hdr" fill="#78350F">3. Timing-Safe Anti-Enumeration (verify_credentials_sync)</text>
+    <text x="76" y="645" class="sans body-xs">Missing user executes dummy Argon2id + PBKDF2 work;</text>
+    <text x="76" y="657" class="sans body-xs">existing user verifies Argon2id hash and unwraps user_dek</text>
+  </g>
+
+  <!-- Column B: RegistrationRepository & BloomFilter -->
+  <g filter="url(#shadow)">
+    <rect x="506" y="454" width="416" height="218" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.6"/>
+    <rect x="506" y="454" width="416" height="26" rx="8" fill="#0D9488"/>
+    <rect x="506" y="472" width="416" height="8" fill="#0D9488"/>
+    <text x="518" y="471" class="sans sec-hdr" fill="#FFFFFF">RegistrationRepository (repository.py) &amp; Bloom (bloom.py)</text>
+
+    <!-- Sub-box 1: SQLite Access -->
+    <rect x="520" y="490" width="388" height="58" rx="6" fill="#FFFFFF" stroke="#14B8A6" stroke-width="1.1"/>
+    <text x="530" y="505" class="sans card-hdr" fill="#115E59">Async SQLite Storage Layer (aiosqlite)</text>
+    <text x="530" y="521" class="mono mono-xs">PRAGMA journal_mode=WAL; synchronous=NORMAL; foreign_keys=ON</text>
+    <text x="530" y="537" class="sans body-xs">create_user() [IntegrityError -&gt; 409]  •  get_user_crypto_by_username()</text>
+
+    <!-- Sub-box 2: Bloom Filter Engine -->
+    <rect x="520" y="556" width="388" height="104" rx="6" fill="#FFFFFF" stroke="#14B8A6" stroke-width="1.1"/>
+    <text x="530" y="571" class="sans card-hdr" fill="#115E59">MSB-First Bloom Filter Synchronization (asyncio.Lock _bf_lock)</text>
+    <text x="530" y="588" class="mono mono-xs">pos_i = int(SHA-256("{salt}:{i}:{username}")[:8]) mod 8192 (k=5)</text>
+    <text x="530" y="605" class="sans body-xs">• Redis SETBIT big-endian bit ordering (1,024-byte bitset)</text>
+    <text x="530" y="621" class="sans body-xs">• On register: transactional MULTI/EXEC SETBIT (x5) + INCR bf:version</text>
+    <text x="530" y="637" class="sans body-xs">• On startup / mismatch: self-healing rebuild_bloom_filter() from SQLite</text>
+    <text x="530" y="652" class="sans body-xs">• Exported via BloomFilterSnapshot (Base64 bitset + metadata)</text>
+  </g>
+
+  <!-- Column C: AuditLogBuffer -->
+  <g filter="url(#shadow)">
+    <rect x="946" y="454" width="282" height="218" rx="8" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1.6"/>
+    <rect x="946" y="454" width="282" height="26" rx="8" fill="#7C3AED"/>
+    <rect x="946" y="472" width="282" height="8" fill="#7C3AED"/>
+    <text x="958" y="471" class="sans sec-hdr" fill="#FFFFFF">AuditLogBuffer (log_buffer.py)</text>
+
+    <!-- Sub-box 1: Ring Buffer -->
+    <rect x="960" y="490" width="254" height="50" rx="6" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.1"/>
+    <text x="970" y="505" class="sans card-hdr" fill="#5B21B6">Thread-Safe Ring Buffer</text>
+    <text x="970" y="520" class="mono mono-xs">deque(maxlen=1000) + threading.Lock</text>
+    <text x="970" y="533" class="sans body-xs">Monotonic event_id • ISO-8601 UTC</text>
+
+    <!-- Sub-box 2: PII Sanitizer -->
+    <rect x="960" y="548" width="254" height="58" rx="6" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.1"/>
+    <text x="970" y="563" class="sans card-hdr" fill="#5B21B6">Zero-PII Metadata Sanitizer</text>
+    <text x="970" y="579" class="sans body-xs">Drops password, email, dek, kek, pepper,</text>
+    <text x="970" y="594" class="sans body-xs">token, secret (camelCase &amp; depth &lt;= 8)</text>
+
+    <!-- Sub-box 3: Events -->
+    <rect x="960" y="614" width="254" height="46" rx="6" fill="#F3E8FF" stroke="#8B5CF6" stroke-width="1.1"/>
+    <text x="970" y="629" class="sans card-hdr" fill="#4C1D95">Pull-Model Events (since_id, limit&lt;=500)</text>
+    <text x="970" y="645" class="mono mono-xs">USER_REGISTERED • VERIFY_* • BF_* • AUTH</text>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- LAYER 4: DEDICATED PRIVATE DATA STORES                                 -->
+  <!-- ====================================================================== -->
+
+  <!-- SQLite DB -->
+  <g filter="url(#shadow)">
+    <rect x="160" y="726" width="460" height="118" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.8"/>
+    <rect x="160" y="726" width="460" height="26" rx="10" fill="#0284C7"/>
+    <rect x="160" y="744" width="460" height="8" fill="#0284C7"/>
+    <text x="174" y="743" class="sans sec-hdr" fill="#FFFFFF">SQLite Database — /app/db/registration.db (WAL Mode)</text>
+    <text x="174" y="770" class="mono mono-sm" font-weight="700" fill="#0369A1">TABLE users:</text>
+    <text x="174" y="787" class="mono mono-xs">user_id TEXT PK  •  username TEXT UNIQUE  •  password_hash TEXT</text>
+    <text x="174" y="802" class="mono mono-xs">kdf_salt BLOB  •  wrapped_dek BLOB  •  dek_nonce BLOB</text>
+    <text x="174" y="817" class="mono mono-xs">email_ct BLOB NULL  •  email_nonce BLOB NULL  •  created_at TEXT</text>
+    <text x="174" y="834" class="sans body-xs" fill="#0284C7">Authoritative source of truth • Zero plaintext PII • Private service DB</text>
+  </g>
+
+  <!-- Redis Instance -->
+  <g filter="url(#shadow)">
+    <rect x="660" y="726" width="460" height="118" rx="10" fill="#FFFFFF" stroke="#E11D48" stroke-width="1.8"/>
+    <rect x="660" y="726" width="460" height="26" rx="10" fill="#E11D48"/>
+    <rect x="660" y="744" width="460" height="8" fill="#E11D48"/>
+    <text x="674" y="743" class="sans sec-hdr" fill="#FFFFFF">Redis Store — registration-redis:6379/0 (Bloom Snapshot)</text>
+    <text x="674" y="771" class="mono mono-xs"><tspan font-weight="700" fill="#BE123C">bf:bitset</tspan>   — 1,024-byte MSB-first bit array (8,192 bits)</text>
+    <text x="674" y="789" class="mono mono-xs"><tspan font-weight="700" fill="#BE123C">bf:version</tspan>  — Monotonic integer version counter</text>
+    <text x="674" y="807" class="mono mono-xs"><tspan font-weight="700" fill="#BE123C">bf:meta</tspan>     — JSON {"bit_size": 8192, "hash_count": 5, "salt": "..."}</text>
+    <text x="674" y="832" class="sans body-xs" fill="#BE123C">Dedicated service cache • Auto-rebuilt from SQLite on boot or drift</text>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- ARROWS & CONNECTORS                                                    -->
+  <!-- ====================================================================== -->
+
+  <!-- Config -> Middleware/Lifespan -->
+  <line x1="76" y1="152" x2="76" y2="208" stroke="#64748B" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-slate)"/>
+  <text x="84" y="167" class="sans edge-lbl">env / *_FILE</text>
+
+  <!-- Gateway -> Routes (/register) -->
+  <line x1="446" y1="152" x2="446" y2="208" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <text x="454" y="170" class="sans edge-lbl" fill="#1D4ED8">HTTPS</text>
+
+  <!-- Login -> Routes (/internal/verify-credentials) -->
+  <line x1="638" y1="152" x2="638" y2="208" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <text x="646" y="170" class="sans edge-lbl" fill="#1D4ED8">verify</text>
+
+  <!-- Login -> Routes (/internal/bloom-filter) -->
+  <line x1="855" y1="152" x2="855" y2="208" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <text x="863" y="170" class="sans edge-lbl" fill="#1D4ED8">bloom sync</text>
+
+  <!-- Logger -> Routes (/internal/logs) -->
+  <line x1="1030" y1="152" x2="1030" y2="208" stroke="#7C3AED" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+  <text x="1038" y="170" class="sans edge-lbl" fill="#6D28D9">pull logs</text>
+
+  <!-- Healthcheck -> Routes (/health) -->
+  <line x1="1164" y1="152" x2="1164" y2="208" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+  <text x="1172" y="170" class="sans edge-lbl" fill="#0F766E">/health</text>
+
+  <!-- Middleware -> Routes -->
+  <line x1="342" y1="263" x2="364" y2="263" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+
+  <!-- Routes -> Internal Token Guard -->
+  <path d="M 366 296 L 354 296 L 354 382 L 344 382" fill="none" stroke="#D97706" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-amber)"/>
+
+  <!-- Endpoints -> RegistrationService -->
+  <line x1="446" y1="304" x2="446" y2="344" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <line x1="638" y1="304" x2="638" y2="344" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <line x1="855" y1="304" x2="855" y2="344" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <line x1="1030" y1="304" x2="1030" y2="344" stroke="#7C3AED" stroke-width="1.6" marker-end="url(#arrow-purple)"/>
+
+  <!-- RegistrationService -> Crypto Engine -->
+  <path d="M 450 418 L 450 436 L 267 436 L 267 452" fill="none" stroke="#D97706" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="358" y="431" text-anchor="middle" class="sans edge-lbl" fill="#B45309">prepare / verify</text>
+
+  <!-- RegistrationService -> RegistrationRepository -->
+  <line x1="714" y1="418" x2="714" y2="452" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+  <text x="722" y="439" class="sans edge-lbl" fill="#0F766E">create / query / snapshot</text>
+
+  <!-- RegistrationService -> AuditLogBuffer -->
+  <line x1="1087" y1="418" x2="1087" y2="452" stroke="#7C3AED" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+  <text x="1095" y="439" class="sans edge-lbl" fill="#6D28D9">record / read_since</text>
+
+  <!-- RegistrationRepository -> SQLite -->
+  <path d="M 610 672 L 610 704 L 390 704 L 390 724" fill="none" stroke="#0284C7" stroke-width="1.9" marker-end="url(#arrow-blue)"/>
+  <rect x="436" y="694" width="128" height="18" rx="4" fill="#F1F5F9"/>
+  <text x="500" y="706" text-anchor="middle" class="sans edge-lbl" fill="#0369A1">aiosqlite (WAL R/W)</text>
+
+  <!-- RegistrationRepository -> Redis -->
+  <path d="M 790 672 L 790 704 L 970 704 L 970 724" fill="none" stroke="#E11D48" stroke-width="1.9" marker-end="url(#arrow-rose)"/>
+  <rect x="810" y="694" width="140" height="18" rx="4" fill="#F1F5F9"/>
+  <text x="880" y="706" text-anchor="middle" class="sans edge-lbl" fill="#BE123C">SETBIT / MGET / MULTI</text>
+</svg>

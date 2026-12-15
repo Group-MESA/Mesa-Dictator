@@ -1,0 +1,24 @@
+meta {
+  name: 05-card-detail-200
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/cards/hitler
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns card stats and passive skill", function () {
+    const body = res.getBody();
+    expect(body.card_id).to.equal("hitler");
+    expect(body.level).to.equal(3);
+    expect(body.passive_skill.code).to.equal("PROPAGANDA_RADIOFONICA");
+  });
+}

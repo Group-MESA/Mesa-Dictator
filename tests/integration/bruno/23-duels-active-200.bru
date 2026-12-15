@@ -1,0 +1,27 @@
+meta {
+  name: 23-duels-active-200
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{base_url}}/api/v1/duels/active
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("recovers active duel state snapshot", function () {
+    const body = res.getBody();
+    expect(body.duel_id).to.equal(bru.getVar("duel_id"));
+    expect(body.fsm_state).to.equal("PlayerTurn");
+  });
+}

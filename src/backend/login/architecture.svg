@@ -1,0 +1,388 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1370 820" width="1370" height="820" role="img" aria-labelledby="title desc">
+  <title id="title">Login Microservice Internal Architecture</title>
+  <desc id="desc">Internal architecture diagram of the Monster Tamers Login microservice showing HTTPS ingress on port 8002, FastAPI middleware and routes, LoginService orchestration, RegistrationBloomClient with Redis cache and Registration HTTPS calls, SessionRepository managing active and revoked sessions in login-redis, JWTManager handling RS256 signing and JWKS export, and AuditLogBuffer.</desc>
+
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12px; font-weight: 400; fill: #475569; }
+      .container-label { font-size: 12.5px; font-weight: 700; fill: #334155; }
+      .box-title { font-size: 13.5px; font-weight: 700; }
+      .box-sub { font-size: 10.5px; font-weight: 600; }
+      .item { font-size: 11px; fill: #334155; }
+      .item-mono { font-size: 10px; fill: #1e293b; }
+      .item-muted { font-size: 10px; fill: #475569; }
+      .edge-label { font-size: 10px; font-weight: 600; fill: #334155; }
+      .badge-text { font-size: 10px; font-weight: 700; }
+    </style>
+
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#e11d48"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#6d28d9"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="0" y="0" width="1370" height="820" rx="16" fill="#ffffff"/>
+
+  <!-- Header Banner (Clean White) -->
+  <text x="28" y="40" class="sans title">Login Microservice — Internal Architecture (https://login:8002)</text>
+  <text x="28" y="60" class="sans subtitle">Monster Tamers (MESA) · FastAPI + Uvicorn TLS · OAuth2 Password Grant · Bloom Filter Cache · RS256 JWT / JWKS · Redis Sessions</text>
+  <rect x="1166" y="26" width="176" height="28" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.2"/>
+  <text x="1254" y="44" text-anchor="middle" class="mono badge-text" fill="#1d4ed8">Python 3.12 · Non-Root</text>
+  <line x1="20" y1="74" x2="1350" y2="74" stroke="#e2e8f0" stroke-width="1.2"/>
+
+  <!-- ==================== LEFT COLUMN: INBOUND CALLERS ==================== -->
+
+  <!-- API Gateway -->
+  <g filter="url(#shadow)">
+    <rect x="20" y="104" width="206" height="214" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+    <rect x="20" y="104" width="206" height="34" rx="10" fill="#2563eb"/>
+    <rect x="20" y="126" width="206" height="12" fill="#2563eb"/>
+    <text x="34" y="126" class="sans box-title" fill="#ffffff">API Gateway</text>
+    <text x="166" y="125" class="mono badge-text" fill="#dbeafe">:8443</text>
+    <text x="34" y="156" class="sans box-sub" fill="#1d4ed8">HTTPS + Internal CA (ca.crt)</text>
+    <text x="34" y="178" class="mono item-mono">POST /token (US-02)</text>
+    <text x="34" y="198" class="mono item-mono">POST /logout (US-05)</text>
+    <text x="34" y="218" class="mono item-mono">GET  /session</text>
+    <text x="34" y="238" class="mono item-mono">GET  /.well-known/jwks.json</text>
+    <text x="34" y="258" class="mono item-mono">GET  /internal/sessions/{jti}</text>
+    <rect x="34" y="274" width="178" height="28" rx="6" fill="#dbeafe"/>
+    <text x="123" y="292" text-anchor="middle" class="sans badge-text" fill="#1e40af">Bearer JWT / Internal Token</text>
+  </g>
+
+  <!-- Logger Service -->
+  <g filter="url(#shadow)">
+    <rect x="20" y="340" width="206" height="106" rx="10" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.5"/>
+    <rect x="20" y="340" width="206" height="32" rx="10" fill="#0d9488"/>
+    <rect x="20" y="360" width="206" height="12" fill="#0d9488"/>
+    <text x="34" y="361" class="sans box-title" fill="#ffffff">Logger Service</text>
+    <text x="166" y="360" class="mono badge-text" fill="#ccfbf1">:8005</text>
+    <text x="34" y="390" class="sans box-sub" fill="#0f766e">Periodic Pull (Acyclic DAG)</text>
+    <text x="34" y="410" class="mono item-mono">GET /internal/logs?since_id=</text>
+    <text x="34" y="430" class="sans item-muted">Header: X-Internal-Service-Token</text>
+  </g>
+
+  <!-- Docker Health Probe -->
+  <g filter="url(#shadow)">
+    <rect x="20" y="468" width="206" height="82" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="34" y="492" class="sans box-title" fill="#334155">Healthcheck Probe</text>
+    <text x="34" y="510" class="sans box-sub" fill="#64748b">Docker / Compose HTTPS</text>
+    <text x="34" y="532" class="mono item-mono">GET /health  -&gt;  200 OK</text>
+  </g>
+
+  <!-- Security & Design Invariants -->
+  <g filter="url(#shadow)">
+    <rect x="20" y="572" width="206" height="220" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="34" y="596" class="sans box-title" fill="#1e293b">Security Invariants</text>
+    <line x1="34" y1="606" x2="212" y2="606" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="34" y="626" class="sans item">• TLS-only Uvicorn (port 8002)</text>
+    <text x="34" y="646" class="sans item">• Non-root USER appuser</text>
+    <text x="34" y="666" class="sans item">• Strict Pydantic extra="forbid"</text>
+    <text x="34" y="686" class="sans item">• Python 3.12 match/case parsing</text>
+    <text x="34" y="706" class="sans item">• Constant-time HMAC comparison</text>
+    <text x="34" y="726" class="sans item">• Zero raw secrets/JWTs in logs</text>
+    <text x="34" y="746" class="sans item">• Validation errors stripped of</text>
+    <text x="43" y="762" class="sans item">  input values (no password echo)</text>
+    <text x="34" y="780" class="sans item">• Dedicated Redis (no shared DB)</text>
+  </g>
+
+  <!-- ==================== CENTER CONTAINER: LOGIN MICROSERVICE ==================== -->
+  <rect x="268" y="88" width="726" height="704" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="284" y="96" width="496" height="22" rx="4" fill="#f1f5f9"/>
+  <text x="294" y="111" class="sans container-label">login Microservice Boundary  (src/backend/login/app/ · config.py · schemas.py)</text>
+
+  <!-- Sub-column 1: Middleware & Error Handlers -->
+  <g filter="url(#shadow)">
+    <rect x="284" y="128" width="218" height="104" rx="8" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+    <text x="296" y="150" class="sans box-title" fill="#3730a3">Middleware &amp; Errors</text>
+    <text x="296" y="166" class="mono box-sub" fill="#4f46e5">main.py (create_app + lifespan)</text>
+    <text x="296" y="186" class="sans item">• X-Request-ID reuse / UUIDv4</text>
+    <text x="296" y="203" class="sans item">• HSTS, no-store, DENY, nosniff</text>
+    <text x="296" y="220" class="sans item">• Uniform JSON 401/403/422/503</text>
+  </g>
+
+  <!-- Sub-column 1: FastAPI Routes -->
+  <g filter="url(#shadow)">
+    <rect x="284" y="258" width="218" height="304" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="284" y="258" width="218" height="34" rx="8" fill="#1d4ed8"/>
+    <rect x="284" y="280" width="218" height="12" fill="#1d4ed8"/>
+    <text x="296" y="280" class="sans box-title" fill="#ffffff">FastAPI Routes</text>
+    <text x="434" y="279" class="mono badge-text" fill="#bfdbfe">routes.py</text>
+
+    <text x="296" y="310" class="sans box-sub" fill="#1e40af">Public &amp; BearerAuth Endpoints</text>
+    <text x="296" y="330" class="mono item-mono">POST /token</text>
+    <text x="394" y="330" class="sans item-muted">OAuth2 Form</text>
+    <text x="296" y="350" class="mono item-mono">POST /logout</text>
+    <text x="394" y="350" class="sans item-muted">Bearer JWT</text>
+    <text x="296" y="370" class="mono item-mono">GET  /session</text>
+    <text x="394" y="370" class="sans item-muted">Bearer JWT</text>
+    <text x="296" y="390" class="mono item-mono">GET  /.well-known/jwks.json</text>
+    <text x="296" y="410" class="mono item-mono">GET  /health</text>
+    <text x="394" y="410" class="sans item-muted">Liveness</text>
+
+    <line x1="296" y1="426" x2="490" y2="426" stroke="#bfdbfe" stroke-width="1"/>
+    <text x="296" y="446" class="sans box-sub" fill="#1e40af">Internal (X-Internal-Service-Token)</text>
+    <text x="296" y="468" class="mono item-mono">GET  /internal/sessions/{jti}</text>
+    <text x="296" y="488" class="mono item-mono">GET  /internal/logs</text>
+
+    <rect x="296" y="506" width="194" height="42" rx="6" fill="#dbeafe"/>
+    <text x="306" y="523" class="sans item-muted">Auth guards: _require_bearer_token</text>
+    <text x="306" y="539" class="sans item-muted">&amp; _require_internal_service_token</text>
+  </g>
+
+  <!-- Sub-column 1: AuditLogBuffer -->
+  <g filter="url(#shadow)">
+    <rect x="284" y="592" width="218" height="184" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+    <rect x="284" y="592" width="218" height="32" rx="8" fill="#0f766e"/>
+    <rect x="284" y="612" width="218" height="12" fill="#0f766e"/>
+    <text x="296" y="613" class="sans box-title" fill="#ffffff">AuditLogBuffer</text>
+    <text x="412" y="612" class="mono badge-text" fill="#99f6e4">log_buffer.py</text>
+
+    <text x="296" y="642" class="sans item">• Thread-safe deque (max 1000)</text>
+    <text x="296" y="659" class="sans item">• Monotonic event_id + cursor</text>
+    <text x="296" y="676" class="sans item">• Strips forbidden keys &amp; JWTs</text>
+    <line x1="296" y1="688" x2="490" y2="688" stroke="#99f6e4" stroke-width="1"/>
+    <text x="296" y="704" class="sans box-sub" fill="#0f766e">Tracked Event Types</text>
+    <text x="296" y="721" class="mono item-muted">LOGIN_SUCCESS · LOGIN_BF_MISS</text>
+    <text x="296" y="737" class="mono item-muted">LOGIN_FAILED_CREDENTIALS</text>
+    <text x="296" y="753" class="mono item-muted">LOGOUT · BF_REFRESHED</text>
+    <text x="296" y="768" class="mono item-muted">INTERNAL_AUTH_REJECTED</text>
+  </g>
+
+  <!-- Sub-column 2: LoginService -->
+  <g filter="url(#shadow)">
+    <rect x="534" y="258" width="202" height="304" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+    <rect x="534" y="258" width="202" height="34" rx="8" fill="#6d28d9"/>
+    <rect x="534" y="280" width="202" height="12" fill="#6d28d9"/>
+    <text x="546" y="280" class="sans box-title" fill="#ffffff">LoginService</text>
+    <text x="664" y="279" class="mono badge-text" fill="#ddd6fe">service.py</text>
+
+    <text x="546" y="310" class="sans box-sub" fill="#5b21b6">Workflow Orchestrator</text>
+
+    <text x="546" y="332" class="mono item-mono">login()</text>
+    <text x="546" y="347" class="sans item-muted">BF -&gt; verify -&gt; JWT -&gt; Redis</text>
+
+    <text x="546" y="370" class="mono item-mono">authenticate_credentials()</text>
+    <text x="546" y="385" class="sans item-muted">Early 401 on BF miss</text>
+
+    <text x="546" y="408" class="mono item-mono">get_session()</text>
+    <text x="546" y="423" class="sans item-muted">Verify JWT + active check</text>
+
+    <text x="546" y="446" class="mono item-mono">logout()</text>
+    <text x="546" y="461" class="sans item-muted">Verify JWT + revoke session</text>
+
+    <text x="546" y="484" class="mono item-mono">get_jwks()</text>
+    <text x="546" y="503" class="mono item-mono">get_internal_session_status()</text>
+    <text x="546" y="522" class="mono item-mono">get_logs()</text>
+
+    <rect x="546" y="534" width="178" height="20" rx="4" fill="#ede9fe"/>
+    <text x="635" y="548" text-anchor="middle" class="sans badge-text" fill="#5b21b6">Emits Audit Events</text>
+  </g>
+
+  <!-- Sub-column 3: RegistrationBloomClient -->
+  <g filter="url(#shadow)">
+    <rect x="770" y="128" width="208" height="196" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+    <rect x="770" y="128" width="208" height="32" rx="8" fill="#b45309"/>
+    <rect x="770" y="148" width="208" height="12" fill="#b45309"/>
+    <text x="782" y="149" class="sans box-title" fill="#ffffff">RegistrationBloomClient</text>
+    <text x="782" y="176" class="mono box-sub" fill="#b45309">bloom_client.py</text>
+
+    <text x="782" y="196" class="sans item">• SHA-256 MSB-first bit check</text>
+    <text x="782" y="213" class="sans item">• Startup warmup() (non-blocking)</text>
+    <text x="782" y="230" class="sans item">• TTL cache (BF_TTL_SECONDS=5s)</text>
+    <text x="782" y="247" class="sans item">• On-miss 1x refresh (zero FN)</text>
+    <text x="782" y="264" class="sans item">• asyncio.Lock refresh coalescing</text>
+    <text x="782" y="281" class="sans item">• HTTPS httpx pool (CA verified)</text>
+    <text x="782" y="302" class="mono item-mono">verify_credentials()</text>
+  </g>
+
+  <!-- Sub-column 3: SessionRepository -->
+  <g filter="url(#shadow)">
+    <rect x="770" y="346" width="208" height="232" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+    <rect x="770" y="346" width="208" height="32" rx="8" fill="#be123c"/>
+    <rect x="770" y="366" width="208" height="12" fill="#be123c"/>
+    <text x="782" y="367" class="sans box-title" fill="#ffffff">SessionRepository</text>
+    <text x="782" y="394" class="mono box-sub" fill="#be123c">repository.py</text>
+
+    <text x="782" y="415" class="mono item-mono">save_session()</text>
+    <text x="782" y="430" class="sans item-muted">SET session:{jti} EX ttl</text>
+
+    <text x="782" y="452" class="mono item-mono">get_active_session()</text>
+    <text x="782" y="467" class="sans item-muted">Pipeline: GET sess + EXISTS rev</text>
+
+    <text x="782" y="489" class="mono item-mono">revoke_session()</text>
+    <text x="782" y="504" class="sans item-muted">MULTI/EXEC: SET rev + DEL sess</text>
+
+    <text x="782" y="526" class="mono item-mono">get_internal_status()</text>
+    <text x="782" y="541" class="sans item-muted">Pipeline: EXISTS sess &amp; rev</text>
+
+    <rect x="782" y="551" width="184" height="19" rx="4" fill="#ffe4e6"/>
+    <text x="874" y="564" text-anchor="middle" class="sans badge-text" fill="#9f1239">Atomic Revocation on Logout</text>
+  </g>
+
+  <!-- Sub-column 3: JWTManager -->
+  <g filter="url(#shadow)">
+    <rect x="770" y="600" width="208" height="176" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+    <rect x="770" y="600" width="208" height="32" rx="8" fill="#047857"/>
+    <rect x="770" y="620" width="208" height="12" fill="#047857"/>
+    <text x="782" y="621" class="sans box-title" fill="#ffffff">JWTManager</text>
+    <text x="900" y="620" class="mono badge-text" fill="#a7f3d0">security.py</text>
+
+    <text x="782" y="650" class="sans item">• RS256 sign (jwt_private.pem)</text>
+    <text x="782" y="667" class="sans item">• RS256 verify (jwt_public.pem)</text>
+    <text x="782" y="684" class="sans item">• Header kid: mesa-rs256-1</text>
+    <text x="782" y="701" class="sans item">• Default TTL: 1800s (30 min)</text>
+    <text x="782" y="718" class="mono item-muted">sub, username, jti, iat, exp</text>
+    <text x="782" y="736" class="mono item-mono">build_jwks()</text>
+    <text x="782" y="751" class="sans item-muted">Exports RSA (n, e) Base64URL</text>
+  </g>
+
+  <!-- ==================== RIGHT COLUMN: EXTERNAL SERVICES & DATASTORE ==================== -->
+
+  <!-- Registration Microservice -->
+  <g filter="url(#shadow)">
+    <rect x="1060" y="104" width="290" height="220" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+    <rect x="1060" y="104" width="290" height="34" rx="10" fill="#d97706"/>
+    <rect x="1060" y="126" width="290" height="12" fill="#d97706"/>
+    <text x="1074" y="126" class="sans box-title" fill="#ffffff">Registration Service</text>
+    <text x="1292" y="125" class="mono badge-text" fill="#fef3c7">:8001</text>
+
+    <text x="1074" y="156" class="sans box-sub" fill="#92400e">HTTPS + X-Internal-Service-Token</text>
+
+    <rect x="1074" y="168" width="262" height="64" rx="6" fill="#ffffff" stroke="#fcd34d" stroke-width="1.2"/>
+    <text x="1084" y="187" class="mono item-mono" font-weight="700">GET /internal/bloom-filter</text>
+    <text x="1084" y="204" class="sans item-muted">Snapshot: version, bit_size,</text>
+    <text x="1084" y="219" class="sans item-muted">hash_count, salt, bitset_b64</text>
+
+    <rect x="1074" y="244" width="262" height="66" rx="6" fill="#ffffff" stroke="#fcd34d" stroke-width="1.2"/>
+    <text x="1084" y="263" class="mono item-mono" font-weight="700">POST /internal/verify-credentials</text>
+    <text x="1084" y="280" class="sans item-muted">Argon2id + pepper verification</text>
+    <text x="1084" y="295" class="mono item-muted">-&gt; {valid: true, user_id, username}</text>
+  </g>
+
+  <!-- Login Redis -->
+  <g filter="url(#shadow)">
+    <rect x="1060" y="346" width="290" height="260" rx="10" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+    <rect x="1060" y="346" width="290" height="34" rx="10" fill="#e11d48"/>
+    <rect x="1060" y="368" width="290" height="12" fill="#e11d48"/>
+    <text x="1074" y="368" class="sans box-title" fill="#ffffff">login-redis</text>
+    <text x="1280" y="367" class="mono badge-text" fill="#ffe4e6">:6379/0</text>
+
+    <text x="1074" y="398" class="sans box-sub" fill="#9f1239">Redis 7.4 Alpine · Dedicated Store</text>
+
+    <rect x="1074" y="408" width="262" height="54" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.2"/>
+    <text x="1084" y="427" class="mono item-mono" font-weight="700">bf:snapshot</text>
+    <text x="1084" y="443" class="sans item-muted">Cached Bloom JSON + fetched_at</text>
+    <text x="1084" y="456" class="sans item-muted">Refreshed after TTL or on miss</text>
+
+    <rect x="1074" y="472" width="262" height="58" rx="6" fill="#ffffff" stroke="#fb7185" stroke-width="1.2"/>
+    <text x="1084" y="491" class="mono item-mono" font-weight="700">session:{jti}</text>
+    <text x="1264" y="491" class="mono badge-text" fill="#be123c">EX 1800s</text>
+    <text x="1084" y="508" class="mono item-muted">{user_id, username, jti,</text>
+    <text x="1084" y="522" class="mono item-muted"> expires_at, active: true}</text>
+
+    <rect x="1074" y="540" width="262" height="54" rx="6" fill="#ffffff" stroke="#e11d48" stroke-width="1.2"/>
+    <text x="1084" y="559" class="mono item-mono" font-weight="700">revoked:{jti}</text>
+    <text x="1254" y="559" class="mono badge-text" fill="#be123c">EX rem_ttl</text>
+    <text x="1084" y="575" class="sans item-muted">Value "1" · Prevents token reuse</text>
+    <text x="1084" y="588" class="sans item-muted">until natural JWT expiration</text>
+  </g>
+
+  <!-- Mounted Secrets & Keys -->
+  <g filter="url(#shadow)">
+    <rect x="1060" y="628" width="290" height="164" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <text x="1074" y="652" class="sans box-title" fill="#065f46">Mounted Secrets (/app/secrets:ro)</text>
+    <line x1="1074" y1="662" x2="1336" y2="662" stroke="#a7f3d0" stroke-width="1"/>
+    <text x="1074" y="683" class="mono item-mono">jwt_private.pem</text>
+    <text x="1216" y="683" class="sans item-muted">RS256 signing</text>
+    <text x="1074" y="704" class="mono item-mono">jwt_public.pem</text>
+    <text x="1216" y="704" class="sans item-muted">Verify &amp; JWKS</text>
+    <text x="1074" y="725" class="mono item-mono">login.crt / .key</text>
+    <text x="1216" y="725" class="sans item-muted">HTTPS :8002</text>
+    <text x="1074" y="746" class="mono item-mono">ca.crt</text>
+    <text x="1216" y="746" class="sans item-muted">Verify :8001</text>
+    <text x="1074" y="767" class="mono item-mono">INTERNAL_SERVICE_TOKEN</text>
+    <text x="1248" y="767" class="sans item-muted">env / file</text>
+  </g>
+
+  <!-- ==================== CONNECTIONS / ARROWS (ZERO CROSSINGS) ==================== -->
+
+  <!-- Left callers -> vertical bus -> Middleware -->
+  <path d="M 226 180 L 280 180" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <path d="M 226 393 L 248 393 L 248 180" fill="none" stroke="#0d9488" stroke-width="1.8"/>
+  <path d="M 226 509 L 248 509 L 248 393" fill="none" stroke="#64748b" stroke-width="1.6"/>
+  <circle cx="248" cy="180" r="3" fill="#2563eb"/>
+  <circle cx="248" cy="393" r="3" fill="#0d9488"/>
+  <rect x="230" y="148" width="44" height="18" rx="4" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.8"/>
+  <text x="252" y="160" text-anchor="middle" class="mono badge-text" fill="#1e40af">:8002</text>
+
+  <!-- Middleware -> Routes -->
+  <path d="M 393 232 L 393 254" fill="none" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <!-- Routes -> AuditLogBuffer (403 auth reject) -->
+  <path d="M 393 562 L 393 588" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-teal)"/>
+  <text x="401" y="579" class="sans edge-label" fill="#0f766e">403 log</text>
+
+  <!-- Routes -> LoginService -->
+  <path d="M 502 410 L 530 410" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-violet)"/>
+
+  <!-- LoginService -> AuditLogBuffer (record / get_logs) -->
+  <path d="M 635 562 L 635 684 L 506 684" fill="none" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+  <rect x="524" y="662" width="100" height="17" rx="4" fill="#f0fdfa"/>
+  <text x="574" y="674" text-anchor="middle" class="mono edge-label" fill="#0f766e">record / poll</text>
+
+  <!-- LoginService -> RegistrationBloomClient, SessionRepository, JWTManager -->
+  <path d="M 736 316 L 753 316 L 753 226 L 766 226" fill="none" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <path d="M 736 440 L 766 440" fill="none" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-rose)"/>
+  <path d="M 736 520 L 753 520 L 753 688 L 766 688" fill="none" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-emerald)"/>
+
+  <!-- RegistrationBloomClient -> Registration Service (GET BF & POST verify) -->
+  <path d="M 978 200 L 1056 200" fill="none" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <rect x="986" y="180" width="64" height="16" rx="4" fill="#fef3c7"/>
+  <text x="1018" y="191" text-anchor="middle" class="mono edge-label" fill="#92400e">GET BF</text>
+
+  <path d="M 978 276 L 1056 276" fill="none" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <rect x="982" y="256" width="72" height="16" rx="4" fill="#fef3c7"/>
+  <text x="1018" y="267" text-anchor="middle" class="mono edge-label" fill="#92400e">POST verify</text>
+
+  <!-- RegistrationBloomClient -> login-redis (bf:snapshot) -->
+  <path d="M 978 308 L 1020 308 L 1020 435 L 1056 435" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-amber)"/>
+  <rect x="986" y="366" width="68" height="16" rx="4" fill="#fffbeb" stroke="#fcd34d" stroke-width="0.8"/>
+  <text x="1020" y="377" text-anchor="middle" class="mono edge-label" fill="#b45309">bf:snapshot</text>
+
+  <!-- SessionRepository -> login-redis (session:{jti} & revoked:{jti}) -->
+  <path d="M 978 500 L 1056 500" fill="none" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-rose)"/>
+  <rect x="988" y="481" width="60" height="15" rx="4" fill="#ffe4e6"/>
+  <text x="1018" y="492" text-anchor="middle" class="mono edge-label" fill="#9f1239">session</text>
+
+  <path d="M 978 564 L 1056 564" fill="none" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-rose)"/>
+  <rect x="984" y="545" width="68" height="15" rx="4" fill="#ffe4e6"/>
+  <text x="1018" y="556" text-anchor="middle" class="mono edge-label" fill="#9f1239">MULTI/EXEC</text>
+
+  <!-- Mounted Secrets -> JWTManager -->
+  <path d="M 1060 698 L 982 698" fill="none" stroke="#059669" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrow-emerald)"/>
+  <rect x="990" y="678" width="60" height="16" rx="4" fill="#d1fae5"/>
+  <text x="1020" y="689" text-anchor="middle" class="mono edge-label" fill="#065f46">RSA keys</text>
+</svg>

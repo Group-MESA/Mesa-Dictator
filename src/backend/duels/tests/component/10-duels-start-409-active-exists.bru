@@ -1,0 +1,40 @@
+meta {
+  name: 10-duels-start-409-active-exists
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{base_url}}/duels
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "encounter_id": "stage_1",
+    "active_instance_ids": [
+      "{{card_1}}",
+      "{{card_2}}",
+      "{{card_3}}"
+    ],
+    "reserve_instance_ids": [
+      "{{card_4}}",
+      "{{card_5}}"
+    ]
+  }
+}
+
+tests {
+  test("status is 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+
+  test("error code is ACTIVE_DUEL_EXISTS", function () {
+    expect(res.getBody().error.code).to.equal("ACTIVE_DUEL_EXISTS");
+  });
+}

@@ -1,0 +1,26 @@
+meta {
+  name: 01-health-200
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("health confirms duels service, 8 stages, SQLite, and Redis", function () {
+    const body = res.getBody();
+    expect(body.status).to.equal("ok");
+    expect(body.service).to.equal("duels");
+    expect(body.stages_count).to.equal(8);
+    expect(body.db_connected).to.equal(true);
+    expect(body.redis_connected).to.equal(true);
+  });
+}

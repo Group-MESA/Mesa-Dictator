@@ -1,0 +1,27 @@
+meta {
+  name: 21-team-get-200
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{base_url}}/team
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns current team structure", function () {
+    const body = res.getBody();
+    expect(body.cards).to.be.an("array");
+    expect(body.valid).to.be.a("boolean");
+  });
+}
