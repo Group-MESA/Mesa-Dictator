@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 544 1416 392" width="1416" height="392" role="img" aria-labelledby="title desc">
+  <title id="title">Monster Tamers — Duels Microservice Architecture and Combat FSM</title>
+  <desc id="desc">Internal component architecture, dual Redis/SQLite encrypted persistence, cards_team integration, and finite state machine lifecycle for the duels microservice.</desc>
+
+  <defs>
+    <style>
+      .sans { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+      .h1 { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .h1-sub { font-size: 12px; font-weight: 500; fill: #475569; }
+      .band-title { font-size: 13px; font-weight: 700; fill: #334155; letter-spacing: 0.4px; }
+      .box-title { font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .box-sub { font-size: 11px; font-weight: 600; fill: #475569; }
+      .body { font-size: 11.2px; font-weight: 400; fill: #1e293b; }
+      .body-sm { font-size: 10.5px; font-weight: 400; fill: #334155; }
+      .code { font-size: 10.8px; font-weight: 500; fill: #0f172a; }
+      .code-sm { font-size: 10px; font-weight: 500; fill: #1e293b; }
+      .badge { font-size: 10px; font-weight: 700; fill: #ffffff; }
+      .edge-label { font-size: 10.2px; font-weight: 600; fill: #334155; }
+      .edge-label-red { font-size: 10.2px; font-weight: 700; fill: #be123c; }
+      .edge-label-green { font-size: 10.2px; font-weight: 700; fill: #047857; }
+      .edge-label-purple { font-size: 10.2px; font-weight: 700; fill: #7e22ce; }
+    </style>
+
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0891b2"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9333ea"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="12" y="544" width="1416" height="392" fill="#ffffff"/>
+
+  <!-- ======================================================================= -->
+  <!-- BOTTOM BAND: DUEL FINITE STATE MACHINE (FSM)                            -->
+  <!-- ======================================================================= -->
+  <rect x="16" y="548" width="1408" height="382" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="32" y="571" class="sans band-title">2. DUEL FINITE STATE MACHINE  (fsm.py + combat.py)  —  PERSISTED ON EVERY TRANSITION</text>
+
+  <!-- Start dot -->
+  <circle cx="54" cy="702" r="9" fill="#0f172a"/>
+  <line x1="63" y1="702" x2="114" y2="702" stroke="#0f172a" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="68" y="684" text-anchor="middle" class="mono code-sm">POST /duels</text>
+
+  <!-- State: Setup -->
+  <rect x="116" y="652" width="164" height="100" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="198" y="674" text-anchor="middle" class="sans box-title">Setup</text>
+  <line x1="128" y1="682" x2="268" y2="682" stroke="#c7d2fe" stroke-width="1"/>
+  <text x="128" y="699" class="sans body-sm">• Check stage unlocked</text>
+  <text x="128" y="715" class="sans body-sm">• Validate 3 active + 2 res</text>
+  <text x="128" y="731" class="sans body-sm">• Spawn enemy 3+2 team</text>
+  <text x="128" y="745" class="sans body-sm">• Calc initial board stats</text>
+
+  <!-- Setup -> PlayerTurn -->
+  <line x1="280" y1="702" x2="352" y2="702" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="316" y="693" text-anchor="middle" class="mono code-sm">INIT_DONE</text>
+
+  <!-- State: PlayerTurn -->
+  <rect x="354" y="636" width="232" height="132" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2" filter="url(#shadow)"/>
+  <text x="470" y="658" text-anchor="middle" class="sans box-title" fill="#1e3a8a">PlayerTurn</text>
+  <line x1="368" y1="666" x2="572" y2="666" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="368" y="684" class="sans body-sm">match (fsm_state, payload):</text>
+  <text x="368" y="702" class="mono code-sm">• ATTACK(attacker, slot 0..2)</text>
+  <text x="368" y="720" class="mono code-sm">• SWAP_CARD(out_id, in_id)</text>
+  <text x="368" y="738" class="mono code-sm">• ESCAPE  (abandon match)</text>
+  <text x="368" y="756" class="sans body-sm">State saved to SQLite + Redis</text>
+
+  <!-- PlayerTurn -> Resolve Combat -->
+  <line x1="586" y1="702" x2="662" y2="702" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="624" y="693" text-anchor="middle" class="mono code-sm">ATTACK /</text>
+  <text x="624" y="718" text-anchor="middle" class="mono code-sm">SWAP_CARD</text>
+
+  <!-- Phase: Resolve Combat & AI Turn -->
+  <rect x="664" y="624" width="302" height="156" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" stroke-dasharray="6,3" filter="url(#shadow)"/>
+  <text x="815" y="646" text-anchor="middle" class="sans box-title" fill="#92400e">Resolve Combat &amp; AI Turn</text>
+  <line x1="678" y1="654" x2="952" y2="654" stroke="#fde68a" stroke-width="1"/>
+  <text x="678" y="672" class="sans body-sm">1. Apply ATTACK or SWAP + recalc board stats</text>
+  <text x="678" y="689" class="sans body-sm">2. Player end-of-turn passives (GUERRA_DI_POPOLO)</text>
+  <text x="678" y="706" class="sans body-sm">3. If enemy alive == 0  -&gt;  GameOver (win)</text>
+  <text x="678" y="723" class="sans body-sm">4. Auto-promote alive enemy reserves to KO slots</text>
+  <text x="678" y="740" class="sans body-sm">5. AI max-ATK attacks min-HP player + passives</text>
+  <text x="678" y="756" class="sans body-sm">   (SPLASH_SUPREMO 8 dmg/heal, GUERRA_POPOLO)</text>
+  <text x="678" y="772" class="sans body-sm">6. Check win / loss / player pending_replacements</text>
+
+  <!-- Loop back: Resolve Combat -> PlayerTurn (top rail) -->
+  <path d="M 813 624 L 813 598 L 470 598 L 470 634" fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <rect x="525" y="586" width="236" height="18" rx="4" fill="#ffffff"/>
+  <text x="643" y="599" text-anchor="middle" class="sans edge-label">Both alive &amp; pending == 0  -&gt;  turn += 1</text>
+
+  <!-- Resolve Combat -> WaitReplacement (down) -->
+  <line x1="813" y1="780" x2="813" y2="812" stroke="#9333ea" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <text x="822" y="801" class="sans edge-label-purple">KO active &amp; reserve alive (pending &gt; 0)</text>
+
+  <!-- State: WaitReplacement -->
+  <rect x="668" y="814" width="292" height="72" rx="10" fill="#faf5ff" stroke="#9333ea" stroke-width="2" filter="url(#shadow)"/>
+  <text x="814" y="835" text-anchor="middle" class="sans box-title" fill="#581c87">WaitReplacement</text>
+  <line x1="682" y1="842" x2="946" y2="842" stroke="#e9d5ff" stroke-width="1"/>
+  <text x="682" y="859" class="mono code-sm">• CHOOSE_CARD(in_id) [stay if pending &gt; 1]</text>
+  <text x="682" y="876" class="mono code-sm">• ESCAPE             [abandon match]</text>
+
+  <!-- WaitReplacement -> PlayerTurn (left & up) -->
+  <path d="M 668 850 L 500 850 L 500 770" fill="none" stroke="#9333ea" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+  <rect x="508" y="834" width="162" height="34" rx="4" fill="#ffffff"/>
+  <text x="589" y="848" text-anchor="middle" class="sans edge-label-purple">CHOOSE_CARD (pending=0)</text>
+  <text x="589" y="863" text-anchor="middle" class="sans edge-label-purple">turn += 1</text>
+
+  <!-- State: GameOver (terminal double border) -->
+  <rect x="1084" y="632" width="320" height="142" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2.2" filter="url(#shadow)"/>
+  <rect x="1089" y="637" width="310" height="132" rx="7" fill="none" stroke="#34d399" stroke-width="1"/>
+  <text x="1244" y="657" text-anchor="middle" class="sans box-title" fill="#064e3b">GameOver  (Terminal State)</text>
+  <line x1="1102" y1="665" x2="1386" y2="665" stroke="#a7f3d0" stroke-width="1"/>
+  <text x="1102" y="683" class="mono code-sm">outcome: "win" | "loss" | "escaped"</text>
+  <text x="1102" y="701" class="sans body-sm">• On win: CSPRNG reward roll + unlock stage+1</text>
+  <text x="1102" y="718" class="sans body-sm">• POST cards_team /internal/players/{id}/rewards</text>
+  <text x="1102" y="735" class="sans body-sm">• SQLite tx: insert history, upsert progress, del ckpt</text>
+  <text x="1102" y="752" class="sans body-sm">• Clear Redis keys (duel:{id}, active_duel:{uid})</text>
+
+  <!-- Resolve Combat -> GameOver (win & loss) -->
+  <line x1="966" y1="674" x2="1082" y2="674" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="1024" y="666" text-anchor="middle" class="sans edge-label-green">enemy_alive == 0</text>
+  <text x="1024" y="688" text-anchor="middle" class="sans edge-label-green">(win)</text>
+
+  <line x1="966" y1="734" x2="1082" y2="734" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <text x="1024" y="726" text-anchor="middle" class="sans edge-label-red">player_alive == 0</text>
+  <text x="1024" y="748" text-anchor="middle" class="sans edge-label-red">(loss)</text>
+
+  <!-- ESCAPE from WaitReplacement -> GameOver -->
+  <path d="M 960 850 L 1205 850 L 1205 776" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-red)"/>
+  <text x="1082" y="843" text-anchor="middle" class="sans edge-label-red">ESCAPE (outcome = escaped, no reward)</text>
+
+  <!-- ESCAPE from PlayerTurn -> GameOver (clean bottom track) -->
+  <path d="M 420 768 L 420 908 L 1272 908 L 1272 776" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-red)"/>
+  <rect x="760" y="897" width="290" height="18" rx="4" fill="#ffffff"/>
+  <text x="905" y="910" text-anchor="middle" class="sans edge-label-red">ESCAPE from PlayerTurn (abandon match, no reward)</text>
+
+  <!-- Combat Math Callout Box (bottom-left empty area) -->
+  <rect x="32" y="794" width="366" height="122" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="44" y="813" class="sans box-title">Combat Formulas  (combat.py)</text>
+  <line x1="44" y1="820" x2="386" y2="820" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="837" class="mono code-sm">atk% = Σ(charisma) + faction_atk + aura_atk + low_hp</text>
+  <text x="44" y="854" class="mono code-sm">def% = Σ(charisma) + faction_def + aura_def</text>
+  <text x="44" y="871" class="mono code-sm">eff  = max(1, round(base * (1 + pct / 100)))</text>
+  <text x="44" y="888" class="mono code-sm">dmg  = max(1, round(eff_atk - 0.5 * eff_def))</text>
+  <text x="44" y="906" class="sans body-sm">Faction Bonus: +5% ATK (DX) / +5% DEF (SX) iff homogeneous</text>
+</svg>

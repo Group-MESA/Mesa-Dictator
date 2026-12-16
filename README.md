@@ -39,7 +39,7 @@ University project for **Advanced Software Engineering (2026/2027)** by **MESA G
   - Turn actions: **`ATTACK`**, **`SWAP_CARD`**, **`CHOOSE_CARD`** (on KO replacement), and **`ESCAPE`** (abandon the ongoing match immediately with `outcome = "escaped"` and no reward).
   - Every FSM transition is persisted encrypted in **Redis AOF** + **SQLite checkpoint**, recoverable via `GET /api/v1/duels/active` (`US-25`).
 
-![Duel Finite State Machine and Combat Formulas](./report/img/duels_fsm.svg)
+![Duel Finite State Machine and Combat Formulas](./docs/img/duels_fsm.svg)
 
 ---
 
